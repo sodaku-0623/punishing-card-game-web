@@ -33,13 +33,18 @@ export interface CardTriggerSnapshot {
   effectivePP?: number;
   effectiveDP?: number;
   abilitiesLost?: boolean;
+  treatedAsNames?: string[];
   hasAttachedEquipment?: boolean;
+  attachedEquipmentIds?: string[];
   attachedEquipmentTraits?: string[];
   grantedTriggerEntries?: Array<{ triggerId: string; grantKey: string }>;
   isAirborne?: boolean;
   wasAscendedPlay?: boolean;
   enteredFromZone?: ZoneId;
   ascendedFromAirborne?: boolean;
+  partnerAttachedTurn?: number;
+  partnerAttachedFromZone?: ZoneId;
+  partnerAttachedHostTraits?: string[];
 }
 
 export interface TriggerEvent {
@@ -220,11 +225,25 @@ export class TriggerManager {
       effectivePP: card.zone === 'BATTLEFIELD' ? evalStats.pp : def?.basePP,
       effectiveDP: card.zone === 'BATTLEFIELD' ? evalStats.dp : def?.baseDP,
       abilitiesLost: evalStats.abilitiesLost,
+      ...(evalStats.treatedAsNames.length > 0
+        ? { treatedAsNames: [...evalStats.treatedAsNames] }
+        : {}),
       ...(card.isAirborne ? { isAirborne: true } : {}),
       ...(card.wasAscendedPlay ? { wasAscendedPlay: true } : {}),
       ...(card.enteredFromZone ? { enteredFromZone: card.enteredFromZone } : {}),
       ...(card.ascendedFromAirborne ? { ascendedFromAirborne: true } : {}),
-      ...(attachedEqIds.length > 0 ? { hasAttachedEquipment: true } : {}),
+      ...(card.partnerAttachedTurn !== undefined
+        ? { partnerAttachedTurn: card.partnerAttachedTurn }
+        : {}),
+      ...(card.partnerAttachedFromZone
+        ? { partnerAttachedFromZone: card.partnerAttachedFromZone }
+        : {}),
+      ...(card.partnerAttachedHostTraits?.length
+        ? { partnerAttachedHostTraits: [...card.partnerAttachedHostTraits] }
+        : {}),
+      ...(attachedEqIds.length > 0
+        ? { hasAttachedEquipment: true, attachedEquipmentIds: [...attachedEqIds] }
+        : {}),
       ...(eqTraitsSet.size > 0 ? { attachedEquipmentTraits: Array.from(eqTraitsSet) } : {}),
       ...(evalStats.grantedTriggerEntries && evalStats.grantedTriggerEntries.length > 0
         ? { grantedTriggerEntries: evalStats.grantedTriggerEntries.map((e) => ({ ...e })) }
@@ -544,9 +563,10 @@ export class TriggerManager {
         if (!card || card.zone !== 'BATTLEFIELD') return;
         const expectedTs = trigger.triggerContext?.expectedEnteredTimestamp as number | undefined;
         if (expectedTs !== undefined && card.enteredZoneTimestamp !== expectedTs) return;
-        ctx.zoneMgr.insertCardIntoZoneAtIndex(card.instanceId, 'SIGNAL_ORB', 0, {
+        ctx.zoneMgr.moveCard(card.instanceId, 'SIGNAL_ORB', {
           isFaceUp: true,
           isReady: true,
+          toBottom: true,
         });
       },
     });
@@ -565,10 +585,14 @@ export class TriggerManager {
         const controllerId = trigger.controllerPlayerId;
         const slot = ctx.fieldMgr.findFirstEmptySlot(controllerId);
         if (slot === undefined) return;
+        const partnerSnapshot = this.snapshotCard(partner.instanceId);
         host.partnerCardId = undefined;
         partner.partnerOfCardId = undefined;
         partner.cannotReleasePartnerUntilTurn = undefined;
         partner.releasePartnerToDeckBottom = undefined;
+        partner.partnerAttachedTurn = undefined;
+        partner.partnerAttachedFromZone = undefined;
+        partner.partnerAttachedHostTraits = undefined;
         if (ctx.fieldMgr.playRoleCard(controllerId, partner.instanceId, slot)) {
           if (trigger.triggerContext?.grantRush) {
             addCardModifier(ctx.state, partner, {
@@ -579,6 +603,13 @@ export class TriggerManager {
               appliedByPlayerId: controllerId,
             });
           }
+          ctx.emitTriggerEvent({
+            type: 'PARTNER_RELEASED',
+            playerId: controllerId,
+            cardInstanceId: host.instanceId,
+            targetCardId: partner.instanceId,
+            subjectSnapshot: partnerSnapshot,
+          });
         }
       },
     });

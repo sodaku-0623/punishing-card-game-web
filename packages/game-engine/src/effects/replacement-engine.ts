@@ -29,6 +29,7 @@ export interface ReplacementMoveEvent {
   toBottom?: boolean;
   isOrphanCleanup?: boolean;
   orphanHostCardId?: string;
+  orphanKind?: 'UNDERNEATH' | 'EQUIPMENT' | 'PARTNER';
   isPlacingUnderneath?: boolean;
   underneathHostId?: string;
   includeUnderneath?: boolean;
@@ -370,6 +371,7 @@ export class ReplacementEngine {
       toBottom?: boolean;
       isOrphanCleanup?: boolean;
       orphanHostCardId?: string;
+      orphanKind?: 'UNDERNEATH' | 'EQUIPMENT' | 'PARTNER';
       isPlacingUnderneath?: boolean;
       underneathHostId?: string;
       includeUnderneath?: boolean;
@@ -415,6 +417,7 @@ export class ReplacementEngine {
         toBottom: currentToBottom,
         isOrphanCleanup: options?.isOrphanCleanup,
         orphanHostCardId: options?.orphanHostCardId,
+        orphanKind: options?.orphanKind,
         isPlacingUnderneath: currentPlacingUnderneath,
         underneathHostId: options?.underneathHostId,
         includeUnderneath: options?.includeUnderneath,
@@ -450,6 +453,7 @@ export class ReplacementEngine {
             toBottom: currentToBottom,
             isOrphanCleanup: options?.isOrphanCleanup,
             orphanHostCardId: options?.orphanHostCardId,
+            orphanKind: options?.orphanKind,
             isPlacingUnderneath: currentPlacingUnderneath,
             underneathHostId: options?.underneathHostId,
             includeUnderneath: options?.includeUnderneath,
@@ -852,6 +856,7 @@ export class ReplacementEngine {
             toBottom: params.event.toBottom,
             isOrphanCleanup: params.event.isOrphanCleanup,
             orphanHostCardId: params.event.orphanHostCardId,
+            orphanKind: params.event.orphanKind,
             isPlacingUnderneath: params.event.isPlacingUnderneath,
             underneathHostId: params.event.underneathHostId,
             includeUnderneath: params.event.includeUnderneath,
@@ -1146,7 +1151,9 @@ export class ReplacementEngine {
       eventTypes: ['MOVE_CARD'],
       matches: (event, ctx) => {
         if (event.type !== 'MOVE_CARD') return false;
-        if (!event.isOrphanCleanup || event.toZone !== 'GRAVEYARD') return false;
+        if (!event.isOrphanCleanup || event.orphanKind !== 'EQUIPMENT' || event.toZone !== 'GRAVEYARD') {
+          return false;
+        }
         const card = ctx.state.cards[event.cardInstanceId];
         if (!card || card.cardNumber !== 'BP04-065') return false;
         if (ctx.hasLostAbilities(card.instanceId)) return false;
@@ -1157,7 +1164,9 @@ export class ReplacementEngine {
       },
       apply: (event, ctx) => {
         if (event.type !== 'MOVE_CARD') return undefined;
-        if (!event.isOrphanCleanup || event.toZone !== 'GRAVEYARD') return undefined;
+        if (!event.isOrphanCleanup || event.orphanKind !== 'EQUIPMENT' || event.toZone !== 'GRAVEYARD') {
+          return undefined;
+        }
         const card = ctx.state.cards[event.cardInstanceId];
         if (!card || card.cardNumber !== 'BP04-065') return undefined;
         if (ctx.hasLostAbilities(card.instanceId)) return undefined;

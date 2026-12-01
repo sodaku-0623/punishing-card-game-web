@@ -330,6 +330,7 @@ export class PhaseMachine {
       p.turnArtAssocTacticsPlayedCount = 0;
       p.cardsPlayedThisTurn = 0;
       p.damageTakenThisTurn = 0;
+      p.damageInstancesTakenThisTurn = 0;
       p.chargedAutoByLeeThisTurn = false;
       p.eliminatedOrbsByKareninaCountThisTurn = 0;
       p.eliminatedThreeOrbsThisTurn = false;

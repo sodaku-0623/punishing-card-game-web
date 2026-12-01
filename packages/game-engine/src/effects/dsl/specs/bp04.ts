@@ -242,10 +242,8 @@ function createHanyingClearSongSpec(config: {
           conditions: [
             { kind: 'HAS_EMPTY_SLOT', side: 'SELF' },
             {
-              kind: 'ANY_HOST_UNDERNEATH_CONTAINS',
-              side: 'SELF',
-              roleFilter: { trait: '九龙商会' },
-              cardFilter: { cardNumbers: [cardNumber] },
+              kind: 'SELF_UNDER_HOST_MATCHING',
+              hostFilter: { trait: '九龙商会' },
             },
           ],
         },
@@ -340,14 +338,12 @@ function createHanyingClearSongSpec(config: {
  *   2. replacement-engine.ts: builtin:BP04-065_ORPHAN_TO_ORB_BOTTOM (莱特宁无所属送墓强制置换至信号球区最下方)；
  *   3. card-effects.ts: BP04-004 / BP04-007 / BP04-028 非战术【瞬时】能力；BP04-020 / BP04-021 特殊【充能自】及 BP04-081~089 标准信号球【充能自】；
  *   4. engine.ts / battlefield-manager.ts / sba-engine.ts: BP04-011 下方使用战术、BP04-023~025 墓地协战与置底、BP04-038 辉晓消球不解除协战、BP04-052 血契者同场上限 1、BP04-061 信号球区正面升变。
- * - 个别受限于共享层 DSL 原语或引擎钩子的条款已在对应卡牌注释标明受限点。
  */
 export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // ==================== 1. 露娜·终焉体系 (BP04-001 ~ BP04-011) ====================
 
   // BP04-001 露娜·终焉 (99费 升变)
   // 注：【永】下方每1张PP+1000、>=10张DP+1 已由 continuous-effects.ts (static:BP04-001) 实现，切勿重复注册！
-  // 受限点：变为辅助机牌 (setCardType: ASSIST) 期间，interpreter.ts HOST_UNDERNEATH 经由 isSlotRole 扫描会跳过 BP04-001。
   {
     cardNumber: 'BP04-001',
     name: '露娜·终焉',
@@ -493,8 +489,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                   label: '选择我方战场 1 张《露娜·终焉》，将其竖直',
                   steps: [
                     {
-                      op: 'CHOOSE_ROLES',
+                      op: 'CHOOSE_ZONE_CARDS',
                       side: 'SELF',
+                      zone: 'BATTLEFIELD',
+                      topLevelOnly: true,
                       prompt: '【露娜·终焉】选择我方战场 1 张《露娜·终焉》，将其竖直：',
                       filter: { exactName: '露娜·终焉' },
                       min: 1,
@@ -551,6 +549,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                   op: 'MOVE_CARDS',
                   target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'kept' },
                   toZone: 'DECK_BOTTOM',
+                  chooseOrder: true,
                 },
               ],
             },
@@ -608,8 +607,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
               label: '选我方 1 张《露娜·终焉》，将手牌或墓地最多 1 张空属性角色置其下方；本回合该牌不会因效果置入下方',
               steps: [
                 {
-                  op: 'CHOOSE_ROLES',
+                  op: 'CHOOSE_ZONE_CARDS',
                   side: 'SELF',
+                  zone: 'BATTLEFIELD',
+                  topLevelOnly: true,
                   prompt: '【露娜·终焉】选择我方战场 1 张《露娜·终焉》：',
                   filter: { exactName: '露娜·终焉' },
                   min: 1,
@@ -704,8 +705,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     entry: {
       steps: [
         {
-          op: 'CHOOSE_ROLES',
+          op: 'CHOOSE_ZONE_CARDS',
           side: 'SELF',
+          zone: 'BATTLEFIELD',
+          topLevelOnly: true,
           prompt: '【露娜·终焉】【出】选择我方战场 1 张《露娜·终焉》：',
           filter: { exactName: '露娜·终焉' },
           min: 1,
@@ -807,15 +810,15 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-009 月冕权能 (3费 战术)
-  // 受限点：continuous-effects.ts 中 scope: 'ALL_FRIENDLY_ROLES' 仅扫描顶层角色而不扫描 underneathCardIds，
-  // 当前先以 scope: 'UNDERNEATH_HOST' 为宿主《露娜·终焉》提供我方回合 PP+1000（其余<升格者>角色光环需共享层扩展下方来源）。
   {
     cardNumber: 'BP04-009',
     name: '月冕权能',
     tactics: [
       {
-        op: 'CHOOSE_ROLES',
+        op: 'CHOOSE_ZONE_CARDS',
         side: 'SELF',
+        zone: 'BATTLEFIELD',
+        topLevelOnly: true,
         prompt: '【月冕权能】选择我方战场 1 张《露娜·终焉》：',
         filter: { exactName: '露娜·终焉' },
         min: 1,
@@ -855,9 +858,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     staticEffects: [
       {
         id: 'dsl:BP04-009:host_ascendant_pp',
-        scope: 'UNDERNEATH_HOST',
+        scope: 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH',
+        hostFilter: { exactName: '露娜·终焉' },
         condition: { kind: 'TURN_OWNER', isSelfTurn: true },
-        targetFilter: { exactName: '露娜·终焉', trait: '升格者' },
+        targetFilter: { trait: '升格者' },
         pp: 1000,
         dependsOnTraits: true,
       },
@@ -871,8 +875,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     name: '红月临空',
     tactics: [
       {
-        op: 'CHOOSE_ROLES',
+        op: 'CHOOSE_ZONE_CARDS',
         side: 'SELF',
+        zone: 'BATTLEFIELD',
+        topLevelOnly: true,
         prompt: '【红月临空】选择我方战场 1 张《露娜·终焉》：',
         filter: { exactName: '露娜·终焉' },
         min: 1,
@@ -939,7 +945,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-011 升空凌视 (2费 瞬时战术)
-  // 受限点：若《露娜·终焉》处于 BP04-001 变为辅助机期间，CHOOSE_ZONE_CARDS(HOST_UNDERNEATH) 依赖 isSlotRole 尚无法遍历其下方卡牌。
   {
     cardNumber: 'BP04-011',
     name: '升空凌视',
@@ -1009,7 +1014,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-013 薇拉·灼惘 (7费 升变)
-  // 注：AbilityCost 尚无 OR 消球原语，故通过 activate.condition + IF/CHOOSE_MODE 实现【蓝色信号球】或【2任意信号球】二选一。
   {
     cardNumber: 'BP04-013',
     name: '薇拉·灼惘',
@@ -1019,22 +1023,8 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       condition: {
         kind: 'ANY',
         conditions: [
-          {
-            kind: 'ZONE_COUNT',
-            side: 'SELF',
-            zone: 'SIGNAL_ORB',
-            filter: { signalOrbColor: 'BLUE' },
-            op: '>=',
-            value: 1,
-          },
-          {
-            kind: 'ZONE_COUNT',
-            side: 'SELF',
-            zone: 'SIGNAL_ORB',
-            filter: { isSignalOrb: true },
-            op: '>=',
-            value: 2,
-          },
+          { kind: 'HAS_ELIMINABLE_ORBS', filter: 'BLUE', count: 1 },
+          { kind: 'HAS_ELIMINABLE_ORBS', filter: 'ANY', count: 2 },
         ],
       },
       conditionError: '需要信号球区存在【蓝色信号球】或【2任意信号球】',
@@ -1050,16 +1040,11 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
               onYes: [
                 { op: 'DEAL_DAMAGE', side: 'SELF', amount: 1 },
                 {
-                  op: 'IF',
-                  condition: { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-                  then: [
-                    {
-                      op: 'MODIFY_STATS',
-                      target: { kind: 'SELF' },
-                      charge: 2,
-                      duration: 'END_OF_TURN',
-                    },
-                  ],
+                  op: 'MODIFY_STATS',
+                  target: { kind: 'SELF' },
+                  charge: 2,
+                  chargeIsAbility: true,
+                  duration: 'END_OF_TURN',
                 },
               ],
             },
@@ -1087,22 +1072,8 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             condition: {
               kind: 'ALL',
               conditions: [
-                {
-                  kind: 'ZONE_COUNT',
-                  side: 'SELF',
-                  zone: 'SIGNAL_ORB',
-                  filter: { signalOrbColor: 'BLUE' },
-                  op: '>=',
-                  value: 1,
-                },
-                {
-                  kind: 'ZONE_COUNT',
-                  side: 'SELF',
-                  zone: 'SIGNAL_ORB',
-                  filter: { isSignalOrb: true },
-                  op: '>=',
-                  value: 2,
-                },
+                { kind: 'HAS_ELIMINABLE_ORBS', filter: 'BLUE', count: 1 },
+                { kind: 'HAS_ELIMINABLE_ORBS', filter: 'ANY', count: 2 },
               ],
             },
             then: [
@@ -1119,14 +1090,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             else: [
               {
                 op: 'IF',
-                condition: {
-                  kind: 'ZONE_COUNT',
-                  side: 'SELF',
-                  zone: 'SIGNAL_ORB',
-                  filter: { signalOrbColor: 'BLUE' },
-                  op: '>=',
-                  value: 1,
-                },
+                condition: { kind: 'HAS_ELIMINABLE_ORBS', filter: 'BLUE', count: 1 },
                 then: [payBlue],
                 else: [payAny2],
               },
@@ -1159,10 +1123,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-015 薇拉·灼惘 (5费)
-  // 受限点：【自】【回合2】：我方回合中，我方受到伤害时...
-  // 1. DeclarativeTriggerMatcher 尚缺少监听 DAMAGE_DEALT 的匹配器；
-  // 2. DeclarativeTriggerSpec 尚缺少按实例每回合 N 次上限 (maxPerTurn: 2) 与 OR 消球可选代价；
-  // 需待共享层补充 PLAYER_DAMAGE_DEALT 匹配器与 maxPerTurn 支持后接入 triggers。
   {
     cardNumber: 'BP04-015',
     name: '薇拉·灼惘',
@@ -1223,6 +1183,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                         op: 'MODIFY_STATS',
                         target: { kind: 'SELF' },
                         charge: 1,
+                        chargeIsAbility: true,
                         pp: 1000,
                         duration: 'END_OF_NEXT_TURN',
                       },
@@ -1343,58 +1304,52 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
               choiceEffectType: 'DSL_BP04_016_DAMAGE',
               onYes: [{ op: 'DEAL_DAMAGE', side: 'SELF', amount: 1 }],
             },
+          ],
+        },
+        {
+          op: 'IF',
+          condition: {
+            kind: 'ZONE_COUNT',
+            side: 'SELF',
+            zone: 'COST',
+            filter: { isFaceUp: false },
+            op: '>=',
+            value: 1,
+          },
+          then: [
+            {
+              op: 'CHOOSE_ZONE_CARDS',
+              side: 'SELF',
+              zone: 'COST',
+              prompt: '【薇拉·灼惘】可将我方费用区 1 张暗费放置到墓地，破坏对方 1 张费用<=3角色（不选则跳过）：',
+              filter: { isFaceUp: false },
+              min: 0,
+              max: 1,
+              saveToVar: 'hiddenCost',
+              choiceEffectType: 'DSL_BP04_016_HIDDEN',
+            },
+            {
+              op: 'MOVE_CARDS',
+              target: { kind: 'VAR', varName: 'hiddenCost' },
+              toZone: 'GRAVEYARD',
+              isFaceUp: true,
+              saveMovedToVar: 'moved',
+            },
             {
               op: 'IF',
-              condition: {
-                kind: 'ALL',
-                conditions: [
-                  { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-                  {
-                    kind: 'ZONE_COUNT',
-                    side: 'SELF',
-                    zone: 'COST',
-                    filter: { isFaceUp: false },
-                    op: '>=',
-                    value: 1,
-                  },
-                ],
-              },
+              condition: { kind: 'VAR_NON_EMPTY', varName: 'moved' },
               then: [
                 {
-                  op: 'CHOOSE_ZONE_CARDS',
-                  side: 'SELF',
-                  zone: 'COST',
-                  prompt: '【薇拉·灼惘】可将我方费用区 1 张暗费放置到墓地，破坏对方 1 张费用<=3角色（不选则跳过）：',
-                  filter: { isFaceUp: false },
-                  min: 0,
+                  op: 'CHOOSE_ROLES',
+                  side: 'OPPONENT',
+                  prompt: '【薇拉·灼惘】选择对方战场 1 张费用为 3 及以下的角色，将其破坏：',
+                  filter: { maxCost: 3 },
+                  min: 1,
                   max: 1,
-                  saveToVar: 'hiddenCost',
-                  choiceEffectType: 'DSL_BP04_016_HIDDEN',
+                  saveToVar: 'oppTarget',
+                  choiceEffectType: 'DSL_BP04_016_DESTROY',
                 },
-                {
-                  op: 'MOVE_CARDS',
-                  target: { kind: 'VAR', varName: 'hiddenCost' },
-                  toZone: 'GRAVEYARD',
-                  isFaceUp: true,
-                  saveMovedToVar: 'moved',
-                },
-                {
-                  op: 'IF',
-                  condition: { kind: 'VAR_NON_EMPTY', varName: 'moved' },
-                  then: [
-                    {
-                      op: 'CHOOSE_ROLES',
-                      side: 'OPPONENT',
-                      prompt: '【薇拉·灼惘】选择对方战场 1 张费用为 3 及以下的角色，将其破坏：',
-                      filter: { maxCost: 3 },
-                      min: 1,
-                      max: 1,
-                      saveToVar: 'oppTarget',
-                      choiceEffectType: 'DSL_BP04_016_DESTROY',
-                    },
-                    { op: 'DESTROY_ROLES', target: { kind: 'VAR', varName: 'oppTarget' } },
-                  ],
-                },
+                { op: 'DESTROY_ROLES', target: { kind: 'VAR', varName: 'oppTarget' } },
               ],
             },
           ],
@@ -1432,19 +1387,13 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             onYes: [
               { op: 'DEAL_DAMAGE', side: 'SELF', amount: 1 },
               {
-                op: 'IF',
-                condition: { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-                then: [
-                  {
-                    op: 'REGISTER_DELAYED_TRIGGER',
-                    target: { kind: 'SELF' },
-                    eventType: 'END_PHASE_TRIGGERS',
-                    turnOffset: 0,
-                    abilityId: 'DELAYED_END_OF_TURN_UNTAP',
-                    expectedZone: 'BATTLEFIELD',
-                    labelSuffix: '该回合结束时将其竖直 (BP04-017)',
-                  },
-                ],
+                op: 'REGISTER_DELAYED_TRIGGER',
+                target: { kind: 'SELF' },
+                eventType: 'END_PHASE_TRIGGERS',
+                turnOffset: 0,
+                abilityId: 'DELAYED_END_OF_TURN_UNTAP',
+                expectedZone: 'BATTLEFIELD',
+                labelSuffix: '该回合结束时将其竖直 (BP04-017)',
               },
             ],
           },
@@ -1515,16 +1464,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             onYes: [
               { op: 'DEAL_DAMAGE', side: 'SELF', amount: 1 },
               {
-                op: 'IF',
-                condition: { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-                then: [
-                  {
-                    op: 'MODIFY_STATS',
-                    target: { kind: 'SELF' },
-                    dp: 1,
-                    duration: 'END_OF_TURN',
-                  },
-                ],
+                op: 'MODIFY_STATS',
+                target: { kind: 'SELF' },
+                dp: 1,
+                duration: 'END_OF_TURN',
               },
             ],
           },
@@ -1571,8 +1514,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         condition: {
           kind: 'ALL',
           conditions: [
-            { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-            { kind: 'DAMAGE_TAKEN_THIS_TURN', side: 'SELF', op: '>=', value: 1 },
+            { kind: 'DAMAGE_INSTANCES_TAKEN_THIS_TURN', side: 'SELF', op: '>=', value: 1 },
             { kind: 'EROSION_COMPARE', side: 'SELF', op: '>=', value: 5 },
             {
               kind: 'ZONE_COUNT',
@@ -1612,13 +1554,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       },
       {
         op: 'IF',
-        condition: {
-          kind: 'ALL',
-          conditions: [
-            { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-            { kind: 'DAMAGE_TAKEN_THIS_TURN', side: 'SELF', op: '>=', value: 2 },
-          ],
-        },
+        condition: { kind: 'DAMAGE_INSTANCES_TAKEN_THIS_TURN', side: 'SELF', op: '>=', value: 2 },
         then: [
           {
             op: 'CHOOSE_ROLES',
@@ -1820,8 +1756,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-027 渡边·尘铭 (3费)
-  // 受限点：当前 DeclarativeTriggerMatcher 尚无 GRANTED_SELF_ATTACK_END / GRANTED_SELF_TURN_END，
-  // 暂用 MARK_TURN_ABILITY_USED + NOT(TURN_ABILITY_UNUSED) 在本牌自身触发器上控制发动；若后续需受 CANNOT_GAIN_ABILITIES 限制需补齐动态赋予触发器。
   {
     cardNumber: 'BP04-027',
     name: '渡边·尘铭',
@@ -1829,13 +1763,17 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     activate: {
       oncePerTurn: true,
       steps: [
-        { op: 'MARK_TURN_ABILITY_USED', abilityKey: 'BP04_027_SELF_DESTRUCT_ARMED' },
         {
           op: 'MODIFY_STATS',
           target: { kind: 'SELF' },
           charge: 1,
+          chargeIsAbility: true,
           pp: 1500,
           dp: 1,
+          grantedTriggerIds: [
+            'dsl:BP04-027:granted_attack_end_destroy',
+            'dsl:BP04-027:granted_turn_end_destroy',
+          ],
           duration: 'END_OF_TURN',
         },
       ],
@@ -1844,22 +1782,14 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       {
         abilityId: 'dsl:BP04-027:granted_attack_end_destroy',
         eventType: 'ATTACK_ENDED',
-        matcher: { kind: 'SELF_ATTACK_END' },
-        condition: {
-          kind: 'NOT',
-          condition: { kind: 'TURN_ABILITY_UNUSED', abilityKey: 'BP04_027_SELF_DESTRUCT_ARMED' },
-        },
+        matcher: { kind: 'GRANTED_SELF_ATTACK_END' },
         label: '【渡边·尘铭】【自】攻击结束时将该牌破坏',
         steps: [{ op: 'DESTROY_ROLES', target: { kind: 'SELF' } }],
       },
       {
         abilityId: 'dsl:BP04-027:granted_turn_end_destroy',
         eventType: 'END_PHASE_TRIGGERS',
-        matcher: { kind: 'SELF_TURN_END', isSelfTurn: true },
-        condition: {
-          kind: 'NOT',
-          condition: { kind: 'TURN_ABILITY_UNUSED', abilityKey: 'BP04_027_SELF_DESTRUCT_ARMED' },
-        },
+        matcher: { kind: 'GRANTED_SELF_TURN_END', isSelfTurn: true },
         label: '【渡边·尘铭】【自】我方回合结束时将该牌破坏',
         steps: [{ op: 'DESTROY_ROLES', target: { kind: 'SELF' } }],
       },
@@ -1976,8 +1906,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-030 布鲁斯 (3费)
-  // 受限点：PARTNER_GAINED 事件与 SELF_BECAME_PARTNER 尚无 fromZone 区分「战场成为搭档」与「墓地成为搭档」，
-  // 当前两项 PARTNER_GAINED 触发均按条件注册，需待共享层补充 fromZone 过滤。
   {
     cardNumber: 'BP04-030',
     name: '布鲁斯',
@@ -2011,7 +1939,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       {
         abilityId: 'dsl:BP04-030:field_partner_draw2_discard1',
         eventType: 'PARTNER_GAINED',
-        matcher: { kind: 'SELF_BECAME_PARTNER' },
+        matcher: { kind: 'SELF_BECAME_PARTNER', fromZones: ['BATTLEFIELD'] },
         condition: {
           kind: 'HAS_ROLE',
           side: 'SELF',
@@ -2036,7 +1964,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       {
         abilityId: 'dsl:BP04-030:gy_partner_blue_draw1',
         eventType: 'PARTNER_GAINED',
-        matcher: { kind: 'SELF_BECAME_PARTNER' },
+        matcher: { kind: 'SELF_BECAME_PARTNER', fromZones: ['GRAVEYARD'] },
         label: '【布鲁斯】【协战自】墓地成为搭档时可消蓝球抽1张牌',
         cost: {
           kind: 'ELIMINATE_ORBS',
@@ -2079,6 +2007,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'MOVE_CARDS',
           target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'kept' },
           toZone: 'DECK_BOTTOM',
+          chooseOrder: true,
         },
       ],
     },
@@ -2161,9 +2090,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // ==================== 4. 卡列尼娜·辉晓 & 布偶熊·觅语体系 (BP04-034 ~ BP04-044) ====================
 
   // BP04-034 卡列尼娜· 辉晓 (7费 协战)
-  // 受限点：
-  // 1. PARTNER_GAINED 缺少 fromZone，无法判定「若该牌从墓地选择协战搭档」以追加使对方 1 张角色 PP-2000；
-  // 2. official-cards-data.ts 卡名含半角空格 "卡列尼娜· 辉晓"，shared hasCardName('卡列尼娜·辉晓') 需规范化空格后才可累计消球计数。
   {
     cardNumber: 'BP04-034',
     name: '卡列尼娜· 辉晓',
@@ -2190,7 +2116,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         deferOncePerTurnUntilCostPaid: true,
         matcher: { kind: 'SELF_GAINED_PARTNER' },
         condition: { kind: 'TURN_OWNER', isSelfTurn: true },
-        label: '【卡列尼娜·辉晓】【协战自】【回合1】可消【3任意信号球】使对方全员 PP-3000',
+        label: '【卡列尼娜·辉晓】【协战自】【回合1】可消【3任意信号球】使对方全员 PP-3000（墓地搭档追加 1 张 PP-2000）',
         steps: [
           {
             op: 'ELIMINATE_ORB_COST',
@@ -2207,6 +2133,27 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                 pp: -3000,
                 duration: 'END_OF_TURN',
               },
+              {
+                op: 'IF',
+                condition: { kind: 'PARTNER_FROM_ZONE', zones: ['GRAVEYARD'] },
+                then: [
+                  {
+                    op: 'CHOOSE_ROLES',
+                    side: 'OPPONENT',
+                    prompt: '【卡列尼娜·辉晓】【协战自】从墓地选择协战搭档：追加选择对方战场 1 张角色，直到回合结束为止其 PP-2000：',
+                    min: 1,
+                    max: 1,
+                    saveToVar: 'extraDebuffTarget',
+                    choiceEffectType: 'DSL_BP04_034_EXTRA_DEBUFF',
+                  },
+                  {
+                    op: 'MODIFY_STATS',
+                    target: { kind: 'VAR', varName: 'extraDebuffTarget' },
+                    pp: -2000,
+                    duration: 'END_OF_TURN',
+                  },
+                ],
+              },
             ],
           },
         ],
@@ -2215,9 +2162,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-035 卡列尼娜· 辉晓 (4费 协战)
-  // 受限点：
-  // 1. REGISTER_DELAYED_TRIGGER 缺少 'DELAYED_ATTACK_END_DEPLOY_PARTNER'，无法在任意角色攻击结束时将搭档出场；
-  // 2. PARTNER_GAINED 缺少 fromZone，无法判定「从墓地选择协战搭档」以赋予【速攻】。
   {
     cardNumber: 'BP04-035',
     name: '卡列尼娜· 辉晓',
@@ -2237,7 +2181,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         oncePerTurn: true,
         deferOncePerTurnUntilCostPaid: true,
         matcher: { kind: 'SELF_GAINED_PARTNER' },
-        condition: { kind: 'CURRENT_COMBAT_EXISTS' },
+        condition: { kind: 'CURRENT_COMBAT_EXISTS', step: 'FREE_TIMING' },
         label: '【卡列尼娜·辉晓】【协战自】【回合1】可消【3任意信号球】于该次攻击结束时将搭档出场',
         steps: [
           {
@@ -2287,6 +2231,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             op: 'MODIFY_STATS',
             target: { kind: 'SELF' },
             charge: 1,
+            chargeIsAbility: true,
             duration: 'END_OF_TURN',
           },
         ],
@@ -2456,7 +2401,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-040 卡列尼娜· 辉晓 (5费)
-  // 注：规则注明「因该能力的代价消除信号球不视为因能力消除信号球」，当前 ELIMINATE_ORB_COST 未配置跳过计数标志（暂受半角空格未累加影响等价）。
   {
     cardNumber: 'BP04-040',
     name: '卡列尼娜· 辉晓',
@@ -2507,7 +2451,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
               kind: 'ALL',
               conditions: [
                 { kind: 'ZONE_COUNT', side: 'SELF', zone: 'HAND', op: '>=', value: 2 },
-                { kind: 'ZONE_COUNT', side: 'SELF', zone: 'SIGNAL_ORB', filter: { isSignalOrb: true }, op: '>=', value: 3 },
+                { kind: 'HAS_ELIMINABLE_ORBS', filter: 'ANY', count: 3 },
               ],
             },
             then: [
@@ -2581,6 +2525,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         scope: 'SELF',
         condition: { kind: 'ELIMINATED_ORBS_BY_KARENINA_THIS_TURN', op: '>=', value: 2 },
         charge: 1,
+        chargeIsAbility: true,
       },
     ],
   },
@@ -2616,7 +2561,13 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             saveToVar: 'blueOrbs',
             choiceEffectType: 'DSL_BP04_042_PICK_ORBS',
           },
-          { op: 'MOVE_CARDS', target: { kind: 'VAR', varName: 'blueOrbs' }, toZone: 'SIGNAL_ORB', isFaceUp: true },
+          {
+            op: 'MOVE_CARDS',
+            target: { kind: 'VAR', varName: 'blueOrbs' },
+            toZone: 'SIGNAL_ORB',
+            isFaceUp: true,
+            chooseOrder: true,
+          },
         ],
       },
     ],
@@ -2664,7 +2615,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-044 开端 (2费 瞬时战术)
-  // 受限点：trigger-system.ts DELAYED_END_OF_TURN_TO_GRAVEYARD 尚未跳过 partnerOfCardId 处于协战状态的搭档卡牌。
   {
     cardNumber: 'BP04-044',
     name: '开端',
@@ -2805,12 +2755,30 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-046 理想的彼岸 塞西莉 (5费)
-  // 受限点：第 1 项【协战自】「从手牌成为<亚里莎>搭档的回合中解除协战时从墓地出场」需共享层补充 PARTNER_GAINED.fromZone 与 PARTNER_RELEASED 触发匹配器。
   {
     cardNumber: 'BP04-046',
     name: '理想的彼岸 塞西莉',
     vanillaEntry: true,
     triggers: [
+      {
+        abilityId: 'dsl:BP04-046:released_from_hand_arisa_revive',
+        eventType: 'PARTNER_RELEASED',
+        matcher: {
+          kind: 'SELF_RELEASED_AS_PARTNER',
+          requiredAttachedFromZones: ['HAND'],
+          requiredAttachedHostTrait: '亚里莎',
+          sameTurnAsAttached: true,
+          requiredCurrentZone: 'GRAVEYARD',
+        },
+        label: '【理想的彼岸 塞西莉】【协战自】从手牌成为<亚里莎>搭档的回合解除协战时，从墓地出场',
+        steps: [
+          {
+            op: 'IF',
+            condition: { kind: 'HAS_EMPTY_SLOT', side: 'SELF' },
+            then: [{ op: 'MOVE_CARDS', target: { kind: 'SELF' }, toZone: 'BATTLEFIELD', triggerEntry: true }],
+          },
+        ],
+      },
       {
         abilityId: 'dsl:BP04-046:partner_elim2_same',
         eventType: 'PARTNER_GAINED',
@@ -2876,8 +2844,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-047 塞西莉 (4费)
-  // 受限点：【自】【游戏1】「我方战场不为协战状态的《亚里莎·回音》被攻击时，若该牌在墓地且战场无<塞西莉>...」
-  // 缺少在墓地监听 ATTACK_DECLARED 被攻击目标的匹配器、游戏1触发计数与 OR 消球代价。
   {
     cardNumber: 'BP04-047',
     name: '塞西莉',
@@ -2904,6 +2870,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             { kind: 'GAME_ABILITY_UNUSED', abilityKey: 'BP04_047_BODYGUARD' },
             { kind: 'SELF_MATCHES_FILTER', filter: { inZone: 'GRAVEYARD' } },
             { kind: 'NOT', condition: { kind: 'HAS_ROLE', side: 'SELF', filter: { trait: '塞西莉' } } },
+            { kind: 'HAS_EMPTY_SLOT', side: 'SELF' },
           ],
         },
         label: '【塞西莉】【自】【游戏1】非协战《亚里莎·回音》被攻击时，可从墓地消球出场代替成为攻击对象',
@@ -3040,6 +3007,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'MOVE_CARDS',
           target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'kept' },
           toZone: 'DECK_BOTTOM',
+          chooseOrder: true,
         },
       ],
     },
@@ -3141,11 +3109,11 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
 
   // ==================== 6. 神寂启示录 / 异聚体体系 (BP04-050 ~ BP04-060) ====================
 
-  // BP04-050 瘟疫骑士 (6费)
+  // BP04-050 瘟疫骑士 (6费；10.12.2「费用为6以下」= 严格小于 6 即 maxCost: 5)
   {
     cardNumber: 'BP04-050',
     name: '瘟疫骑士',
-    activate: createKnightGyToHandActivate('BP04-050', '瘟疫骑士', 6),
+    activate: createKnightGyToHandActivate('BP04-050', '瘟疫骑士', 5),
     entries: [
       {
         id: 'freeze_or_destroy',
@@ -3217,14 +3185,11 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     ],
   },
 
-  // BP04-051 饥荒骑士 (5费)
-  // 受限点：
-  // 1. 第 2 项【出】「若我方战场的《神寂启示录》下方的牌为 3 张及以上」，TOTAL_UNDERNEATH_COUNT 仅遍历 roleCardId 跳过辅助机 BP04-059；
-  // 2. 第 1 项【出】剩余公开牌移至墓地未标记 countAsDeckToGy: true。
+  // BP04-051 饥荒骑士 (5费；10.12.2「费用为5以下」= 严格小于 5 即 maxCost: 4)
   {
     cardNumber: 'BP04-051',
     name: '饥荒骑士',
-    activate: createKnightGyToHandActivate('BP04-051', '饥荒骑士', 5),
+    activate: createKnightGyToHandActivate('BP04-051', '饥荒骑士', 4),
     entries: [
       {
         id: 'reveal3_lilith_or_orb',
@@ -3319,7 +3284,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-052 血契者 (10费；同场最多存在1张由 sba-engine.ts 执行)
-  // 受限点：interpreter.ts bringToField 目前仅调用 playRoleCard 而未对 ASSIST 卡牌调用 playAssistCard，从牌组将《神寂启示录》出场需共享层修复。
   {
     cardNumber: 'BP04-052',
     name: '血契者',
@@ -3345,7 +3309,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
               zone: 'DECK',
               prompt: '【血契者】【起】选择我方牌组 1 张《神寂启示录》出场并洗切牌组：',
               filter: { exactName: '神寂启示录' },
-              requireEmptySlot: true,
               min: 1,
               max: 1,
               saveToVar: 'apoc',
@@ -3456,25 +3419,20 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             then: [
               { op: 'DEAL_DAMAGE', side: 'SELF', amount: 1 },
               {
-                op: 'IF',
-                condition: { kind: 'EROSION_COMPARE', side: 'SELF', op: '<', value: 7 },
-                then: [
-                  {
-                    op: 'CHOOSE_ROLES',
-                    side: 'SELF',
-                    prompt: '【死亡骑士】【起】选择我方战场 1 张角色，直到回合结束获得【充能+1】：',
-                    min: 1,
-                    max: 1,
-                    saveToVar: 'target',
-                    choiceEffectType: 'DSL_BP04_054_CHARGE',
-                  },
-                  {
-                    op: 'MODIFY_STATS',
-                    target: { kind: 'VAR', varName: 'target' },
-                    charge: 1,
-                    duration: 'END_OF_TURN',
-                  },
-                ],
+                op: 'CHOOSE_ROLES',
+                side: 'SELF',
+                prompt: '【死亡骑士】【起】选择我方战场 1 张角色，直到回合结束获得【充能+1】：',
+                min: 1,
+                max: 1,
+                saveToVar: 'target',
+                choiceEffectType: 'DSL_BP04_054_CHARGE',
+              },
+              {
+                op: 'MODIFY_STATS',
+                target: { kind: 'VAR', varName: 'target' },
+                charge: 1,
+                chargeIsAbility: true,
+                duration: 'END_OF_TURN',
               },
             ],
           },
@@ -3524,6 +3482,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                   target: { kind: 'VAR', varName: 'bot2' },
                   toZone: 'DECK_BOTTOM',
                   saveMovedToVar: 'moved2',
+                  chooseOrder: true,
                 },
                 {
                   op: 'IF',
@@ -3689,7 +3648,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       {
         abilityId: 'dsl:BP04-058:equipped_attack_bot3_pp',
         eventType: 'ATTACK_DECLARED',
-        matcher: { kind: 'EQUIPPED_ROLE_ATTACKING', requiredHostTrait: '神寂启示录' },
+        matcher: { kind: 'EQUIPPED_ROLE_ATTACKING', requiredHostTrait: '神寂启示录', ownedByEquipment: true },
         label: '【摩利甘】【自】装备角色攻击时可将墓地最多 3 张<神寂启示录>角色置底，每张 PP+1000',
         steps: [
           {
@@ -3712,6 +3671,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                 target: { kind: 'VAR', varName: 'botCards' },
                 toZone: 'DECK_BOTTOM',
                 saveMovedToVar: 'moved',
+                chooseOrder: true,
               },
               {
                 op: 'MODIFY_STATS',
@@ -3727,10 +3687,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-059 神寂启示录 (0费 辅助机)
-  // 受限点：
-  // 1. 【自】【回合1】「将我方牌组底 1 张牌以正面放置到该牌下方」缺少取牌组底牌 (DECK_BOTTOM_CARD / REVEAL_BOTTOM) 的 DSL 原语；
-  // 2. UNDERNEATH_COUNT_MULT 尚缺少 filter 限制仅统计<神寂启示录>角色牌；
-  // 3. engine.ts CostModifier.targetTrait 未调用 expandBaseTraits，故当前 ADD_COST_MODIFIER 使用 '异聚体' 兼容匹配。
   {
     cardNumber: 'BP04-059',
     name: '神寂启示录',
@@ -3799,7 +3755,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     },
   },
 
-  // BP04-060 血税 (2费 战术；受限点：公开置墓未设置 countAsDeckToGy)
+  // BP04-060 血税 (2费 战术)
   {
     cardNumber: 'BP04-060',
     name: '血税',
@@ -3900,7 +3856,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
     ],
   },
 
-  // BP04-062 比安卡·真理 (6费)
+  // BP04-062 比安卡·真理 (6费；10.12.2「费用为6以下」= 严格小于 6 即 maxCost: 5)
   {
     cardNumber: 'BP04-062',
     name: '比安卡·真理',
@@ -3910,8 +3866,8 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'CHOOSE_ZONE_CARDS',
           side: 'SELF',
           zone: 'SIGNAL_ORB',
-          prompt: '【比安卡·真理】【出】选择我方信号球区 1 张费用为 6 及以下的<比安卡>出场：',
-          filter: { isFaceUp: true, cardType: CardType.ROLE, trait: '比安卡', maxCost: 6 },
+          prompt: '【比安卡·真理】【出】选择我方信号球区 1 张费用为 6 以下（5 及以下）的<比安卡>出场：',
+          filter: { isFaceUp: true, cardType: CardType.ROLE, trait: '比安卡', maxCost: 5 },
           requireEmptySlot: true,
           min: 1,
           max: 1,
@@ -4046,7 +4002,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-065 莱特宁 (3费 装备；离场置换至信号球区最下方已内置于 replacement-engine.ts)
-  // 受限点：EQUIP_FROM_VAR 仅支持变量，多张《莱特宁》同时在信号球区时需点选 1 张。
   {
     cardNumber: 'BP04-065',
     name: '莱特宁',
@@ -4063,19 +4018,8 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         label: '【莱特宁】【自】我方<比安卡>角色出场时，将该牌从信号球区装备给那张角色',
         steps: [
           {
-            op: 'CHOOSE_ZONE_CARDS',
-            side: 'SELF',
-            zone: 'SIGNAL_ORB',
-            prompt: '【莱特宁】【自】确认将信号球区的《莱特宁》装备给刚出场的<比安卡>角色：',
-            filter: { cardNumbers: ['BP04-065'], isFaceUp: true },
-            min: 1,
-            max: 1,
-            saveToVar: 'lightning',
-            choiceEffectType: 'DSL_BP04_065_EQUIP',
-          },
-          {
             op: 'EQUIP_FROM_VAR',
-            varName: 'lightning',
+            target: { kind: 'SELF' },
             host: { kind: 'TRIGGER_TARGET' },
           },
         ],
@@ -4118,7 +4062,12 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           kind: 'FRIENDLY_CARD_MOVED_DECK_TO_GY',
           filter: { cardType: CardType.ROLE, trait: '升格者', maxCost: 5 },
         },
-        label: '【拉弥亚·深谣】【自】【回合1】费用<=6<升格者>角色从牌组进墓地时可消任意1球绑定为搭档',
+        condition: {
+          kind: 'TARGET_MATCHES_FILTER',
+          target: { kind: 'TRIGGER_TARGET' },
+          filter: { inZone: 'GRAVEYARD' },
+        },
+        label: '【拉弥亚·深谣】【自】【回合1】费用<6 <升格者>角色从牌组进墓地时可消任意1球绑定为搭档',
         steps: [
           {
             op: 'ELIMINATE_ORB_COST',
@@ -4169,7 +4118,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'IF',
           condition: { kind: 'VAR_NON_EMPTY', varName: 'moved' },
           then: [
-            { op: 'REVEAL_TOP', count: 1, saveToVar: 'top1' },
+            { op: 'PEEK_TOP', count: 1, saveToVar: 'top1' },
             {
               op: 'MOVE_CARDS',
               target: { kind: 'VAR', varName: 'top1' },
@@ -4220,7 +4169,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-069 拉弥亚·深谣 (3费)
-  // 受限点：选择 1 张暗属性置入墓地时未设置 countAsDeckToGy: true。
   {
     cardNumber: 'BP04-069',
     name: '拉弥亚·深谣',
@@ -4268,9 +4216,6 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // BP04-070 墨提斯 (2费 装备)
-  // 受限点：
-  // 1. EQUIP_FROM_VAR 仅支持变量（多张《墨提斯》在墓地时需选择 1 张）；
-  // 2. Q&A·9：墨提斯自身【自】【回合1】在宿主升变后仍算已使用，而 EQUIPPED_ROLE_ATTACKING 的 onceKey 绑定了宿主 instanceId。
   {
     cardNumber: 'BP04-070',
     name: '墨提斯',
@@ -4297,18 +4242,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             op: 'IF',
             condition: { kind: 'VAR_NON_EMPTY', varName: 'lamiaHost' },
             then: [
-              {
-                op: 'CHOOSE_ZONE_CARDS',
-                side: 'SELF',
-                zone: 'GRAVEYARD',
-                prompt: '【墨提斯】确认从墓地装备《墨提斯》：',
-                filter: { cardNumbers: ['BP04-070'] },
-                min: 1,
-                max: 1,
-                saveToVar: 'metis',
-                choiceEffectType: 'DSL_BP04_070_PICK',
-              },
-              { op: 'EQUIP_FROM_VAR', varName: 'metis', host: { kind: 'VAR', varName: 'lamiaHost' } },
+              { op: 'EQUIP_FROM_VAR', target: { kind: 'SELF' }, host: { kind: 'VAR', varName: 'lamiaHost' } },
             ],
           },
         ],
@@ -4317,7 +4251,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         abilityId: 'dsl:BP04-070:equipped_attack_both_mill3',
         eventType: 'ATTACK_DECLARED',
         oncePerTurn: true,
-        matcher: { kind: 'EQUIPPED_ROLE_ATTACKING', requiredHostTrait: '拉弥亚' },
+        matcher: { kind: 'EQUIPPED_ROLE_ATTACKING', requiredHostTrait: '拉弥亚', ownedByEquipment: true },
         label: '【墨提斯】【自】【回合1】装备的<拉弥亚>角色攻击时，双方牌组顶 3 张送墓',
         steps: [
           { op: 'MILL', count: 3, side: 'SELF' },
@@ -4495,15 +4429,13 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'MOVE_CARDS',
           target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'kept' },
           toZone: 'DECK_BOTTOM',
+          chooseOrder: true,
         },
       ],
     },
   },
 
   // BP04-075 赫斯提亚 (2费 装备)
-  // 受限点：
-  // 1. SELF_EQUIPPED 缺少 requiredHostName（若场上已存在其他已装备《丽芙·极昼》，非《丽芙·极昼》装备该牌也会触发）；
-  // 2. 第 2 项【自】「装备该牌的《丽芙·极昼》因效果或代价从战场送墓时将该牌从墓地出场」需 CardTriggerSnapshot 记录附着装备 ID 及 bringToField 支持 CardType.EQUIPMENT 单独占位出场。
   {
     cardNumber: 'BP04-075',
     name: '赫斯提亚',
@@ -4513,12 +4445,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
         abilityId: 'dsl:BP04-075:equipped_attack_player',
         eventType: 'CARD_EQUIPPED',
         oncePerTurnByPlayer: true,
-        matcher: { kind: 'SELF_EQUIPPED' },
-        condition: {
-          kind: 'HAS_ROLE',
-          side: 'SELF',
-          filter: { exactName: '丽芙·极昼', hasEquipment: true },
-        },
+        matcher: { kind: 'SELF_EQUIPPED', requiredHostName: '丽芙·极昼' },
         label: '【赫斯提亚】【自】《丽芙·极昼》装备该牌时本回合可攻击对方玩家',
         steps: [
           {
@@ -4526,6 +4453,31 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
             target: { kind: 'TRIGGER_HOST' },
             canAttackPlayerOnEnterTurn: true,
             duration: 'END_OF_TURN',
+          },
+        ],
+      },
+      {
+        abilityId: 'dsl:BP04-075:host_sent_gy_deploy_self',
+        eventType: 'CARD_SENT_FIELD_TO_GY_BY_EFFECT',
+        matcher: {
+          kind: 'SELF_EQUIPPED_HOST_SENT_FIELD_TO_GY_BY_EFFECT',
+          requiredHostName: '丽芙·极昼',
+          requiredCurrentZone: 'GRAVEYARD',
+        },
+        label: '【赫斯提亚】【自】装备的《丽芙·极昼》因效果/代价送墓时将该牌从墓地出场',
+        steps: [
+          {
+            op: 'IF',
+            condition: {
+              kind: 'ALL',
+              conditions: [
+                { kind: 'SELF_MATCHES_FILTER', filter: { inZone: 'GRAVEYARD' } },
+                { kind: 'HAS_EMPTY_SLOT', side: 'SELF' },
+              ],
+            },
+            then: [
+              { op: 'MOVE_CARDS', target: { kind: 'SELF' }, toZone: 'BATTLEFIELD', triggerEntry: true },
+            ],
           },
         ],
       },
@@ -4653,11 +4605,10 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
                         {
                           op: 'CHOOSE_ZONE_CARDS',
                           side: 'SELF',
-                          zone: 'HOST_UNDERNEATH',
-                          zones: ['HOST_UNDERNEATH', 'BATTLEFIELD'],
-                          hostFilter: { exactName: '含英·清商' },
+                          zone: 'SELF_UNDERNEATH',
+                          zones: ['SELF_UNDERNEATH', 'SELF_ATTACHED_EQUIP'],
                           prompt: '【含英·清商】选择该牌下方/装备的 1 张《飞叶点翠》放置到墓地：',
-                          filter: { exactName: '飞叶点翠', excludeSelf: true },
+                          filter: { exactName: '飞叶点翠' },
                           min: 1,
                           max: 1,
                           saveToVar: 'pickedLeaf',
@@ -4739,6 +4690,7 @@ export const BP04_EFFECT_SPECS: readonly CardEffectSpec[] = [
       op: 'MODIFY_STATS',
       target: { kind: 'VAR', varName: hostVar },
       charge: 1,
+      chargeIsAbility: true,
       duration: 'END_OF_TURN',
     }),
   }),

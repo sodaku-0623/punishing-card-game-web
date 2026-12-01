@@ -354,7 +354,14 @@ export class DslEvaluator {
       }
       case 'ZONE_COUNT_MULT': {
         const pid = this.host.resolveSide(playerId, expr.side);
-        const matched = resolveZone(pid, expr.zone).filter(
+        let zoneCards = resolveZone(pid, expr.zone);
+        if (expr.zone === 'BATTLEFIELD') {
+          const underneathIds = this.collectBattlefieldUnderneathIds(this.host.ctx.state, pid);
+          if (underneathIds.size > 0) {
+            zoneCards = zoneCards.filter((c) => !underneathIds.has(c.instanceId));
+          }
+        }
+        const matched = zoneCards.filter(
           (c) => !expr.filter || checkFilter(c, expr.filter)
         );
         if (expr.uniqueCardNumbers) {
@@ -468,6 +475,23 @@ export class DslEvaluator {
         const count = underCards.filter((c) => !cond.filter || matchCard(c, cond.filter)).length;
         return this.compare(count, cond.op, cond.value);
       }
+      case 'SELF_UNDER_HOST_MATCHING': {
+        if (!sourceId) return false;
+        for (const slot of state.battlefields[playerId] ?? []) {
+          for (const hid of [slot.roleCardId, slot.assistCardId, slot.standaloneEquipmentId]) {
+            if (!hid) continue;
+            const hostCard = state.cards[hid];
+            if (
+              hostCard &&
+              (hostCard.underneathCardIds ?? []).includes(sourceId) &&
+              matchCard(hostCard, cond.hostFilter)
+            ) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
       case 'TOTAL_UNDERNEATH_COUNT': {
         const pid = resolveSide(cond.side);
         const topHosts = (state.battlefields[pid] ?? [])
@@ -503,6 +527,15 @@ export class DslEvaluator {
         const src = state.cards[sourceId];
         return Boolean(src && matchCard(src, cond.filter));
       }
+      case 'TARGET_MATCHES_FILTER': {
+        if (inStaticEval) return false;
+        const ids = this.resolveTargetIds(cond.target, playerId, sourceId, vars);
+        if (ids.length === 0) return false;
+        return ids.every((id) => {
+          const c = state.cards[id];
+          return Boolean(c && matchCard(c, cond.filter));
+        });
+      }
       case 'GAME_ABILITY_UNUSED':
         return (state.players[playerId]?.gameAbilityUsage?.[cond.abilityKey] ?? 0) === 0;
       case 'TURN_ABILITY_UNUSED':
@@ -512,7 +545,14 @@ export class DslEvaluator {
         );
       case 'ZONE_COUNT': {
         const pid = resolveSide(cond.side);
-        const count = getCardsInZone(pid, cond.zone).filter(
+        let cards = getCardsInZone(pid, cond.zone);
+        if (cond.zone === 'BATTLEFIELD') {
+          const underneathIds = this.collectBattlefieldUnderneathIds(state, pid);
+          if (underneathIds.size > 0) {
+            cards = cards.filter((c) => !underneathIds.has(c.instanceId));
+          }
+        }
+        const count = cards.filter(
           (c) => !cond.filter || matchCard(c, cond.filter)
         ).length;
         return this.compare(count, cond.op, cond.value);
@@ -551,7 +591,7 @@ export class DslEvaluator {
           ? state.activePlayerId === playerId
           : state.activePlayerId !== playerId;
       case 'CURRENT_COMBAT_EXISTS':
-        return Boolean(state.currentCombat);
+        return Boolean(state.currentCombat && (!cond.step || state.currentCombat.step === cond.step));
       case 'IS_ENTER_TURN': {
         const src = state.cards[sourceId];
         return Boolean(src && src.zone === 'BATTLEFIELD' && src.turnEnteredZone === state.turnNumber);
@@ -600,6 +640,14 @@ export class DslEvaluator {
       case 'DAMAGE_TAKEN_THIS_TURN': {
         const pid = resolveSide(cond.side);
         return this.compare(state.players[pid]?.damageTakenThisTurn ?? 0, cond.op, cond.value);
+      }
+      case 'DAMAGE_INSTANCES_TAKEN_THIS_TURN': {
+        const pid = resolveSide(cond.side);
+        return this.compare(
+          state.players[pid]?.damageInstancesTakenThisTurn ?? 0,
+          cond.op,
+          cond.value
+        );
       }
       case 'CARDS_PLAYED_THIS_TURN': {
         const pid = resolveSide(cond.side);
@@ -1003,6 +1051,7 @@ export class DslEvaluator {
         const normExpected = normalizeCardName(expectedName);
         return (
           normalizeCardName(snapshot.name) === normExpected ||
+          Boolean(snapshot.treatedAsNames?.some((n) => normalizeCardName(n) === normExpected)) ||
           Boolean(def && normalizeCardName(def.name) === normExpected) ||
           Boolean(continuousEffects?.hasCardName(card.instanceId, expectedName))
         );
@@ -1224,5 +1273,22 @@ export class DslEvaluator {
       text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
     }
     return text;
+  }
+
+  private collectBattlefieldUnderneathIds(
+    state: CardEffectContext['state'],
+    playerId: string
+  ): Set<string> {
+    const underneathIds = new Set<string>();
+    for (const slot of state.battlefields[playerId] ?? []) {
+      for (const hid of [slot.roleCardId, slot.assistCardId, slot.standaloneEquipmentId]) {
+        if (!hid) continue;
+        const hostCard = state.cards[hid];
+        for (const uid of hostCard?.underneathCardIds ?? []) {
+          underneathIds.add(uid);
+        }
+      }
+    }
+    return underneathIds;
   }
 }

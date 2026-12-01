@@ -31,7 +31,6 @@ export class ZoneManager {
   private continuousEffects?: ContinuousEffectEngine;
   private replacementEngine?: ReplacementEngine;
   private checkTimingResolver?: () => boolean;
-  private defeatConditionChecker?: () => boolean;
 
   /** 受控作用域读缓存：仅在 dispatchAction (zoneCacheDepth > 0) 内部生效 */
   private zoneCacheDepth = 0;
@@ -71,9 +70,8 @@ export class ZoneManager {
     this.replacementEngine = engine;
   }
 
-  setCheckTimingResolver(resolver: () => boolean, defeatChecker?: () => boolean): void {
+  setCheckTimingResolver(resolver: () => boolean, _defeatChecker?: () => boolean): void {
     this.checkTimingResolver = resolver;
-    this.defeatConditionChecker = defeatChecker;
   }
 
   /**
@@ -156,6 +154,7 @@ export class ZoneManager {
       toFront?: boolean;
       isOrphanCleanup?: boolean;
       orphanHostCardId?: string;
+      orphanKind?: 'UNDERNEATH' | 'EQUIPMENT' | 'PARTNER';
       isPlacingUnderneath?: boolean;
       underneathHostId?: string;
       includeUnderneath?: boolean;
@@ -191,6 +190,7 @@ export class ZoneManager {
           toBottom: effectiveToBottom,
           isOrphanCleanup: options?.isOrphanCleanup,
           orphanHostCardId: options?.orphanHostCardId,
+          orphanKind: options?.orphanKind,
           isPlacingUnderneath: options?.isPlacingUnderneath,
           underneathHostId: options?.underneathHostId,
           includeUnderneath: options?.includeUnderneath,
@@ -290,6 +290,9 @@ export class ZoneManager {
       card.modifiers = undefined;
       card.endOfTurnToGraveyard = undefined;
       card.releasePartnerToDeckBottom = undefined;
+      card.partnerAttachedTurn = undefined;
+      card.partnerAttachedFromZone = undefined;
+      card.partnerAttachedHostTraits = undefined;
       card.isFrozen = undefined;
       if (effectiveToZone !== 'BATTLEFIELD' || options?.isPlacingUnderneath || options?.resetStateOnSameZone) {
         card.wasAscendedPlay = undefined;
@@ -374,6 +377,7 @@ export class ZoneManager {
           isFaceUp: true,
           isOrphanCleanup: true,
           orphanHostCardId: cardInstanceId,
+          orphanKind: 'UNDERNEATH',
           skipLeftFieldTrigger: true,
         });
       }
@@ -385,12 +389,17 @@ export class ZoneManager {
           isFaceUp: true,
           isOrphanCleanup: true,
           orphanHostCardId: cardInstanceId,
+          orphanKind: 'EQUIPMENT',
         });
       }
     }
     if (orphanInfo.partnerId) {
       const partner = this.state.cards[orphanInfo.partnerId];
       if (partner && partner.zone === 'BATTLEFIELD') {
+        const partnerSnapshot = this.snapshotProvider?.(orphanInfo.partnerId);
+        partner.partnerAttachedTurn = undefined;
+        partner.partnerAttachedFromZone = undefined;
+        partner.partnerAttachedHostTraits = undefined;
         const toBottom = Boolean(partner.releasePartnerToDeckBottom);
         partner.releasePartnerToDeckBottom = undefined;
         // 8.13.4.a.1 / 8.13.4.c.4：搭档解除协战状态放置到墓地，不视为离场 (BP04-023/024/025 改为放置到牌组底)
@@ -401,6 +410,7 @@ export class ZoneManager {
             isFaceUp: true,
             isOrphanCleanup: true,
             orphanHostCardId: cardInstanceId,
+            orphanKind: 'PARTNER',
             skipLeftFieldTrigger: true,
           });
         }
@@ -409,7 +419,7 @@ export class ZoneManager {
           playerId: card.controllerPlayerId,
           cardInstanceId,
           targetCardId: orphanInfo.partnerId,
-          subjectSnapshot: this.snapshotProvider?.(orphanInfo.partnerId),
+          subjectSnapshot: partnerSnapshot,
         });
       }
     }
@@ -497,6 +507,9 @@ export class ZoneManager {
       card.grantedKeywords = undefined;
       card.isFrozen = undefined;
       card.endOfTurnToGraveyard = undefined;
+      card.partnerAttachedTurn = undefined;
+      card.partnerAttachedFromZone = undefined;
+      card.partnerAttachedHostTraits = undefined;
       card.isAirborne = undefined;
       card.wasAscendedPlay = undefined;
       card.ascendedFromAirborne = undefined;
@@ -1125,9 +1138,7 @@ export class ZoneManager {
           const cid = task.pendingCardId || undefined;
           task.pendingCardId = undefined;
           this.completeDamageCharge(task.playerId, cid);
-          if (task.deferCheckTiming) {
-            this.defeatConditionChecker?.();
-          } else {
+          if (!task.deferCheckTiming) {
             this.checkTimingResolver?.();
           }
           if (this.isFinished()) {
@@ -1224,6 +1235,11 @@ export class ZoneManager {
       effectiveDamage = res.amount;
     }
     if (effectiveDamage <= 0) return;
+    const defenderPlayer = this.state.players[defenderPlayerId];
+    if (defenderPlayer) {
+      defenderPlayer.damageInstancesTakenThisTurn =
+        (defenderPlayer.damageInstancesTakenThisTurn ?? 0) + 1;
+    }
     this.state.pendingChargeQueue ??= [];
     this.state.pendingChargeQueue.push({
       kind: 'DIRECT_DAMAGE',

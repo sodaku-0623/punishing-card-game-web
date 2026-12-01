@@ -555,12 +555,18 @@ export class GameEngine {
         success = false;
     }
 
-    // 推进无需玩家行动的流程，再执行规则处理确认
+    // 推进无需玩家行动的流程，再执行规则处理确认 (8.5.3：存在待决决策、待充能或待续行效果时不得中断当前正在解决的效果)
     if (success) {
       this.continueFlow();
       this.sweepResolvedTactics();
     }
-    this.checkTimingMgr.resolveCheckTiming();
+    if (
+      !this.state.currentPendingChoice &&
+      !this.zoneMgr.hasPendingCharges() &&
+      !this.state.pendingDslContinuations?.length
+    ) {
+      this.checkTimingMgr.resolveCheckTiming();
+    }
 
     // 卡牌效果可能直接改变费用区卡牌的竖直/横置状态，统一从实际卡牌重新统计费用
     for (const pid of Object.keys(this.state.players)) {
@@ -1767,6 +1773,7 @@ export class GameEngine {
         toBottom?: boolean;
         isOrphanCleanup?: boolean;
         orphanHostCardId?: string;
+        orphanKind?: 'UNDERNEATH' | 'EQUIPMENT' | 'PARTNER';
         isPlacingUnderneath?: boolean;
         underneathHostId?: string;
         includeUnderneath?: boolean;
@@ -1800,6 +1807,7 @@ export class GameEngine {
             toBottom: meta.toBottom,
             isOrphanCleanup: meta.isOrphanCleanup,
             orphanHostCardId: meta.orphanHostCardId,
+            orphanKind: meta.orphanKind,
             isPlacingUnderneath: meta.isPlacingUnderneath,
             underneathHostId: meta.underneathHostId,
             includeUnderneath: meta.includeUnderneath,
@@ -1957,6 +1965,7 @@ export class GameEngine {
               toBottom?: boolean;
               isOrphanCleanup?: boolean;
               orphanHostCardId?: string;
+              orphanKind?: 'UNDERNEATH' | 'EQUIPMENT' | 'PARTNER';
               isPlacingUnderneath?: boolean;
               underneathHostId?: string;
               includeUnderneath?: boolean;
@@ -2084,6 +2093,7 @@ export class GameEngine {
                 toBottom: meta.originalEvent.toBottom,
                 isOrphanCleanup: meta.originalEvent.isOrphanCleanup,
                 orphanHostCardId: meta.originalEvent.orphanHostCardId,
+                orphanKind: meta.originalEvent.orphanKind,
                 skipLeftFieldTrigger: meta.originalEvent.skipLeftFieldTrigger,
                 sentByEffectOrCost: meta.originalEvent.sentByEffectOrCost,
                 countAsDeckToGy: meta.originalEvent.countAsDeckToGy,
@@ -2946,10 +2956,7 @@ export class GameEngine {
       if (!hasAnyTrait) return false;
     }
     if (filter.maxCost !== undefined) {
-      const effCost =
-        partner.zone === 'BATTLEFIELD' && partner.partnerCardId
-          ? this.continuousEffects.getEffectiveCardCost(partner.instanceId)
-          : partnerDef.cost;
+      const effCost = this.continuousEffects.getEffectiveCardCost(partner.instanceId);
       if (effCost > filter.maxCost) return false;
     }
     return this.resolveAssistCostOptions(host, hostDef, partner).length > 0;
