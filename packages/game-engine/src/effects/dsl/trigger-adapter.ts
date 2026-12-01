@@ -1,6 +1,6 @@
 import { CardInstance, ZoneId } from '@zhanshuang/shared';
 import type { CardEffectContext } from '../card-effects.js';
-import { ContinuousEffectEngine, expandBaseTraits } from '../continuous-effects.js';
+import { ContinuousEffectEngine, expandBaseTraits, normalizeCardName } from '../continuous-effects.js';
 import type {
   ReplacementEngine,
   ReplacementEvent,
@@ -154,7 +154,10 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
-              if (!ownedByEquip && !condOk(attacker.controllerPlayerId, attacker.instanceId)) {
+              const extraVars: Record<string, string[]> = {
+                __triggerAttacker: [attacker.instanceId],
+              };
+              if (!ownedByEquip && !condOk(attacker.controllerPlayerId, attacker.instanceId, extraVars)) {
                 return [];
               }
               const matches = [];
@@ -162,7 +165,7 @@ export function registerDeclarativeTriggers(
                 const equip = state.cards[eqId];
                 if (!equip || equip.cardNumber !== spec.cardNumber) continue;
                 if (continuousEffects.hasLostInherentAbilities(equip.instanceId)) continue;
-                if (ownedByEquip && !condOk(attacker.controllerPlayerId, equip.instanceId)) {
+                if (ownedByEquip && !condOk(attacker.controllerPlayerId, equip.instanceId, extraVars)) {
                   continue;
                 }
                 // Q&A·2：不同装备卡给予同一角色的同文本能力各自计次，且升变后宿主实例变化可再次发动
@@ -215,6 +218,7 @@ export function registerDeclarativeTriggers(
                 return [];
               }
 
+              const extraVars: Record<string, string[]> = { __triggerTarget: [enteredId] };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
                 const slotIds = [slot.roleCardId, slot.assistCardId].filter(
@@ -224,7 +228,7 @@ export function registerDeclarativeTriggers(
                   if (!trig.matcher.includeSelf && sid === enteredId) continue;
                   const hostCard = state.cards[sid];
                   if (!hostCard || hostCard.cardNumber !== spec.cardNumber) continue;
-                  if (!condOk(playerId, hostCard.instanceId)) continue;
+                  if (!condOk(playerId, hostCard.instanceId, extraVars)) continue;
                   matches.push({
                     sourceCardInstanceId: hostCard.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -253,10 +257,11 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = { __triggerTarget: [enteredId] };
               const matches = [];
               for (const c of zoneMgr.getCardsInZone(playerId, 'SIGNAL_ORB')) {
                 if (c.cardNumber !== spec.cardNumber || !c.isFaceUp) continue;
-                if (!condOk(playerId, c.instanceId)) continue;
+                if (!condOk(playerId, c.instanceId, extraVars)) continue;
                 matches.push({
                   sourceCardInstanceId: c.instanceId,
                   sourceCardNumber: spec.cardNumber,
@@ -281,21 +286,27 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = { __triggerTarget: [enteredId] };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
-                const hostCard = slot.roleCardId ? state.cards[slot.roleCardId] : undefined;
-                if (!hostCard) continue;
-                for (const uid of hostCard.underneathCardIds ?? []) {
-                  const uc = state.cards[uid];
-                  if (!uc || uc.cardNumber !== spec.cardNumber) continue;
-                  if (!condOk(playerId, uc.instanceId)) continue;
-                  matches.push({
-                    sourceCardInstanceId: uc.instanceId,
-                    sourceCardNumber: spec.cardNumber,
-                    controllerPlayerId: playerId,
-                    label: trig.label,
-                    triggerContext: { enteredCardId: enteredId, targetCardId: enteredId },
-                  });
+                const seenHosts = new Set<string>();
+                for (const hid of [slot.roleCardId, slot.assistCardId, slot.standaloneEquipmentId]) {
+                  if (!hid || seenHosts.has(hid)) continue;
+                  seenHosts.add(hid);
+                  const hostCard = state.cards[hid];
+                  if (!hostCard) continue;
+                  for (const uid of hostCard.underneathCardIds ?? []) {
+                    const uc = state.cards[uid];
+                    if (!uc || uc.cardNumber !== spec.cardNumber) continue;
+                    if (!condOk(playerId, uc.instanceId, extraVars)) continue;
+                    matches.push({
+                      sourceCardInstanceId: uc.instanceId,
+                      sourceCardNumber: spec.cardNumber,
+                      controllerPlayerId: playerId,
+                      label: trig.label,
+                      triggerContext: { enteredCardId: enteredId, targetCardId: enteredId },
+                    });
+                  }
                 }
               }
               return matches;
@@ -326,6 +337,7 @@ export function registerDeclarativeTriggers(
                 label: string;
                 triggerContext: Record<string, unknown>;
               }> = [];
+              const extraVars: Record<string, string[]> = { __triggerTarget: [sentId] };
               // 场上存活的己方来源卡 (角色 / 辅助机 / 独立装备)
               for (const slot of fieldMgr.getSlots(watchersPid)) {
                 const slotIds = [
@@ -338,7 +350,7 @@ export function registerDeclarativeTriggers(
                   if (!card || card.cardNumber !== spec.cardNumber || card.instanceId === sentId) {
                     continue;
                   }
-                  if (!condOk(watchersPid, card.instanceId)) continue;
+                  if (!condOk(watchersPid, card.instanceId, extraVars)) continue;
                   matches.push({
                     sourceCardInstanceId: card.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -356,7 +368,7 @@ export function registerDeclarativeTriggers(
                 watchersPid === ownerPid &&
                 !snap?.abilitiesLost
               ) {
-                if (condOk(watchersPid, sentCard.instanceId)) {
+                if (condOk(watchersPid, sentCard.instanceId, extraVars)) {
                   matches.push({
                     sourceCardInstanceId: sentCard.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -377,7 +389,7 @@ export function registerDeclarativeTriggers(
               if (!movedId || !playerId) return [];
               const movedCard = state.cards[movedId];
               if (!movedCard || movedCard.cardNumber !== spec.cardNumber) return [];
-              if (!condOk(playerId, movedCard.instanceId)) return [];
+              if (!condOk(playerId, movedCard.instanceId, { __triggerTarget: [movedId] })) return [];
               return [
                 {
                   sourceCardInstanceId: movedCard.instanceId,
@@ -404,6 +416,7 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = { __triggerTarget: [movedId] };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
                 const slotIds = [
@@ -414,7 +427,7 @@ export function registerDeclarativeTriggers(
                 for (const sid of slotIds) {
                   const card = state.cards[sid];
                   if (!card || card.cardNumber !== spec.cardNumber) continue;
-                  if (!condOk(playerId, card.instanceId)) continue;
+                  if (!condOk(playerId, card.instanceId, extraVars)) continue;
                   matches.push({
                     sourceCardInstanceId: card.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -442,6 +455,7 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = { __triggerTarget: [movedId] };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
                 const slotIds = [
@@ -452,7 +466,7 @@ export function registerDeclarativeTriggers(
                 for (const sid of slotIds) {
                   const c = state.cards[sid];
                   if (!c || c.cardNumber !== spec.cardNumber) continue;
-                  if (!condOk(playerId, c.instanceId)) continue;
+                  if (!condOk(playerId, c.instanceId, extraVars)) continue;
                   matches.push({
                     sourceCardInstanceId: c.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -470,7 +484,7 @@ export function registerDeclarativeTriggers(
               if (!tappedId || !playerId) return [];
               const card = state.cards[tappedId];
               if (!card || card.cardNumber !== spec.cardNumber) return [];
-              if (!condOk(playerId, card.instanceId)) return [];
+              if (!condOk(playerId, card.instanceId, { __triggerTarget: [tappedId] })) return [];
               return [
                 {
                   sourceCardInstanceId: card.instanceId,
@@ -491,7 +505,7 @@ export function registerDeclarativeTriggers(
               const card = state.cards[destroyedId];
               if (!card || card.cardNumber !== spec.cardNumber) return [];
               if (event.subjectSnapshot?.abilitiesLost) return [];
-              if (!condOk(playerId, card.instanceId)) return [];
+              if (!condOk(playerId, card.instanceId, { __triggerTarget: [destroyedId] })) return [];
               return [
                 {
                   sourceCardInstanceId: card.instanceId,
@@ -510,7 +524,13 @@ export function registerDeclarativeTriggers(
               if (!attackerId) return [];
               const attacker = state.cards[attackerId];
               if (!attacker || attacker.cardNumber !== spec.cardNumber) return [];
-              if (!condOk(attacker.controllerPlayerId, attacker.instanceId)) return [];
+              if (
+                !condOk(attacker.controllerPlayerId, attacker.instanceId, {
+                  __triggerAttacker: [attacker.instanceId],
+                })
+              ) {
+                return [];
+              }
               return [
                 {
                   sourceCardInstanceId: attacker.instanceId,
@@ -530,7 +550,14 @@ export function registerDeclarativeTriggers(
               const role = state.cards[targetId];
               if (!role || role.cardNumber !== spec.cardNumber) return [];
               if (!fieldMgr.isSlotRole(role.controllerPlayerId, role.instanceId)) return [];
-              if (!condOk(role.controllerPlayerId, role.instanceId)) return [];
+              const extraVars: Record<string, string[]> =
+                event.type === 'BLOCK_DECLARED'
+                  ? {
+                      __triggerBlocker: [role.instanceId],
+                      ...(event.targetCardId ? { __triggerAttacker: [event.targetCardId] } : {}),
+                    }
+                  : { __triggerAttacker: [role.instanceId] };
+              if (!condOk(role.controllerPlayerId, role.instanceId, extraVars)) return [];
               return [
                 {
                   sourceCardInstanceId: role.instanceId,
@@ -550,13 +577,11 @@ export function registerDeclarativeTriggers(
               const attacker = state.cards[attackerId];
               if (!attacker || attacker.cardNumber !== spec.cardNumber) return [];
               if (!fieldMgr.isSlotRole(attacker.controllerPlayerId, attackerId)) return [];
-              if (
-                !condOk(
-                  attacker.controllerPlayerId,
-                  attackerId,
-                  event.attackChargedHasChargeAuto ? { __combatChargedAuto: ['1'] } : {}
-                )
-              ) {
+              const extraVars: Record<string, string[]> = {
+                __triggerAttacker: [attacker.instanceId],
+                ...(event.attackChargedHasChargeAuto ? { __combatChargedAuto: ['1'] } : {}),
+              };
+              if (!condOk(attacker.controllerPlayerId, attackerId, extraVars)) {
                 return [];
               }
               return [
@@ -593,7 +618,13 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
-              if (!condOk(attacker.controllerPlayerId, attackerId)) return [];
+              if (
+                !condOk(attacker.controllerPlayerId, attackerId, {
+                  __triggerAttacker: [attacker.instanceId],
+                })
+              ) {
+                return [];
+              }
               return [
                 {
                   sourceCardInstanceId: attacker.instanceId,
@@ -631,7 +662,13 @@ export function registerDeclarativeTriggers(
               if (!attackerId || !playerId) return [];
               const attacker = state.cards[attackerId];
               if (!attacker || attacker.cardNumber !== spec.cardNumber) return [];
-              if (!condOk(playerId, attacker.instanceId)) return [];
+              if (
+                !condOk(playerId, attacker.instanceId, {
+                  __triggerAttacker: [attacker.instanceId],
+                })
+              ) {
+                return [];
+              }
               return [
                 {
                   sourceCardInstanceId: attacker.instanceId,
@@ -649,7 +686,23 @@ export function registerDeclarativeTriggers(
               if (!eqId || !playerId) return [];
               const eq = state.cards[eqId];
               if (!eq || eq.cardNumber !== spec.cardNumber) return [];
-              if (!condOk(playerId, eq.instanceId)) return [];
+              const hostCard = roleId ? state.cards[roleId] : undefined;
+              if (
+                trig.matcher.requiredHostName &&
+                (!hostCard || !continuousEffects.hasCardName(hostCard.instanceId, trig.matcher.requiredHostName))
+              ) {
+                return [];
+              }
+              if (
+                trig.matcher.requiredHostTrait &&
+                (!hostCard || !host.hasTrait(hostCard, trig.matcher.requiredHostTrait))
+              ) {
+                return [];
+              }
+              const extraVars: Record<string, string[]> = roleId
+                ? { __triggerHost: [roleId], __triggerTarget: [roleId] }
+                : {};
+              if (!condOk(playerId, eq.instanceId, extraVars)) return [];
               return [
                 {
                   sourceCardInstanceId: eq.instanceId,
@@ -659,6 +712,47 @@ export function registerDeclarativeTriggers(
                   triggerContext: { hostCardId: roleId, targetCardId: roleId },
                 },
               ];
+            }
+            case 'SELF_EQUIPPED_HOST_SENT_FIELD_TO_GY_BY_EFFECT': {
+              const snap = event.subjectSnapshot;
+              if (!snap) return [];
+              if (trig.matcher.requiredHostName) {
+                const normReq = normalizeCardName(trig.matcher.requiredHostName);
+                const nameMatches =
+                  normalizeCardName(snap.name) === normReq ||
+                  Boolean(snap.treatedAsNames?.some((n) => normalizeCardName(n) === normReq));
+                if (!nameMatches) return [];
+              }
+              if (
+                trig.matcher.requiredHostTrait &&
+                !snap.traits.includes(trig.matcher.requiredHostTrait)
+              ) {
+                return [];
+              }
+              const expectedZone = trig.matcher.requiredCurrentZone ?? 'GRAVEYARD';
+              const pid = event.playerId ?? snap.controllerPlayerId;
+              const matches = [];
+              for (const eqId of snap.attachedEquipmentIds ?? []) {
+                const eqCard = state.cards[eqId];
+                if (!eqCard || eqCard.cardNumber !== spec.cardNumber) continue;
+                if (eqCard.zone !== expectedZone || eqCard.controllerPlayerId !== pid) continue;
+                const extraVars: Record<string, string[]> = {
+                  ...(event.cardInstanceId ? { __triggerHost: [event.cardInstanceId] } : {}),
+                  __triggerTarget: [eqCard.instanceId],
+                };
+                if (!condOk(pid, eqCard.instanceId, extraVars)) continue;
+                matches.push({
+                  sourceCardInstanceId: eqCard.instanceId,
+                  sourceCardNumber: spec.cardNumber,
+                  controllerPlayerId: pid,
+                  label: trig.label,
+                  triggerContext: {
+                    hostCardId: event.cardInstanceId,
+                    targetCardId: eqCard.instanceId,
+                  },
+                });
+              }
+              return matches;
             }
             case 'PARTNER_HOST_ATTACKING': {
               const attackerId = event.cardInstanceId;
@@ -679,7 +773,14 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
-              if (!condOk(partner.controllerPlayerId, partner.instanceId)) return [];
+              if (
+                !condOk(partner.controllerPlayerId, partner.instanceId, {
+                  __triggerHost: [attacker.instanceId],
+                  __triggerAttacker: [attacker.instanceId],
+                })
+              ) {
+                return [];
+              }
               return [
                 {
                   sourceCardInstanceId: partner.instanceId,
@@ -722,7 +823,11 @@ export function registerDeclarativeTriggers(
               const blocker = state.cards[blockerId];
               if (!blocker || blocker.cardNumber !== spec.cardNumber) return [];
               if (!fieldMgr.isSlotRole(blocker.controllerPlayerId, blockerId)) return [];
-              if (!condOk(blocker.controllerPlayerId, blockerId)) return [];
+              const extraVars: Record<string, string[]> = {
+                __triggerBlocker: [blocker.instanceId],
+                ...(event.cardInstanceId ? { __triggerAttacker: [event.cardInstanceId] } : {}),
+              };
+              if (!condOk(blocker.controllerPlayerId, blockerId, extraVars)) return [];
               return [
                 {
                   sourceCardInstanceId: blocker.instanceId,
@@ -745,7 +850,11 @@ export function registerDeclarativeTriggers(
               }
               const grantKeys = continuousEffects.getGrantedTriggerKeys(blockerId, trig.abilityId);
               if (grantKeys.length === 0) return [];
-              if (!condOk(blocker.controllerPlayerId, blockerId)) return [];
+              const extraVars: Record<string, string[]> = {
+                __triggerBlocker: [blocker.instanceId],
+                ...(event.cardInstanceId ? { __triggerAttacker: [event.cardInstanceId] } : {}),
+              };
+              if (!condOk(blocker.controllerPlayerId, blockerId, extraVars)) return [];
               // Q&A·7 (ST04-001 荣光护盾)：多张《荣光护盾》对同一角色赋予的能力各自独立，分别拥有独立的【回合1】计次
               return grantKeys.map((grantKey, idx) => {
                 const onceKey = `${blocker.instanceId}:${trig.abilityId}:${grantKey}`;
@@ -777,6 +886,10 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = {
+                __triggerBlocker: [blockerId],
+                ...(event.targetCardId ? { __triggerAttacker: [event.targetCardId] } : {}),
+              };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
                 if (trig.matcher.sourceKind === 'EQUIPMENT') {
@@ -788,7 +901,7 @@ export function registerDeclarativeTriggers(
                   for (const eid of equipIds) {
                     const eq = state.cards[eid];
                     if (!eq || eq.cardNumber !== spec.cardNumber) continue;
-                    if (!condOk(playerId, eq.instanceId)) continue;
+                    if (!condOk(playerId, eq.instanceId, extraVars)) continue;
                     matches.push({
                       sourceCardInstanceId: eq.instanceId,
                       sourceCardNumber: spec.cardNumber,
@@ -800,7 +913,7 @@ export function registerDeclarativeTriggers(
                 } else {
                   const role = slot.roleCardId ? state.cards[slot.roleCardId] : undefined;
                   if (!role || role.cardNumber !== spec.cardNumber) continue;
-                  if (!condOk(playerId, role.instanceId)) continue;
+                  if (!condOk(playerId, role.instanceId, extraVars)) continue;
                   matches.push({
                     sourceCardInstanceId: role.instanceId,
                     sourceCardNumber: spec.cardNumber,
@@ -870,13 +983,11 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
-              if (
-                !condOk(
-                  partner.controllerPlayerId,
-                  partner.instanceId,
-                  event.fromZone ? { __partnerFromZone: [event.fromZone] } : {}
-                )
-              ) {
+              const extraVars: Record<string, string[]> = {
+                __triggerHost: [hostCard.instanceId],
+                ...(event.fromZone ? { __partnerFromZone: [event.fromZone] } : {}),
+              };
+              if (!condOk(partner.controllerPlayerId, partner.instanceId, extraVars)) {
                 return [];
               }
               return [
@@ -921,13 +1032,12 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
-              if (
-                !condOk(
-                  hostCard.controllerPlayerId,
-                  hostCard.instanceId,
-                  event.fromZone ? { __partnerFromZone: [event.fromZone] } : {}
-                )
-              ) {
+              const extraVars: Record<string, string[]> = {
+                __triggerHost: [hostCard.instanceId],
+                __triggerTarget: [partner.instanceId],
+                ...(event.fromZone ? { __partnerFromZone: [event.fromZone] } : {}),
+              };
+              if (!condOk(hostCard.controllerPlayerId, hostCard.instanceId, extraVars)) {
                 return [];
               }
               return [
@@ -956,7 +1066,7 @@ export function registerDeclarativeTriggers(
                 const eqTraits = event.subjectSnapshot?.attachedEquipmentTraits ?? [];
                 if (!eqTraits.includes(trig.matcher.requiredEquipTrait)) return [];
               }
-              if (!condOk(playerId, card.instanceId)) return [];
+              if (!condOk(playerId, card.instanceId, { __triggerTarget: [leftId] })) return [];
               return [
                 {
                   sourceCardInstanceId: card.instanceId,
@@ -981,7 +1091,7 @@ export function registerDeclarativeTriggers(
                 .filter((e) => e.triggerId === trig.abilityId)
                 .map((e) => e.grantKey);
               if (grantKeys.length === 0) return [];
-              if (!condOk(playerId, card.instanceId)) return [];
+              if (!condOk(playerId, card.instanceId, { __triggerTarget: [leftId] })) return [];
               return grantKeys.map((grantKey, idx) => {
                 const onceKey = `${card.instanceId}:${trig.abilityId}:${grantKey}`;
                 return {
@@ -1043,10 +1153,14 @@ export function registerDeclarativeTriggers(
               ) {
                 return [];
               }
+              const extraVars: Record<string, string[]> = {
+                ...(event.cardInstanceId ? { __triggerAttacker: [event.cardInstanceId] } : {}),
+                __triggerTarget: [defenderRole.instanceId],
+              };
               const matches = [];
               for (const gyCard of zoneMgr.getCardsInZone(defenderPlayerId, 'GRAVEYARD')) {
                 if (gyCard.cardNumber !== spec.cardNumber) continue;
-                if (!condOk(defenderPlayerId, gyCard.instanceId)) continue;
+                if (!condOk(defenderPlayerId, gyCard.instanceId, extraVars)) continue;
                 matches.push({
                   sourceCardInstanceId: gyCard.instanceId,
                   sourceCardNumber: spec.cardNumber,
@@ -1059,6 +1173,124 @@ export function registerDeclarativeTriggers(
                 });
               }
               return matches;
+            }
+            case 'GRANTED_SELF_ATTACK_END': {
+              const attackerId = event.cardInstanceId;
+              if (!attackerId) return [];
+              const attacker = state.cards[attackerId];
+              if (!attacker || !fieldMgr.isSlotRole(attacker.controllerPlayerId, attackerId)) {
+                return [];
+              }
+              const grantKeys = continuousEffects.getGrantedTriggerKeys(attackerId, trig.abilityId);
+              if (grantKeys.length === 0) return [];
+              const extraVars: Record<string, string[]> = {
+                __triggerAttacker: [attacker.instanceId],
+                ...(event.attackChargedHasChargeAuto ? { __combatChargedAuto: ['1'] } : {}),
+              };
+              if (!condOk(attacker.controllerPlayerId, attackerId, extraVars)) {
+                return [];
+              }
+              return grantKeys.map((grantKey, idx) => {
+                const onceKey = `${attacker.instanceId}:${trig.abilityId}:${grantKey}`;
+                return {
+                  sourceCardInstanceId: attacker.instanceId,
+                  sourceCardNumber: attacker.cardNumber,
+                  controllerPlayerId: attacker.controllerPlayerId,
+                  label: grantKeys.length > 1 ? `${trig.label} (#${idx + 1})` : trig.label,
+                  oncePerTurnKey: onceKey,
+                  triggerContext: {
+                    attackerCardId: attacker.instanceId,
+                    combatChargedAuto: Boolean(event.attackChargedHasChargeAuto),
+                    grantKey,
+                    oncePerTurnKey: onceKey,
+                    sourceAbilitiesLostAtTrigger: false,
+                  },
+                };
+              });
+            }
+            case 'GRANTED_SELF_TURN_END': {
+              const activePid = event.playerId ?? state.activePlayerId;
+              const targetPid = trig.matcher.isSelfTurn
+                ? activePid
+                : activePid === state.activePlayerId
+                  ? state.nonActivePlayerId
+                  : state.activePlayerId;
+              const matches = [];
+              for (const slot of fieldMgr.getSlots(targetPid)) {
+                const slotIds = [slot.roleCardId, slot.assistCardId].filter(
+                  (x): x is string => Boolean(x)
+                );
+                for (const sid of slotIds) {
+                  const card = state.cards[sid];
+                  if (!card) continue;
+                  const evalStats = continuousEffects.evaluateCard(card.instanceId);
+                  const grantKeys = (evalStats.grantedTriggerEntries ?? [])
+                    .filter((e) => e.triggerId === trig.abilityId)
+                    .map((e) => e.grantKey);
+                  if (grantKeys.length === 0) continue;
+                  if (!condOk(targetPid, card.instanceId)) continue;
+                  for (let idx = 0; idx < grantKeys.length; idx++) {
+                    const grantKey = grantKeys[idx]!;
+                    const onceKey = `${card.instanceId}:${trig.abilityId}:${grantKey}`;
+                    matches.push({
+                      sourceCardInstanceId: card.instanceId,
+                      sourceCardNumber: card.cardNumber,
+                      controllerPlayerId: targetPid,
+                      label: (grantKeys.length > 1 ? `${trig.label} (#${idx + 1})` : trig.label).replace(
+                        '{slot}',
+                        String((card.slotIndex ?? 0) + 1)
+                      ),
+                      oncePerTurnKey: onceKey,
+                      triggerContext: {
+                        grantKey,
+                        oncePerTurnKey: onceKey,
+                        sourceAbilitiesLostAtTrigger: false,
+                      },
+                    });
+                  }
+                }
+              }
+              return matches;
+            }
+            case 'SELF_RELEASED_AS_PARTNER': {
+              const partnerId = event.targetCardId;
+              if (!partnerId) return [];
+              const partner = state.cards[partnerId];
+              if (!partner || partner.cardNumber !== spec.cardNumber) return [];
+              const snap = event.subjectSnapshot;
+              if (trig.matcher.requiredAttachedFromZones) {
+                const fromZ = snap?.partnerAttachedFromZone;
+                if (!fromZ || !trig.matcher.requiredAttachedFromZones.includes(fromZ)) return [];
+              }
+              if (trig.matcher.requiredAttachedHostTrait) {
+                const hostTraits = snap?.partnerAttachedHostTraits ?? [];
+                if (!hostTraits.includes(trig.matcher.requiredAttachedHostTrait)) return [];
+              }
+              if (trig.matcher.sameTurnAsAttached) {
+                if (snap?.partnerAttachedTurn !== state.turnNumber) return [];
+              }
+              if (trig.matcher.requiredCurrentZone && partner.zone !== trig.matcher.requiredCurrentZone) {
+                return [];
+              }
+              const pid = partner.controllerPlayerId;
+              const extraVars: Record<string, string[]> = {
+                ...(event.cardInstanceId ? { __triggerHost: [event.cardInstanceId] } : {}),
+                __triggerTarget: [partner.instanceId],
+              };
+              if (!condOk(pid, partner.instanceId, extraVars)) return [];
+              return [
+                {
+                  sourceCardInstanceId: partner.instanceId,
+                  sourceCardNumber: spec.cardNumber,
+                  controllerPlayerId: pid,
+                  label: trig.label,
+                  triggerContext: {
+                    hostCardId: event.cardInstanceId,
+                    partnerCardId: partner.instanceId,
+                    targetCardId: partner.instanceId,
+                  },
+                },
+              ];
             }
           }
         },
@@ -1207,6 +1439,50 @@ export function registerDeclarativeStaticEffects(
           ) {
             return false;
           }
+        } else if (eff.scope === 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH') {
+          let hostCard: CardInstance | undefined;
+          for (const slot of ctx.state.battlefields[source.controllerPlayerId] ?? []) {
+            for (const hid of [slot.roleCardId, slot.assistCardId, slot.standaloneEquipmentId]) {
+              if (!hid) continue;
+              const candidate = ctx.state.cards[hid];
+              if (candidate && (candidate.underneathCardIds ?? []).includes(source.instanceId)) {
+                hostCard = candidate;
+                break;
+              }
+            }
+            if (hostCard) break;
+          }
+          if (!hostCard) return false;
+          if (
+            eff.hostFilter &&
+            !host.evaluator.matchesFilterSafe(
+              hostCard,
+              eff.hostFilter,
+              ctx.hasCardTrait,
+              source.instanceId,
+              undefined,
+              true
+            )
+          ) {
+            return false;
+          }
+          if (target.controllerPlayerId !== source.controllerPlayerId) return false;
+          if (!ctx.getFieldRoles(source.controllerPlayerId).some((r) => r.instanceId === target.instanceId)) {
+            return false;
+          }
+          if (
+            eff.targetFilter &&
+            !host.evaluator.matchesFilterSafe(
+              target,
+              eff.targetFilter,
+              ctx.hasCardTrait,
+              source.instanceId,
+              undefined,
+              true
+            )
+          ) {
+            return false;
+          }
         } else {
           if (source.controllerPlayerId !== target.controllerPlayerId) return false;
           if (
@@ -1243,7 +1519,7 @@ export function registerDeclarativeStaticEffects(
       const sourceKind =
         eff.scope === 'PARTNER_HOST'
           ? ('PARTNER' as const)
-          : eff.scope === 'UNDERNEATH_HOST'
+          : eff.scope === 'UNDERNEATH_HOST' || eff.scope === 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH'
             ? ('UNDERNEATH' as const)
             : eff.scope === 'EQUIPPED_HOST'
               ? ('EQUIPPED' as const)

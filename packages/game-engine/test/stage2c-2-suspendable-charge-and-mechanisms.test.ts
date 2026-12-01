@@ -369,7 +369,7 @@ describe('Stage 2C-2: 可挂起贯通/直伤/攻击充能与特殊机制闭环',
         expect(engine.getState().cards[oppTarget.instanceId]!.zone).toBe('GRAVEYARD');
       }
 
-      // 场景 B：自伤前已有 6 点侵蚀，自伤达 7 后 9.3.1 立即判负，不再进入暗费炸怪步骤 (Q&A·10)
+      // 场景 B：自伤前已有 6 点侵蚀，自伤达 7 后按 8.5.3 不在效果中途立刻判负，必须先完成「那之后」将暗费置墓破坏对方角色，再在检查时机判 P1 败北
       {
         const engine = createEngine(
           expandDeck('ST01', ['BP04-016', 'BP04-016', 'ST03-013']),
@@ -418,9 +418,25 @@ describe('Stage 2C-2: 可挂起贯通/直伤/攻击充能与特殊机制闭环',
           }).success
         ).toBe(true);
 
+        // 8.5.3：此时 P1 侵蚀已达 7，但处于效果结算中途，对局尚未结束，必须继续结算「那之后」将暗费置墓破坏对方角色
+        expect(engine.getState().players['p1']!.erosionCount).toBe(7);
+        expect(engine.getState().status).not.toBe('FINISHED');
+        const pickHidden = engine.getState().currentPendingChoice!;
+        expect(pickHidden.effectType).toBe('DSL_BP04_016_HIDDEN');
+        expect(
+          engine.dispatchAction({
+            type: 'SELECT_CHOICE_OPTION',
+            playerId: 'p1',
+            pendingChoiceId: pickHidden.id,
+            selectedIds: [hiddenCost.instanceId],
+          }).success
+        ).toBe(true);
+        resolvePendingChoices(engine);
+
+        expect(engine.getState().cards[hiddenCost.instanceId]!.zone).toBe('GRAVEYARD');
+        expect(engine.getState().cards[oppTarget.instanceId]!.zone).toBe('GRAVEYARD');
         expect(engine.getState().status).toBe('FINISHED');
         expect(engine.getState().winnerId).toBe('p2');
-        expect(engine.getState().cards[oppTarget.instanceId]!.zone).toBe('BATTLEFIELD');
       }
     });
 

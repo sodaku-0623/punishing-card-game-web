@@ -12,6 +12,7 @@ import {
   ContinuousEffectEngine,
   addCardModifier,
   EvaluatedCardStats,
+  expandBaseTraits,
   getModifierEffectiveCardType,
 } from '../effects/continuous-effects.js';
 import type { TriggerEvent } from '../priority/trigger-system.js';
@@ -1045,6 +1046,12 @@ export class BattlefieldManager {
 
     const prevZone = partner.zone;
     const fromDeck = prevZone === 'DECK';
+    const hostDef =
+      this.cardDb.getCard(host.cardNumber) ||
+      (host.cardId ? this.cardDb.getCard(host.cardId) : undefined);
+    const hostTraits = this.continuousEffects
+      ? this.continuousEffects.evaluateCard(hostRoleCardId).traits
+      : Array.from(expandBaseTraits(hostDef?.traits));
 
     const moved = this.zoneMgr.moveCard(partnerCardId, 'BATTLEFIELD', {
       slotIndex: host.slotIndex,
@@ -1063,6 +1070,9 @@ export class BattlefieldManager {
     }
 
     partner.partnerOfCardId = hostRoleCardId;
+    partner.partnerAttachedTurn = this.state.turnNumber;
+    partner.partnerAttachedFromZone = prevZone;
+    partner.partnerAttachedHostTraits = hostTraits;
     partner.releasePartnerToDeckBottom = options?.releaseToDeckBottom || undefined;
     host.partnerCardId = partnerCardId;
 
@@ -1097,12 +1107,18 @@ export class BattlefieldManager {
     }
 
     const toDeckBottom = Boolean(partner?.releasePartnerToDeckBottom);
+    const partnerSnapshot =
+      partner && partner.zone === 'BATTLEFIELD' ? this.snapshotProvider?.(partnerId) : undefined;
     host.partnerCardId = undefined;
     if (partner) {
+      const wasOnBattlefield = partner.zone === 'BATTLEFIELD';
       partner.partnerOfCardId = undefined;
       partner.cannotReleasePartnerUntilTurn = undefined;
       partner.releasePartnerToDeckBottom = undefined;
-      if (partner.zone === 'BATTLEFIELD') {
+      partner.partnerAttachedTurn = undefined;
+      partner.partnerAttachedFromZone = undefined;
+      partner.partnerAttachedHostTraits = undefined;
+      if (wasOnBattlefield) {
         if (toDeckBottom) {
           this.zoneMgr.moveCardToBottomOfDeck(partnerId);
         } else {
@@ -1116,7 +1132,7 @@ export class BattlefieldManager {
           playerId: host.controllerPlayerId,
           cardInstanceId: hostRoleCardId,
           targetCardId: partnerId,
-          subjectSnapshot: this.snapshotProvider?.(partnerId),
+          subjectSnapshot: partnerSnapshot,
         });
       }
     }

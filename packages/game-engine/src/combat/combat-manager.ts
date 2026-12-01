@@ -556,6 +556,12 @@ export class CombatManager {
     if (combat.pendingDamageCardId !== undefined) {
       const cardId = combat.pendingDamageCardId || undefined;
       combat.pendingDamageCardId = undefined;
+      if (!combat.dealtPlayerDamage) {
+        const defender = this.state.players[defenderId];
+        if (defender) {
+          defender.damageInstancesTakenThisTurn = (defender.damageInstancesTakenThisTurn ?? 0) + 1;
+        }
+      }
       combat.dealtPlayerDamage = true;
       this.zoneMgr.completeDamageCharge(defenderId, cardId);
       this.checkTimingMgr.resolveCheckTiming();

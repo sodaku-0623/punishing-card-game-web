@@ -168,6 +168,10 @@ export interface CardInstance {
   partnerCardId?: string;
   /** 8.13.4 协战搭档所属的协战角色卡牌实例 ID */
   partnerOfCardId?: string;
+  /** 8.13.4 成为协战搭档时的回合编号、来源区域及宿主实时特征快照 (供 BP04-046 解除协战触发判定) */
+  partnerAttachedTurn?: number;
+  partnerAttachedFromZone?: ZoneId;
+  partnerAttachedHostTraits?: string[];
   /** 8.13.4.c / BP04-038 / ST06-002：在指定回合结束前不会因规则解除协战状态 */
   cannotReleasePartnerUntilTurn?: number;
   /** BP04-023/024/025：从墓地成为协战搭档时，解除协战改为放置到牌组底 */
@@ -329,6 +333,8 @@ export interface PlayerState {
   cardsPlayedThisTurn?: number;
   /** 该回合中我方已受到的伤害量/次数 (供 BP04-014/022/042 等判定) */
   damageTakenThisTurn?: number;
+  /** 该回合中我方受到伤害的次数 (区别于伤害点数，如 1 次 2 点战斗伤害计 1 次，供 BP04-043/044 等判定) */
+  damageInstancesTakenThisTurn?: number;
   /** 该回合中我方是否在《里·超刻》攻击充能中充能过【充能自】卡牌 (BP03-026) */
   chargedAutoByLeeThisTurn?: boolean;
   /** 该回合中因《卡列尼娜·辉晓》协战代价或能力消除信号球的次数 (BP04-038/041/043) */

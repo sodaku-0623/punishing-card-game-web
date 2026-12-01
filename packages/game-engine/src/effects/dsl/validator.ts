@@ -151,6 +151,7 @@ const VALID_TRIGGER_MATCHERS = new Set([
   'SELF_ATTACK_END',
   'SELF_DEALT_PLAYER_DAMAGE',
   'SELF_EQUIPPED',
+  'SELF_EQUIPPED_HOST_SENT_FIELD_TO_GY_BY_EFFECT',
   'PARTNER_HOST_ATTACKING',
   'GRANTED_ATTACK_CHARGE_CARD',
   'SELF_IN_GRAVEYARD_ON_SELF_ORBS_ELIMINATED',
@@ -165,6 +166,18 @@ const VALID_TRIGGER_MATCHERS = new Set([
   'GRANTED_SELF_LEFT_FIELD',
   'SELF_PLAYER_DAMAGED',
   'SELF_IN_GRAVEYARD_ON_FRIENDLY_ROLE_ATTACKED',
+  'GRANTED_SELF_ATTACK_END',
+  'GRANTED_SELF_TURN_END',
+  'SELF_RELEASED_AS_PARTNER',
+]);
+const VALID_COMBAT_STEPS = new Set([
+  'ATTACK_DECLARATION',
+  'FREE_TIMING',
+  'BLOCK',
+  'CHARGE',
+  'DAMAGE',
+  'BATTLE',
+  'END',
 ]);
 const VALID_PROHIBITIONS = new Set([
   'CANNOT_ATTACK',
@@ -488,6 +501,9 @@ function validateCondition(cond: ConditionExpr, definedVars: ReadonlySet<string>
       assertNonNegativeInt(cond.value, `${path}.value`);
       validateFilter(cond.filter, `${path}.filter`);
       return;
+    case 'SELF_UNDER_HOST_MATCHING':
+      validateFilter(cond.hostFilter, `${path}.hostFilter`);
+      return;
     case 'TOTAL_UNDERNEATH_COUNT':
       assert(VALID_SIDES.has(cond.side), `${path}.side 非法`);
       assert(VALID_COMPARE_OPS.has(cond.op), `${path}.op 非法: ${String(cond.op)}`);
@@ -501,6 +517,10 @@ function validateCondition(cond: ConditionExpr, definedVars: ReadonlySet<string>
       validateFilter(cond.cardFilter, `${path}.cardFilter`);
       return;
     case 'SELF_MATCHES_FILTER':
+      validateFilter(cond.filter, `${path}.filter`);
+      return;
+    case 'TARGET_MATCHES_FILTER':
+      validateTarget(cond.target, definedVars, `${path}.target`);
       validateFilter(cond.filter, `${path}.filter`);
       return;
     case 'GAME_ABILITY_UNUSED':
@@ -536,6 +556,10 @@ function validateCondition(cond: ConditionExpr, definedVars: ReadonlySet<string>
       assert(typeof cond.isSelfTurn === 'boolean', `${path}.isSelfTurn 必须是布尔值`);
       return;
     case 'CURRENT_COMBAT_EXISTS':
+      if (cond.step !== undefined) {
+        assert(VALID_COMBAT_STEPS.has(cond.step), `${path}.step 非法: ${String(cond.step)}`);
+      }
+      return;
     case 'IS_ENTER_TURN':
     case 'IS_DEPLOYED_FROM_PROCESSING_TURN':
     case 'CARD_WAS_ASCENDED_PLAY':
@@ -557,6 +581,7 @@ function validateCondition(cond: ConditionExpr, definedVars: ReadonlySet<string>
       assertNonNegativeInt(cond.value, `${path}.value`);
       return;
     case 'DAMAGE_TAKEN_THIS_TURN':
+    case 'DAMAGE_INSTANCES_TAKEN_THIS_TURN':
     case 'CARDS_PLAYED_THIS_TURN':
     case 'ART_ASSOC_TACTICS_PLAYED_THIS_TURN':
       assert(VALID_SIDES.has(cond.side), `${path}.side 非法`);
@@ -813,6 +838,9 @@ function validateSteps(
         if (step.revealPickedToProcessing !== undefined) {
           assert(typeof step.revealPickedToProcessing === 'boolean', `${sp}.revealPickedToProcessing 必须是布尔值`);
         }
+        if (step.topLevelOnly !== undefined) {
+          assert(typeof step.topLevelOnly === 'boolean', `${sp}.topLevelOnly 必须是布尔值`);
+        }
         if (step.dynamicMin !== undefined) validateNumberExpr(step.dynamicMin, `${sp}.dynamicMin`, vars);
         if (step.dynamicMax !== undefined) validateNumberExpr(step.dynamicMax, `${sp}.dynamicMax`, vars);
         validateFilter(step.hostFilter, `${sp}.hostFilter`);
@@ -905,7 +933,16 @@ function validateSteps(
         break;
       }
       case 'EQUIP_FROM_VAR': {
-        assert(vars.has(step.varName), `${sp} 引用了未定义变量 "${step.varName}"`);
+        assert(
+          step.varName !== undefined || step.target !== undefined,
+          `${sp} 必须指定 varName 或 target 之一`
+        );
+        if (step.varName !== undefined) {
+          assert(vars.has(step.varName), `${sp} 引用了未定义变量 "${step.varName}"`);
+        }
+        if (step.target !== undefined) {
+          validateTarget(step.target, vars, `${sp}.target`);
+        }
         validateTarget(step.host, vars, `${sp}.host`);
         break;
       }
@@ -1387,7 +1424,36 @@ function validateTriggerMatcher(matcher: DeclarativeTriggerMatcher, path: string
       }
       break;
     case 'SELF_TURN_END':
+    case 'GRANTED_SELF_TURN_END':
       assert(typeof matcher.isSelfTurn === 'boolean', `${path}.isSelfTurn 必须是布尔值`);
+      break;
+    case 'SELF_RELEASED_AS_PARTNER':
+      if (matcher.requiredAttachedFromZones !== undefined) {
+        assert(
+          Array.isArray(matcher.requiredAttachedFromZones) && matcher.requiredAttachedFromZones.length > 0,
+          `${path}.requiredAttachedFromZones 不能为空数组`
+        );
+        matcher.requiredAttachedFromZones.forEach((z, i) =>
+          assert(VALID_ZONES.has(z), `${path}.requiredAttachedFromZones[${i}] 非法区域: ${String(z)}`)
+        );
+      }
+      if (matcher.requiredCurrentZone !== undefined) {
+        assert(
+          VALID_ZONES.has(matcher.requiredCurrentZone),
+          `${path}.requiredCurrentZone 非法区域: ${String(matcher.requiredCurrentZone)}`
+        );
+      }
+      if (matcher.sameTurnAsAttached !== undefined) {
+        assert(typeof matcher.sameTurnAsAttached === 'boolean', `${path}.sameTurnAsAttached 必须是布尔值`);
+      }
+      break;
+    case 'SELF_EQUIPPED_HOST_SENT_FIELD_TO_GY_BY_EFFECT':
+      if (matcher.requiredCurrentZone !== undefined) {
+        assert(
+          VALID_ZONES.has(matcher.requiredCurrentZone),
+          `${path}.requiredCurrentZone 非法区域: ${String(matcher.requiredCurrentZone)}`
+        );
+      }
       break;
     case 'SELF_IN_GRAVEYARD_ON_FRIENDLY_ROLE_ATTACKED':
       validateFilter(matcher.targetFilter, `${path}.targetFilter`);
@@ -1448,6 +1514,7 @@ function validateStaticEffect(
       eff.scope === 'ALL_FRIENDLY_ROLES' ||
       eff.scope === 'PARTNER_HOST' ||
       eff.scope === 'UNDERNEATH_HOST' ||
+      eff.scope === 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH' ||
       eff.scope === 'EQUIPPED_HOST',
     `${path}.scope 非法`
   );
@@ -1456,6 +1523,7 @@ function validateStaticEffect(
     eff.sourceZones.forEach((z) => assert(VALID_ZONES.has(z), `${path}.sourceZones 非法区域: ${String(z)}`));
   }
   validateFilter(eff.selfFilter, `${path}.selfFilter`);
+  validateFilter(eff.hostFilter, `${path}.hostFilter`);
   validateFilter(eff.targetFilter, `${path}.targetFilter`);
   if (eff.condition) validateCondition(eff.condition, new Set(), `${path}.condition`);
   validateNumberExpr(eff.pp, `${path}.pp`);

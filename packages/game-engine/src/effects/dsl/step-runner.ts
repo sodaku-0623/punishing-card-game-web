@@ -751,7 +751,9 @@ export class DslStepRunner {
         }
 
         case 'EQUIP_FROM_VAR': {
-          const eqIds = vars[step.varName] ?? [];
+          const eqIds = step.target
+            ? this.host.evaluator.resolveTargetIds(step.target, playerId, sourceId, vars)
+            : (vars[step.varName ?? ''] ?? []);
           const hostId = this.host.evaluator.resolveTargetIds(step.host, playerId, sourceId, vars)[0];
           if (hostId) {
             for (const eqId of eqIds) {
@@ -1133,7 +1135,7 @@ export class DslStepRunner {
           for (const id of targets) {
             const card = this.host.ctx.state.cards[id];
             if (!card) continue;
-            if (step.target.kind === 'SELF' && !this.host.ctx.fieldMgr.isSlotRole(playerId, id)) {
+            if (step.target.kind === 'SELF' && !this.host.ctx.fieldMgr.isTopLevelFieldCard(playerId, id)) {
               continue;
             }
             this.host.ctx.zoneMgr.setCardReady(id, step.isReady);
@@ -1274,6 +1276,9 @@ export class DslStepRunner {
             partner.partnerOfCardId = undefined;
             partner.cannotReleasePartnerUntilTurn = undefined;
             partner.releasePartnerToDeckBottom = undefined;
+            partner.partnerAttachedTurn = undefined;
+            partner.partnerAttachedFromZone = undefined;
+            partner.partnerAttachedHostTraits = undefined;
             if (step.toZone === 'BATTLEFIELD') {
               if (!this.host.bringToField(host.controllerPlayerId, partnerId, step.triggerEntry !== false)) {
                 this.host.ctx.zoneMgr.moveCard(partnerId, 'GRAVEYARD', { isFaceUp: true });
@@ -1395,7 +1400,7 @@ export class DslStepRunner {
           for (const id of targets) {
             const card = this.host.ctx.state.cards[id];
             if (!card) continue;
-            if (step.target.kind === 'SELF' && !this.host.ctx.fieldMgr.isSlotRole(playerId, id)) {
+            if (step.target.kind === 'SELF' && !this.host.ctx.fieldMgr.isTopLevelFieldCard(playerId, id)) {
               continue;
             }
             const evalNum = (expr: Parameters<DslInterpreterHost['evaluator']['evalNumberExpr']>[0]) =>

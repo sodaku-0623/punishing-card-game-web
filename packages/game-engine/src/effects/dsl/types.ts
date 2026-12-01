@@ -1,5 +1,6 @@
 import type {
   CardType,
+  CombatStep,
   ElementAttribute,
   ProhibitionFlag,
   ReplacementEventType,
@@ -132,9 +133,11 @@ export type ConditionExpr =
   | { kind: 'FRIENDLY_ROLE_COUNT_COMPARE_OPPONENT'; op: CompareOp }
   | { kind: 'SIGNAL_ORB_BOTTOM_COST_PARITY'; parity: 'ODD' | 'EVEN' }
   | { kind: 'SELF_UNDERNEATH_COUNT'; op: CompareOp; value: number; filter?: CardFilter }
+  | { kind: 'SELF_UNDER_HOST_MATCHING'; hostFilter: CardFilter }
   | { kind: 'TOTAL_UNDERNEATH_COUNT'; side: PlayerSide; roleFilter?: CardFilter; filter?: CardFilter; op: CompareOp; value: number }
   | { kind: 'ANY_HOST_UNDERNEATH_CONTAINS'; side: PlayerSide; roleFilter?: CardFilter; cardFilter: CardFilter }
   | { kind: 'SELF_MATCHES_FILTER'; filter: CardFilter }
+  | { kind: 'TARGET_MATCHES_FILTER'; target: CardTargetRef; filter: CardFilter }
   | { kind: 'GAME_ABILITY_UNUSED'; abilityKey: string }
   | { kind: 'TURN_ABILITY_UNUSED'; abilityKey: string }
   | { kind: 'ZONE_COUNT'; side: PlayerSide; zone: ZoneId; filter?: CardFilter; op: CompareOp; value: number }
@@ -143,7 +146,7 @@ export type ConditionExpr =
   | { kind: 'ROLE_ATTRIBUTE_DIVERSITY'; side: PlayerSide; filter?: CardFilter; minDistinct: number }
   | { kind: 'HAS_EMPTY_SLOT'; side: PlayerSide }
   | { kind: 'TURN_OWNER'; isSelfTurn: boolean }
-  | { kind: 'CURRENT_COMBAT_EXISTS' }
+  | { kind: 'CURRENT_COMBAT_EXISTS'; step?: CombatStep }
   | { kind: 'IS_ENTER_TURN' }
   | { kind: 'IS_DEPLOYED_FROM_PROCESSING_TURN' }
   | { kind: 'CARD_WAS_ASCENDED_PLAY' }
@@ -156,6 +159,7 @@ export type ConditionExpr =
   | { kind: 'ELIMINATED_THREE_ORBS_THIS_TURN'; side: PlayerSide }
   | { kind: 'ELIMINATED_ORBS_BY_KARENINA_THIS_TURN'; op: CompareOp; value: number }
   | { kind: 'DAMAGE_TAKEN_THIS_TURN'; side: PlayerSide; op: CompareOp; value: number }
+  | { kind: 'DAMAGE_INSTANCES_TAKEN_THIS_TURN'; side: PlayerSide; op: CompareOp; value: number }
   | { kind: 'CARDS_PLAYED_THIS_TURN'; side: PlayerSide; op: CompareOp; value: number }
   | { kind: 'ART_ASSOC_TACTICS_PLAYED_THIS_TURN'; side: PlayerSide; op: CompareOp; value: number }
   | { kind: 'VAR_NON_EMPTY'; varName: string }
@@ -459,9 +463,10 @@ export type EffectStep =
       onPaid: EffectStep[];
     }
   | {
-      /** 将变量中选出的装备牌附着到指定战场角色 (如 BP01-014 / BP01-016 从墓地装备太刀) */
+      /** 将变量中选出或指定的装备牌附着到指定战场角色 (如 BP01-014 / BP01-016 / BP04-070) */
       op: 'EQUIP_FROM_VAR';
-      varName: string;
+      varName?: string;
+      target?: CardTargetRef;
       host: CardTargetRef;
     }
   | {
@@ -762,6 +767,15 @@ export type DeclarativeTriggerMatcher =
     }
   | {
       kind: 'SELF_EQUIPPED';
+      requiredHostName?: string;
+      requiredHostTrait?: string;
+    }
+  | {
+      /** 装备的宿主角色因效果或代价从战场送墓时，该装备自身从墓地触发 (如 BP04-075 赫斯提亚) */
+      kind: 'SELF_EQUIPPED_HOST_SENT_FIELD_TO_GY_BY_EFFECT';
+      requiredHostName?: string;
+      requiredHostTrait?: string;
+      requiredCurrentZone?: ZoneId;
     }
   | {
       kind: 'PARTNER_HOST_ATTACKING';
@@ -831,6 +845,23 @@ export type DeclarativeTriggerMatcher =
       /** 墓地中触发：我方满足条件的角色被攻击时 (搭配 ATTACK_DECLARED，如 BP04-047 塞西莉) */
       kind: 'SELF_IN_GRAVEYARD_ON_FRIENDLY_ROLE_ATTACKED';
       targetFilter?: CardFilter;
+    }
+  | {
+      /** 由 MODIFY_STATS.grantedTriggerIds 动态赋予到角色身上的攻击结束触发 (如 BP04-027 渡边·尘铭) */
+      kind: 'GRANTED_SELF_ATTACK_END';
+    }
+  | {
+      /** 由 MODIFY_STATS.grantedTriggerIds 动态赋予到角色身上的回合结束触发 (如 BP04-027 渡边·尘铭) */
+      kind: 'GRANTED_SELF_TURN_END';
+      isSelfTurn: boolean;
+    }
+  | {
+      /** 8.13.4 解除协战状态时触发 (如 BP04-046 该牌从手牌成为<亚里莎>搭档的回合中解除协战时从墓地出场) */
+      kind: 'SELF_RELEASED_AS_PARTNER';
+      requiredAttachedFromZones?: ZoneId[];
+      requiredAttachedHostTrait?: string;
+      sameTurnAsAttached?: boolean;
+      requiredCurrentZone?: ZoneId;
     };
 
 export interface DeclarativeTriggerSpec {
@@ -862,11 +893,19 @@ export interface DeclarativeTriggerSpec {
  */
 export interface DeclarativeStaticEffectSpec {
   id: string;
-  scope: 'SELF' | 'ALL_FRIENDLY_ROLES' | 'PARTNER_HOST' | 'UNDERNEATH_HOST' | 'EQUIPPED_HOST';
+  scope:
+    | 'SELF'
+    | 'ALL_FRIENDLY_ROLES'
+    | 'PARTNER_HOST'
+    | 'UNDERNEATH_HOST'
+    | 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH'
+    | 'EQUIPPED_HOST';
   /** 允许来源卡生效的非战场区域 (如 ['SIGNAL_ORB']、['GRAVEYARD']、全区域等) */
   sourceZones?: ZoneId[];
   /** scope === 'SELF' 时限制自身状态 (如 ST03-004 自身须横置) */
   selfFilter?: CardFilter;
+  /** scope === 'ALL_FRIENDLY_ROLES_FROM_UNDERNEATH' 时筛选当前下方宿主 (如《露娜·终焉》) */
+  hostFilter?: CardFilter;
   /** scope !== 'SELF' 时筛选被增益的我方目标角色 */
   targetFilter?: CardFilter;
   condition?: ConditionExpr;

@@ -203,6 +203,23 @@ export class CardEffectEngine {
     return this.collectSlotRolesForPlayer(playerId);
   }
 
+  private getFriendlyFieldTopHosts(playerId: string): CardInstance[] {
+    const slots = this.ctx.state.battlefields[playerId] || [];
+    const hosts: CardInstance[] = [];
+    const seenIds = new Set<string>();
+    for (const s of slots) {
+      for (const id of [s.roleCardId, s.assistCardId, s.standaloneEquipmentId]) {
+        if (!id || seenIds.has(id)) continue;
+        const c = this.ctx.state.cards[id];
+        if (c) {
+          seenIds.add(id);
+          hosts.push(c);
+        }
+      }
+    }
+    return hosts;
+  }
+
   private getOpponentRoles(playerId: string): CardInstance[] {
     return this.collectSlotRolesForPlayer(this.getOpponentPlayerId(playerId));
   }
@@ -969,7 +986,7 @@ export class CardEffectEngine {
         if (!pickedHandId) break;
         const pickedCard = this.ctx.state.cards[pickedHandId];
         if (!pickedCard || pickedCard.zone !== 'HAND') break;
-        const lunaHosts = this.getFriendlyRoles(playerId).filter((r) =>
+        const lunaHosts = this.getFriendlyFieldTopHosts(playerId).filter((r) =>
           this.ctx.continuousEffects
             ? this.ctx.continuousEffects.hasCardName(r.instanceId, '露娜·终焉')
             : this.getCardDef(r)?.name === '露娜·终焉'
@@ -997,7 +1014,7 @@ export class CardEffectEngine {
         const pickedHandId = choice.sourceCardInstanceId;
         const host = hostId ? this.ctx.state.cards[hostId] : undefined;
         const picked = pickedHandId ? this.ctx.state.cards[pickedHandId] : undefined;
-        if (!host || !picked || picked.zone !== 'HAND' || !this.ctx.fieldMgr.isSlotRole(playerId, host.instanceId)) {
+        if (!host || !picked || picked.zone !== 'HAND' || !this.ctx.fieldMgr.isTopLevelFieldCard(playerId, host.instanceId)) {
           break;
         }
         this.ctx.fieldMgr.placeCardUnderneath(pickedHandId!, host.instanceId, { actorPlayerId: playerId });
@@ -1611,11 +1628,11 @@ export class CardEffectEngine {
   // =========================================================================
 
   private findHostUnderneathCard(playerId: string, cardInstanceId: string, requiredHostName: string): CardInstance | undefined {
-    return this.getFriendlyRoles(playerId).find((role) => {
-      if (!role.underneathCardIds.includes(cardInstanceId)) return false;
+    return this.getFriendlyFieldTopHosts(playerId).find((host) => {
+      if (!host.underneathCardIds.includes(cardInstanceId)) return false;
       return this.ctx.continuousEffects
-        ? this.ctx.continuousEffects.hasCardName(role.instanceId, requiredHostName)
-        : this.getCardDef(role)?.name === requiredHostName;
+        ? this.ctx.continuousEffects.hasCardName(host.instanceId, requiredHostName)
+        : this.getCardDef(host)?.name === requiredHostName;
     });
   }
 
@@ -1799,7 +1816,7 @@ export class CardEffectEngine {
         }
         if (cardDef.cardNumber === 'BP04-007') {
           const handCards = this.ctx.zoneMgr.getCardsInZone(playerId, 'HAND');
-          const lunaHosts = this.getFriendlyRoles(playerId).filter((r) =>
+          const lunaHosts = this.getFriendlyFieldTopHosts(playerId).filter((r) =>
             this.ctx.continuousEffects
               ? this.ctx.continuousEffects.hasCardName(r.instanceId, '露娜·终焉')
               : this.getCardDef(r)?.name === '露娜·终焉'

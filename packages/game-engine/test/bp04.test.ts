@@ -7,6 +7,7 @@ import {
   OFFICIAL_CARDS_DATA,
   STARTER_DECK_EFFECT_SPECS,
   STARTER_DECK_SPEC_MAP,
+  addCardModifier,
   validateCardEffectRegistry,
 } from '../src/index.js';
 import { OFFICIAL_STARTER_DECKS } from '@zhanshuang/game-rules';
@@ -110,10 +111,9 @@ function placeRole(
 
   if (options?.underneathCardIds) {
     for (const underId of options.underneathCardIds) {
-      engine.zoneMgr.moveCard(underId, 'UNDERNEATH', { isFaceUp: true });
+      engine.zoneMgr.moveCard(underId, 'BATTLEFIELD', { isFaceUp: true, isReady: true });
       const under = state.cards[underId]!;
-      under.underneathOfCardId = card.instanceId;
-      under.slotIndex = slotIndex;
+      under.slotIndex = undefined;
       if (!card.underneathCardIds.includes(underId)) {
         card.underneathCardIds.push(underId);
       }
@@ -265,8 +265,8 @@ describe('BP04《终焉圣歌》声明式效果库校验与端到端规则测试
       const tuckHand = moveToHand(engine2, findCard(engine2, 'ST02-003', 'p1').instanceId);
       // 给 luna001b 先塞 1 张底牌确保 PP >= 1000（免于 PP_ZERO）
       const seedUnder = findCard(engine2, 'BP04-084', 'p1');
-      engine2.zoneMgr.moveCard(seedUnder.instanceId, 'UNDERNEATH', { isFaceUp: true });
-      seedUnder.underneathOfCardId = luna001b.instanceId;
+      engine2.zoneMgr.moveCard(seedUnder.instanceId, 'BATTLEFIELD', { isFaceUp: true, isReady: true });
+      seedUnder.slotIndex = undefined;
       luna001b.underneathCardIds.push(seedUnder.instanceId);
 
       mustDispatch(engine2, { type: 'PASS_ACTION_TIMING', playerId: 'p1' });
@@ -553,8 +553,8 @@ describe('BP04《终焉圣歌》声明式效果库校验与端到端规则测试
         abilityIndex: 0,
       });
       resolveChoicesWith(engine, (c) => {
-        if (c.effectType === 'DSL_BP04_013_COST_MODE') return ['blue_1'];
-        if (c.effectType === 'DSL_BP04_013_BLUE') return [blueOrb.instanceId];
+        if (c.effectType === 'DSL_BP04_013_COST_MODE') return ['blue1'];
+        if (c.effectType === 'DSL_BP04_013_BLUE_ORB') return [blueOrb.instanceId];
         if (c.effectType === 'DSL_BP04_013_DAMAGE') return ['opt_yes'];
         return c.options.slice(0, c.minSelections).map((o) => o.id);
       });
@@ -580,13 +580,12 @@ describe('BP04《终焉圣歌》声明式效果库校验与端到端规则测试
         mustDispatch(engine, { type: 'CHARGE_COST_FROM_HAND', playerId: 'p2' });
       }
       const ppBefore = engine.continuousEffects.evaluateCard(vera016.instanceId).pp;
-      vera016.modifiers = vera016.modifiers ?? [];
-      vera016.modifiers.push({
+      addCardModifier(engine.getState(), vera016, {
         id: 'test-opp-debuff',
-        sourceCardId: 'opp-source',
-        sourcePlayerId: 'p2',
-        ppBonus: -3000,
-        expiresAt: 'END_OF_TURN',
+        sourceCardInstanceId: 'opp-source',
+        appliedByPlayerId: 'p2',
+        pp: -3000,
+        untilTurn: engine.getState().turnNumber,
       });
       recalculate(engine);
       expect(engine.continuousEffects.evaluateCard(vera016.instanceId).pp).toBe(ppBefore);
@@ -780,22 +779,22 @@ describe('BP04《终焉圣歌》声明式效果库校验与端到端规则测试
       // 对手攻击时 P1 先有自由时点优先权，使用瞬时《开端》拉出横置 BP04-038
       mustDispatch(engine, { type: 'USE_INSTANT', playerId: 'p1', cardInstanceId: start44.instanceId });
       resolveChoicesWith(engine, (c) => {
-        if (c.effectType === 'DSL_BP04_044_DEPLOY') return [teddy38.instanceId];
+        if (c.effectType === 'DSL_BP04_044_REVIVE') return [teddy38.instanceId];
         return c.options.slice(0, c.minSelections).map((o) => o.id);
       });
       expect(teddy38.zone).toBe('BATTLEFIELD');
       expect(teddy38.isReady).toBe(false);
 
-      // 验证 BP04-038【协战自】：成为《卡列尼娜· 辉晓》搭档时将攻击目标变更为《卡列尼娜· 辉晓》（Q&A·9）
-      const attached = engine.fieldMgr.attachPartner('p1', karenina.instanceId, teddy38.instanceId);
-      expect(attached).toBe(true);
-      engine.triggerMgr.emit({
-        type: 'PARTNER_GAINED',
+      // 验证 BP04-038【协战自】：经真实 PERFORM_ASSIST 成为《卡列尼娜· 辉晓》搭档时将攻击目标变更为《卡列尼娜· 辉晓》（Q&A·9）
+      if (engine.getState().timingWindow?.priorityPlayerId === 'p2') {
+        mustDispatch(engine, { type: 'PASS_ACTION_TIMING', playerId: 'p2' });
+      }
+      mustDispatch(engine, {
+        type: 'PERFORM_ASSIST',
         playerId: 'p1',
-        cardInstanceId: karenina.instanceId,
-        targetCardId: teddy38.instanceId,
+        hostRoleCardId: karenina.instanceId,
+        partnerCardId: teddy38.instanceId,
       });
-      engine.checkTimingMgr.resolveCheckTiming();
       resolveChoicesWith(engine, (c) => {
         if (c.effectType === 'DSL_BP04_038_REDIRECT') return ['opt_yes'];
         return c.options.slice(0, c.minSelections).map((o) => o.id);
@@ -935,10 +934,7 @@ describe('BP04《终焉圣歌》声明式效果库校验与端到端规则测试
         targetAscensionCardId: orbBianca.instanceId,
         isAscension: true,
       });
-      resolveChoicesWith(engine, (c) => {
-        if (c.effectType === 'DSL_BP04_065_EQUIP') return [orbLightning.instanceId];
-        return c.options.slice(0, c.minSelections).map((o) => o.id);
-      });
+      resolvePendingChoices(engine);
 
       expect(engine.getState().battlefields.p1![0]!.roleCardId).toBe(bianca61.instanceId);
       expect(bianca61.underneathCardIds).toContain(orbBianca.instanceId);
