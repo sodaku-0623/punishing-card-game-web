@@ -542,6 +542,8 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
       engine.dispatchAction({ type: 'ACTIVATE_ABILITY', playerId: 'p1', sourceCardId: pr024a.instanceId }).success
     ).toBe(true);
     pickChoice(engine, 'p1', []);
+    expect(state.currentPendingChoice?.effectType).toBe('DSL_ORDER_MOVE_PR-024');
+    pickChoice(engine, 'p1', state.currentPendingChoice!.options.map((o) => o.id));
     expect(
       engine.dispatchAction({ type: 'ACTIVATE_ABILITY', playerId: 'p1', sourceCardId: pr024b.instanceId }).success
     ).toBe(false);
@@ -583,14 +585,16 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     ).toBe(true);
     pickChoice(engine, 'p1', [pr024a.instanceId, pr036.instanceId, pr037.instanceId]);
     pickChoice(engine, 'p1', [f0.instanceId, f1.instanceId]);
+    expect(state.currentPendingChoice?.effectType).toBe('DSL_ORDER_MOVE_PR-039');
+    pickChoice(engine, 'p1', [pr024a.instanceId, pr036.instanceId, pr037.instanceId]);
     expect(state.cards[pr039.instanceId]!.zone).toBe('BATTLEFIELD');
 
     // 验证结束阶段 PR-036 的延时抽 2 张牌确实触发，且进入 p2 回合后被冰冻的 oppCheap 未竖直并解除冰冻
-    // 注意：此前第521行 pr024b 行动失败触发了 restoreState 回滚，须重新按 instanceId 从 state.cards 读取 oppCheap
+    // 注意：此前 pr024b 行动失败触发了 restoreState 回滚，须重新按 instanceId 从 state.cards 读取 oppCheap
     const handBeforeEnd = engine.zoneMgr.getCardsInZone('p1', 'HAND').length;
     endTurn(engine);
     expect(Boolean(state.delayedTriggers?.some((d) => d.abilityId === 'DELAYED_END_OF_TURN_DRAW'))).toBe(false);
-    expect(handBeforeEnd).toBeGreaterThanOrEqual(0);
+    expect(engine.zoneMgr.getCardsInZone('p1', 'HAND').length).toBe(handBeforeEnd + 2);
     const oppCheapAfter = state.cards[oppCheap.instanceId]!;
     expect(oppCheapAfter.isReady).toBe(false);
     expect(oppCheapAfter.isFrozen).toBeUndefined();
@@ -981,22 +985,24 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     expect(engine.fieldMgr.calculateRoleEffectivePP(hostAlisa.instanceId)).toBe(11000);
   });
 
-  it('PR-046 执铭化刃 & PR-047 罗塞塔·凛冽：全区<万世铭>、消3球计数、独立《冈格尼尔》速攻与出牌计数+1', () => {
+  it('PR-046 执铭化刃 & PR-047 罗塞塔·凛冽：冰属性可见<万世铭>/物理不可见、消3球计数、独立《冈格尼尔》速攻与出牌计数+1', () => {
     const engine = createEngine(
-      expandDeck('ST01', ['PR-046', 'PR-007', 'BP01-037', 'BP01-038', 'BP02-048', 'PR-047', 'BP03-042', 'PR-001', 'PR-002', 'PR-003']),
+      expandDeck('ST01', ['PR-046', 'PR-007', 'BP01-037', 'BP01-038', 'BP02-048', 'BP02-052', 'PR-047', 'BP03-042', 'PR-001', 'PR-002', 'PR-003']),
       expandDeck('ST02')
     );
     const state = engine.getState();
 
-    // 1. PR-046 在费用区正面时视为 <万世铭>，可与 BP01-037 共同触发 PR-007 PP+1000
+    // 1. PR-046 在费用区正面时仅在被冰属性卡牌参照时获得 <万世铭> (Q&A·9)：
+    // 物理属性 PR-007 仅统计到 1 张 <万世铭>(BP01-037)，PP 保持 5000；冰属性 BP02-052 统计到 2 张，我方回合 PP = 3500 + 2*500 = 4500
     const pr046 = findCard(engine, 'p1', 'PR-046');
     const wsm = findCard(engine, 'p1', 'BP01-037');
     const pr007 = placeRole(engine, 'p1', 'PR-007', 1);
+    const bp02052 = placeRole(engine, 'p1', 'BP02-052', 0);
     engine.zoneMgr.moveCard(pr046.instanceId, 'COST', { isFaceUp: true, isReady: true });
     engine.zoneMgr.moveCard(wsm.instanceId, 'COST', { isFaceUp: true, isReady: true });
     engine.zoneMgr.syncCostStats('p1');
-    expect(engine.continuousEffects.hasTrait(pr046.instanceId, '万世铭')).toBe(true);
-    expect(engine.fieldMgr.calculateRoleEffectivePP(pr007.instanceId)).toBe(6000);
+    expect(engine.fieldMgr.calculateRoleEffectivePP(pr007.instanceId)).toBe(5000);
+    expect(engine.fieldMgr.calculateRoleEffectivePP(bp02052.instanceId)).toBe(4500);
 
     // 三消信号球设置 eliminatedThreeOrbsThisTurn
     const orb1 = findCard(engine, 'p1', 'PR-001');
@@ -1180,12 +1186,13 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
         'PR-043',
         'BP04-057',
         'BP04-032',
+        'PR-001',
       ]),
       expandDeck('ST02', ['ST02-002', 'PR-021', 'PR-029', 'PR-029'])
     );
     const state = engine.getState();
 
-    // 1. PR-019 徽羽：横置+弃1手牌，亮顶4张拿1<万世铭>和1《曲·启明》，余2张置牌组底
+    // 1. PR-019 徽羽：横置+弃1手牌，亮顶4张拿1<万世铭>和1《曲·启明》，余2张按选定顺序置牌组底
     const pr019 = findCard(engine, 'p1', 'PR-019');
     expect(engine.fieldMgr.playAssistCard('p1', pr019.instanceId, 0)).toBe(true);
     const wsmTop = findCard(engine, 'p1', 'BP01-037');
@@ -1206,10 +1213,12 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     pickChoice(engine, 'p1', [discardCostHand.instanceId]);
     pickChoice(engine, 'p1', [wsmTop.instanceId]);
     pickChoice(engine, 'p1', [quTop.instanceId]);
+    expect(state.currentPendingChoice?.effectType).toBe('DSL_ORDER_MOVE_PR-019');
+    pickChoice(engine, 'p1', [extra2.instanceId, extra1.instanceId]);
     expect(state.cards[wsmTop.instanceId]!.zone).toBe('HAND');
     expect(state.cards[quTop.instanceId]!.zone).toBe('HAND');
-    expect(state.cards[extra1.instanceId]!.zone).toBe('DECK');
-    expect(state.cards[extra2.instanceId]!.zone).toBe('DECK');
+    const deckAfter19 = engine.zoneMgr.getCardsInZone('p1', 'DECK');
+    expect(deckAfter19.slice(-2).map((c) => c.instanceId)).toEqual([extra2.instanceId, extra1.instanceId]);
 
     // 2. PR-043 夜蝠：横置自身破坏我方战场<遗忘者>(BP04-057) -> 墓地《炽能球》(BP04-032)放信号球区最上方
     const pr043 = findCard(engine, 'p1', 'PR-043');
@@ -1313,8 +1322,11 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     const pr032Main = engine.dispatchAction({ type: 'PLAY_CARD', playerId: 'p1', cardInstanceId: pr032.instanceId });
     expect(pr032Main.success).toBe(false);
 
-    putNonOrbOnDeckTop(engine, 'p1');
+    // 放入 PR-001 信号球在牌组顶以验证攻击充能将 vera DP 提升到 2 后，仍被 PR-021 限制为最多造成 1 点伤害
+    const pr001ForCharge = findCard(engine, 'p1', 'PR-001');
+    engine.zoneMgr.moveCardToTopOfDeck(pr001ForCharge.instanceId);
     putNonOrbOnDeckTop(engine, 'p2');
+    const p2ErosionBefore21 = state.players['p2']!.erosionCount;
     const atk32 = engine.dispatchAction({
       type: 'DECLARE_ATTACK',
       playerId: 'p1',
@@ -1322,7 +1334,7 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
       targetType: 'PLAYER',
     });
     expect(atk32.success, atk32.error).toBe(true);
-    // p2 发动 PR-021 心象边境：把场上的《丽芙·极昼》置入墓地，使 vera 攻击至多造成 1 伤害
+    // p2 发动 PR-021 心象边境：把场上的《丽芙·极昼》置入墓地，注册攻击者伤害上限 1 置换
     const play21 = engine.dispatchAction({ type: 'PLAY_CARD', playerId: 'p2', cardInstanceId: pr021.instanceId });
     expect(play21.success, play21.error).toBe(true);
     pickChoice(engine, 'p2', ['opt_yes']);
@@ -1330,6 +1342,9 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     pickChoice(engine, 'p2', ['cap_damage_1']);
     pickChoice(engine, 'p2', [vera.instanceId]);
     expect(state.cards[p2Liv.instanceId]!.zone).toBe('GRAVEYARD');
+    expect(
+      state.activeReplacements?.some((r) => r.source === 'PR-021' && r.sourceCardInstanceId === vera.instanceId)
+    ).toBe(true);
 
     // p1 依次使用 PR-032 倚靠 (弹回 rosB 使 rosA PP+1500) 与 PR-042 聚焰淬夜 (vera PP+2000 直到下个回合结束)
     const play32 = engine.dispatchAction({ type: 'PLAY_CARD', playerId: 'p1', cardInstanceId: pr032.instanceId });
@@ -1349,6 +1364,14 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     pickChoice(engine, 'p1', [vera.instanceId]);
     expect(engine.fieldMgr.calculateRoleEffectivePP(vera.instanceId)).toBe(6000); // 4000 + 2000
     passInstantWindows(engine);
+    // 充能步翻出 PR-001：选择 DP+1 使 vera 有效 DP=2，随后被 PR-021 置换限制为仅对 p2 造成 1 点战斗伤害
+    if (state.currentPendingChoice) {
+      pickChoice(engine, 'p1', ['opt_dp_plus_1']);
+      pickChoice(engine, 'p1', [vera.instanceId]);
+    }
+    passInstantWindows(engine);
+    expect(state.players['p2']!.erosionCount).toBe(p2ErosionBefore21 + 1);
+    expect(Boolean(state.activeReplacements?.some((r) => r.source === 'PR-021'))).toBe(false);
     // 战斗结束后 rosA 的 END_OF_COMBAT 失效恢复 5000，vera 因 damageTakenThisTurn>=1 持续到下回合结束保持 6000！
     expect(engine.fieldMgr.calculateRoleEffectivePP(rosA.instanceId)).toBe(5000);
     expect(engine.fieldMgr.calculateRoleEffectivePP(vera.instanceId)).toBe(6000);

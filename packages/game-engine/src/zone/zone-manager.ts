@@ -528,6 +528,9 @@ export class ZoneManager {
       card.turnEnteredZone = this.state.turnNumber;
       delete this.state.cards[cardInstanceId];
       this.state.cards[cardInstanceId] = card;
+    } else if (options?.slotIndex === undefined) {
+      // 同区域迁为非顶层附属/垫牌（如升变覆盖、携垫置入角色下方）时刷新时间戳，避免既有延迟触发错认同一顶层实例
+      card.enteredZoneTimestamp = nextEffectTimestamp(this.state);
     }
     if (prevZone !== toZone || options?.controllerPlayerId !== undefined || options?.clearTransientState) {
       this.invalidateZoneCache();
@@ -1222,6 +1225,17 @@ export class ZoneManager {
     options?: { appliedReplacementIds?: Set<string>; preferredReplacementId?: string; deferCheckTiming?: boolean }
   ): void {
     if (!this.state.players[defenderPlayerId] || damageAmount <= 0 || this.isFinished()) return;
+    // 1.3.3 / Q&A·7：被施加「不能造成伤害」的来源卡，或当前战斗中已被阻止造成伤害的攻击者，无法对玩家造成伤害；
+    // 仅阻断对应来源卡/本次战斗攻击者，不误阻断其他卡牌的效果直伤。
+    if (sourceCardId) {
+      if (this.continuousEffects?.hasProhibition(sourceCardId, 'CANNOT_DEAL_DAMAGE')) {
+        return;
+      }
+      const combat = this.state.currentCombat;
+      if (combat?.cannotDealDamage && combat.attackerCardId === sourceCardId) {
+        return;
+      }
+    }
     let effectiveDamage = damageAmount;
     if (this.replacementEngine) {
       const res = this.replacementEngine.interceptDealDamageDetailed(

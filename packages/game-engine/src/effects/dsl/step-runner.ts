@@ -1,7 +1,7 @@
 import { CardInstance, CardModifier } from '@zhanshuang/shared';
 import { extractCoreCardNumber } from '@zhanshuang/game-rules';
 import { addCardModifier, nextEffectTimestamp } from '../continuous-effects.js';
-import { getAttachedEquipmentIds } from '../../zone/battlefield-manager.js';
+import { getAttachedEquipmentIds, getSlotRoleId } from '../../zone/battlefield-manager.js';
 import { resolveCustomChoice, startCustomHandler } from './custom-handlers.js';
 import type { CostOrbActionWithCount, HostWithRequiredOrbCount } from './cost-handler.js';
 import type {
@@ -246,8 +246,14 @@ export class DslStepRunner {
                     rawPool.push(this.host.ctx.state.cards[id]!);
                   }
                 }
-                if (!step.topLevelOnly && slot.roleCardId) {
-                  const role = this.host.ctx.state.cards[slot.roleCardId];
+                const roleId = getSlotRoleId(
+                  this.host.ctx.state,
+                  slot,
+                  this.host.ctx.continuousEffects,
+                  this.host.ctx.cardDb
+                );
+                if (!step.topLevelOnly && roleId) {
+                  const role = this.host.ctx.state.cards[roleId];
                   for (const eqId of getAttachedEquipmentIds(role)) {
                     if (!seenIds.has(eqId) && this.host.ctx.state.cards[eqId]) {
                       seenIds.add(eqId);
@@ -1351,6 +1357,7 @@ export class DslStepRunner {
             ...(step.destroyReason ? { destroyReason: step.destroyReason } : {}),
             ...(step.fromZone ? { fromZone: step.fromZone } : {}),
             ...(step.toZone ? { toZone: step.toZone } : {}),
+            ...(step.damageScope ? { damageScope: step.damageScope } : {}),
             ...(step.label ? { label: step.label } : {}),
             source: cardNumber,
           };
@@ -1708,7 +1715,15 @@ export class DslStepRunner {
         }
         if (pending.distinctTraits && selected.length > 1) {
           const cards = selected.map((id) => this.host.ctx.state.cards[id]!).filter(Boolean);
-          if (!this.host.evaluator.canAssignDistinctTraits(cards, pending.distinctTraits)) {
+          const observerAttr = this.host.ctx.cardDb.getCard(frame.cardNumber)?.attribute;
+          if (
+            !this.host.evaluator.canAssignDistinctTraits(
+              cards,
+              pending.distinctTraits,
+              frame.sourceCardInstanceId,
+              observerAttr
+            )
+          ) {
             return {
               success: false,
               error:

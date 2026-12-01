@@ -1,6 +1,7 @@
 import type {
   CardInstance,
   CardVersionData,
+  ElementAttribute,
   GameAction,
   PendingChoice,
   ZoneId,
@@ -163,7 +164,7 @@ export interface DslInterpreterHost {
   roles(playerId: string): CardInstance[];
   fieldTopHosts(playerId: string): CardInstance[];
   def(card: CardInstance): CardVersionData | undefined;
-  hasTrait(card: CardInstance, trait: string): boolean;
+  hasTrait(card: CardInstance, trait: string, observerAttribute?: ElementAttribute): boolean;
   isOrb(card: CardInstance): boolean;
   hasEmptySlot(playerId: string): boolean;
   emptySlotCount(playerId: string): number;

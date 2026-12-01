@@ -44,6 +44,53 @@ export function isFengrenTachiEquipmentDef(def: CardVersionData | undefined): bo
   return traits.some((t) => t === '封刃太刀' || t === '太刀' || t === '小太刀' || t === '大太刀');
 }
 
+/**
+ * 统一获取战场卡位上的角色实例 ID：
+ * 返回普通卡位角色 (slot.roleCardId，需未变为非角色类型) 或已变为角色牌的辅助机 (slot.assistCardId，如 PR-041)
+ */
+export function getSlotRoleId(
+  state: GameState,
+  slot: BattlefieldSlot,
+  continuousEffects?: ContinuousEffectEngine,
+  cardDb?: ICardDatabase
+): string | undefined {
+  if (slot.roleCardId) {
+    const rc = state.cards[slot.roleCardId];
+    if (rc) {
+      if (continuousEffects) {
+        if (continuousEffects.getEffectiveCardType(slot.roleCardId) === CardType.ROLE) {
+          return slot.roleCardId;
+        }
+      } else {
+        const def = cardDb
+          ? cardDb.getCard(rc.cardNumber) || (rc.cardId ? cardDb.getCard(rc.cardId) : undefined)
+          : undefined;
+        if ((getModifierEffectiveCardType(rc, def) ?? CardType.ROLE) === CardType.ROLE) {
+          return slot.roleCardId;
+        }
+      }
+    }
+  }
+  if (slot.assistCardId) {
+    const ac = state.cards[slot.assistCardId];
+    if (ac) {
+      if (continuousEffects) {
+        if (continuousEffects.getEffectiveCardType(slot.assistCardId) === CardType.ROLE) {
+          return slot.assistCardId;
+        }
+      } else {
+        const def = cardDb
+          ? cardDb.getCard(ac.cardNumber) || (ac.cardId ? cardDb.getCard(ac.cardId) : undefined)
+          : undefined;
+        if (getModifierEffectiveCardType(ac, def) === CardType.ROLE) {
+          return slot.assistCardId;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 export class BattlefieldManager {
   /** 永久能力带来的 PP 增减 (8.9.1.c)，保留扩展钩子以兼容旧调用 */
   private staticPPProvider?: (cardInstanceId: string) => number;
@@ -112,19 +159,9 @@ export class BattlefieldManager {
    */
   isSlotRole(playerId: string, cardInstanceId: string | undefined): boolean {
     if (!cardInstanceId) return false;
-    return this.getSlots(playerId).some((s) => {
-      if (s.roleCardId === cardInstanceId) {
-        const rc = this.state.cards[cardInstanceId];
-        const def = rc ? this.cardDb.getCard(rc.cardNumber) || (rc.cardId ? this.cardDb.getCard(rc.cardId) : undefined) : undefined;
-        return getModifierEffectiveCardType(rc, def) === CardType.ROLE;
-      }
-      if (s.assistCardId === cardInstanceId) {
-        const ac = this.state.cards[cardInstanceId];
-        const def = ac ? this.cardDb.getCard(ac.cardNumber) || (ac.cardId ? this.cardDb.getCard(ac.cardId) : undefined) : undefined;
-        return getModifierEffectiveCardType(ac, def) === CardType.ROLE;
-      }
-      return false;
-    });
+    return this.getSlots(playerId).some(
+      (s) => getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb) === cardInstanceId
+    );
   }
 
   /**
@@ -411,6 +448,10 @@ export class BattlefieldManager {
       this.releasePartner(targetRoleCardId, true);
     }
 
+    // 若升变对象原本是变为角色牌的辅助机 (如 PR-041)，需同步清理其原 assistCardId 占位，避免幽灵占位
+    if (slot.assistCardId === targetRoleCardId) {
+      slot.assistCardId = undefined;
+    }
     slot.roleCardId = ascensionCardId;
 
     // 8.11.4.c & 8.11.3.f.1 升变对象及下方原本的卡牌同步留在该卡位下方 (不继承持续效果与状态)
@@ -460,6 +501,9 @@ export class BattlefieldManager {
         for (const s of this.getSlots(playerId)) {
           if (s.roleCardId === extraId) {
             s.roleCardId = undefined;
+          }
+          if (s.assistCardId === extraId) {
+            s.assistCardId = undefined;
           }
         }
         const extraEqIds = getAttachedEquipmentIds(extraCard);

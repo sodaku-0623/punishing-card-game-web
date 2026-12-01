@@ -162,6 +162,16 @@ export interface CardFilterView {
 export class DslEvaluator {
   constructor(private readonly host: DslInterpreterHost) {}
 
+  private getObserverAttribute(
+    sourceId?: string,
+    explicitAttribute?: ElementAttribute
+  ): ElementAttribute | undefined {
+    if (explicitAttribute !== undefined) return explicitAttribute;
+    if (!sourceId) return undefined;
+    const src = this.host.ctx.state.cards[sourceId];
+    return src ? this.host.def(src)?.attribute : undefined;
+  }
+
   resolveTargetIds(
     target: CardTargetRef,
     playerId: string,
@@ -411,7 +421,8 @@ export class DslEvaluator {
     getCardsInZone: (pid: string, z: ZoneId) => CardInstance[],
     getFieldRoles: (pid: string) => CardInstance[],
     hasTraitFn: (cardInstanceId: string, trait: string) => boolean,
-    inStaticEval: boolean
+    inStaticEval: boolean,
+    observerAttribute?: ElementAttribute
   ): boolean {
     const resolveSide = (side: PlayerSide) =>
       side === 'SELF'
@@ -423,7 +434,7 @@ export class DslEvaluator {
     const matchCard = (c: CardInstance, filter: CardFilter): boolean =>
       inStaticEval
         ? this.matchesFilterSafe(c, filter, hasTraitFn, sourceId, undefined, true)
-        : this.matchesFilter(c, filter, sourceId);
+        : this.matchesFilter(c, filter, sourceId, { observerAttribute });
 
     switch (cond.kind) {
       case 'HAS_ROLE': {
@@ -755,7 +766,8 @@ export class DslEvaluator {
             getCardsInZone,
             getFieldRoles,
             hasTraitFn,
-            inStaticEval
+            inStaticEval,
+            observerAttribute
           )
         );
       case 'ANY':
@@ -769,7 +781,8 @@ export class DslEvaluator {
             getCardsInZone,
             getFieldRoles,
             hasTraitFn,
-            inStaticEval
+            inStaticEval,
+            observerAttribute
           )
         );
       case 'NOT':
@@ -782,7 +795,8 @@ export class DslEvaluator {
           getCardsInZone,
           getFieldRoles,
           hasTraitFn,
-          inStaticEval
+          inStaticEval,
+          observerAttribute
         );
     }
   }
@@ -791,8 +805,10 @@ export class DslEvaluator {
     cond: ConditionExpr,
     playerId: string,
     sourceId: string,
-    vars: Record<string, string[]>
+    vars: Record<string, string[]>,
+    explicitObserverAttribute?: ElementAttribute
   ): boolean {
+    const observerAttr = this.getObserverAttribute(sourceId, explicitObserverAttribute);
     return this.evalConditionWithResolvers(
       cond,
       playerId,
@@ -803,9 +819,10 @@ export class DslEvaluator {
       (pid) => this.host.roles(pid),
       (id, trait) => {
         const card = this.host.ctx.state.cards[id];
-        return Boolean(card && this.host.hasTrait(card, trait));
+        return Boolean(card && this.host.hasTrait(card, trait, observerAttr));
       },
-      false
+      false,
+      observerAttr
     );
   }
 
@@ -838,14 +855,15 @@ export class DslEvaluator {
     card: CardInstance,
     filter: CardFilter,
     sourceId?: string,
-    options?: { allowFaceDownSignalOrb?: boolean }
+    options?: { allowFaceDownSignalOrb?: boolean; observerAttribute?: ElementAttribute }
   ): boolean {
+    const observerAttr = this.getObserverAttribute(sourceId, options?.observerAttribute);
     return this.matchesFilterSafe(
       card,
       filter,
       (id, trait) => {
         const target = this.host.ctx.state.cards[id];
-        return Boolean(target && this.host.hasTrait(target, trait));
+        return Boolean(target && this.host.hasTrait(target, trait, observerAttr));
       },
       sourceId,
       (id, name) => {
@@ -886,12 +904,14 @@ export class DslEvaluator {
     card: CardInstance,
     snapshot: CardTriggerSnapshot | undefined,
     filter: CardFilter,
-    sourceId?: string
+    sourceId?: string,
+    options?: { observerAttribute?: ElementAttribute }
   ): boolean {
+    const observerAttr = this.getObserverAttribute(sourceId, options?.observerAttribute);
     if (!snapshot) {
-      return this.matchesFilter(card, filter, sourceId);
+      return this.matchesFilter(card, filter, sourceId, { observerAttribute: observerAttr });
     }
-    const view = this.createSnapshotView(card, snapshot);
+    const view = this.createSnapshotView(card, snapshot, observerAttr);
     return this.matchesFilterWithView(view, filter, sourceId);
   }
 
@@ -1013,7 +1033,11 @@ export class DslEvaluator {
     };
   }
 
-  private createSnapshotView(card: CardInstance, snapshot: CardTriggerSnapshot): CardFilterView {
+  private createSnapshotView(
+    card: CardInstance,
+    snapshot: CardTriggerSnapshot,
+    observerAttribute?: ElementAttribute
+  ): CardFilterView {
     const def = this.host.def(card);
     const continuousEffects = this.host.ctx.continuousEffects;
     const traitSet = expandBaseTraits(snapshot.traits);
@@ -1046,7 +1070,12 @@ export class DslEvaluator {
         continuousEffects
           ? continuousEffects.getEffectiveCardType(card.instanceId)
           : getModifierEffectiveCardType(card, def),
-      hasTrait: (trait) => traitSet.has(trait),
+      hasTrait: (trait) =>
+        traitSet.has(trait) ||
+        (!snapshot.abilitiesLost &&
+          Boolean(
+            observerAttribute && continuousEffects?.hasTrait(card.instanceId, trait, observerAttribute)
+          )),
       hasName: (expectedName) => {
         const normExpected = normalizeCardName(expectedName);
         return (
@@ -1204,15 +1233,21 @@ export class DslEvaluator {
   /**
    * 校验所选卡牌能否分别一一对应到 distinctTraits 中的不同特征 (回溯二分匹配，覆盖 ST03-003 及未来多特征检索)
    */
-  canAssignDistinctTraits(cards: CardInstance[], traits: string[]): boolean {
+  canAssignDistinctTraits(
+    cards: CardInstance[],
+    traits: string[],
+    sourceId?: string,
+    explicitObserverAttribute?: ElementAttribute
+  ): boolean {
     if (cards.length > traits.length) return false;
+    const observerAttr = this.getObserverAttribute(sourceId, explicitObserverAttribute);
     const used = new Array<boolean>(traits.length).fill(false);
     const dfs = (idx: number): boolean => {
       if (idx === cards.length) return true;
       const card = cards[idx]!;
       for (let t = 0; t < traits.length; t++) {
         if (used[t]) continue;
-        if (this.host.hasTrait(card, traits[t]!)) {
+        if (this.host.hasTrait(card, traits[t]!, observerAttr)) {
           used[t] = true;
           if (dfs(idx + 1)) return true;
           used[t] = false;

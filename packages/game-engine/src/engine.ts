@@ -18,7 +18,7 @@ import { createInitialGameState, PlayerInitConfig } from './state/create-game.js
 import { fastDeepClone } from './state/fast-clone.js';
 import { sanitizeGameEventsForPlayer, sanitizeGameStateForPlayer } from './state/sanitize-state.js';
 import { ZoneManager } from './zone/zone-manager.js';
-import { BattlefieldManager, getAttachedEquipmentIds } from './zone/battlefield-manager.js';
+import { BattlefieldManager, getAttachedEquipmentIds, getSlotRoleId } from './zone/battlefield-manager.js';
 import { SbaEngine } from './sba/sba-engine.js';
 import { CheckTimingManager } from './priority/check-timing.js';
 import { TriggerManager } from './priority/trigger-system.js';
@@ -133,7 +133,7 @@ export class GameEngine {
       (playerId, zone) => this.zoneMgr.getCardsInZone(playerId, zone),
       (cardId) => this.continuousEffects.hasLostInherentAbilities(cardId),
       (cardId, name) => this.continuousEffects.hasCardName(cardId, name),
-      (cardId, trait) => this.continuousEffects.hasTrait(cardId, trait)
+      (cardId, trait, observerAttribute) => this.continuousEffects.hasTrait(cardId, trait, observerAttribute)
     );
     this.replacementEngine.setMaxCostCapacityProvider((pid) => this.zoneMgr.getMaxCostZoneCapacity(pid));
     this.replacementEngine.setEffectiveCardCostProvider((cid) => this.continuousEffects.getEffectiveCardCost(cid));
@@ -226,8 +226,9 @@ export class GameEngine {
         const p = this.state.players[pid];
         if (p) p.destroyedFireRoleCountThisTurn = 0;
         for (const slot of this.fieldMgr.getSlots(pid)) {
-          if (slot.roleCardId) {
-            this.fieldMgr.releasePartner(slot.roleCardId, false);
+          const roleId = getSlotRoleId(this.state, slot, this.continuousEffects, this.cardDb);
+          if (roleId) {
+            this.fieldMgr.releasePartner(roleId, false);
           }
         }
       }
@@ -606,7 +607,7 @@ export class GameEngine {
     const mustPayHiddenFirst =
       this.state.activePlayerId === playerId &&
       this.fieldMgr.getSlots(oppId).some((s) => {
-        const rid = s.roleCardId ?? (s.assistCardId && this.fieldMgr.isSlotRole(oppId, s.assistCardId) ? s.assistCardId : undefined);
+        const rid = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
         const rc = rid ? this.state.cards[rid] : undefined;
         return Boolean(
           rc &&
@@ -767,13 +768,14 @@ export class GameEngine {
     } else if (cardDef.rulesText.includes('我方战场每有1张<三头犬小队>角色，手牌的该牌的费用-1')) {
       const myBattlefieldSlots = this.state.battlefields[playerId] || [];
       const cerberusRoleCount = myBattlefieldSlots.filter((s) => {
-        if (!s.roleCardId) return false;
-        const roleCard = this.state.cards[s.roleCardId];
+        const roleId = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+        if (!roleId) return false;
+        const roleCard = this.state.cards[roleId];
         if (!roleCard) return false;
         const rDef = this.cardDb.getCard(roleCard.cardNumber) || (roleCard.cardId ? this.cardDb.getCard(roleCard.cardId) : undefined);
-        if (!rDef || rDef.cardType !== CardType.ROLE) return false;
+        if (!rDef) return false;
         return (
-          this.continuousEffects.hasTrait(roleCard.instanceId, '三头犬小队') ||
+          this.continuousEffects.hasTrait(roleCard.instanceId, '三头犬小队', cardDef.attribute) ||
           rDef.name.includes('三头犬小队')
         );
       }).length;
@@ -798,6 +800,8 @@ export class GameEngine {
     rule: NonNullable<ReturnType<CardEffectEngine['presets']['getSpec']>>['playSacrificeDiscount']
   ): CardInstance[] {
     if (!rule) return [];
+    const sourceCard = this.state.cards[excludeCardId];
+    const observerAttr = sourceCard ? this.cardDb.getCard(sourceCard.cardNumber)?.attribute : undefined;
     const results: CardInstance[] = [];
     const seen = new Set<string>([excludeCardId]);
     for (const z of rule.zones) {
@@ -807,8 +811,9 @@ export class GameEngine {
           for (const id of [slot.roleCardId, slot.assistCardId, slot.standaloneEquipmentId]) {
             if (id && this.state.cards[id]) rawList.push(this.state.cards[id]!);
           }
-          if (slot.roleCardId && this.state.cards[slot.roleCardId]) {
-            const roleCard = this.state.cards[slot.roleCardId]!;
+          const roleId = getSlotRoleId(this.state, slot, this.continuousEffects, this.cardDb);
+          if (roleId && this.state.cards[roleId]) {
+            const roleCard = this.state.cards[roleId]!;
             for (const eqId of getAttachedEquipmentIds(roleCard)) {
               if (this.state.cards[eqId]) rawList.push(this.state.cards[eqId]!);
             }
@@ -834,7 +839,7 @@ export class GameEngine {
         ) {
           continue;
         }
-        if (rule.filter.trait && !this.continuousEffects.hasTrait(c.instanceId, rule.filter.trait)) {
+        if (rule.filter.trait && !this.continuousEffects.hasTrait(c.instanceId, rule.filter.trait, observerAttr)) {
           continue;
         }
         if (rule.filter.cardType && getModifierEffectiveCardType(c, d) !== rule.filter.cardType) {
@@ -852,6 +857,8 @@ export class GameEngine {
     rule: NonNullable<ReturnType<CardEffectEngine['presets']['getSpec']>>['playDiscardDiscount']
   ): CardInstance[] {
     if (!rule) return [];
+    const sourceCard = this.state.cards[excludeCardId];
+    const observerAttr = sourceCard ? this.cardDb.getCard(sourceCard.cardNumber)?.attribute : undefined;
     const sourceZone = rule.sourceZone ?? 'HAND';
     return this.zoneMgr.getCardsInZone(playerId, sourceZone).filter((c) => {
       if (c.instanceId === excludeCardId) return false;
@@ -866,7 +873,7 @@ export class GameEngine {
       const d = this.cardDb.getCard(c.cardNumber) || (c.cardId ? this.cardDb.getCard(c.cardId) : undefined);
       if (!d) return false;
       if (rule.filter.exactName && d.name !== rule.filter.exactName) return false;
-      if (rule.filter.trait && !this.continuousEffects.hasTrait(c.instanceId, rule.filter.trait)) {
+      if (rule.filter.trait && !this.continuousEffects.hasTrait(c.instanceId, rule.filter.trait, observerAttr)) {
         return false;
       }
       if (rule.filter.cardType && getModifierEffectiveCardType(c, d) !== rule.filter.cardType) return false;
@@ -930,12 +937,13 @@ export class GameEngine {
       spec?.playFromZones?.includes('UNDERNEATH')
         ? this.fieldMgr
             .getSlots(action.playerId)
-            .map((s) => (s.roleCardId ? this.state.cards[s.roleCardId] : undefined))
+            .flatMap((s) => [s.roleCardId, s.assistCardId])
+            .map((id) => (id ? this.state.cards[id] : undefined))
             .find(
               (r): r is CardInstance =>
                 Boolean(r) &&
-                this.continuousEffects.hasCardName(r!.instanceId, '露娜·终焉') &&
-                r!.underneathCardIds.includes(card.instanceId)
+                r!.underneathCardIds.includes(card.instanceId) &&
+                this.continuousEffects.hasCardName(r!.instanceId, '露娜·终焉')
             )
         : undefined;
     if (!inHand && !canPlayFromGraveyard && !lunaUnderneathHost) {
@@ -1069,11 +1077,10 @@ export class GameEngine {
             this.fieldMgr.findFirstEmptySlot(action.playerId) !== undefined ||
             this.fieldMgr
               .getSlots(action.playerId)
-              .some(
-                (s) =>
-                  Boolean(s.roleCardId) &&
-                  this.fieldMgr.canEquipToRole(action.playerId, card.instanceId, s.roleCardId!)
-              );
+              .some((s) => {
+                const roleId = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+                return Boolean(roleId) && this.fieldMgr.canEquipToRole(action.playerId, card.instanceId, roleId!);
+              });
           if (!canStandOrEquip) {
             return { success: false, error: '战场没有空余卡位或可装备的角色 (8.6.2.b.3)' };
           }
@@ -1333,7 +1340,10 @@ export class GameEngine {
     } else if (cardDef.cardType === CardType.EQUIPMENT) {
       const roleCards = this.fieldMgr
         .getSlots(action.playerId)
-        .map((s) => (s.roleCardId ? this.state.cards[s.roleCardId] : null))
+        .map((s) => {
+          const roleId = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+          return roleId ? this.state.cards[roleId] : null;
+        })
         .filter((c): c is CardInstance => !!c && this.fieldMgr.canEquipToRole(action.playerId, action.cardInstanceId, c.instanceId));
 
       if (action.targetEquipRoleId) {
@@ -1493,7 +1503,10 @@ export class GameEngine {
       ) {
         return { error: `升变对象必须是《${tf.exactName}》 (8.11.2.a.1)` };
       }
-      if (tf.traits && !tf.traits.every((t) => this.continuousEffects.hasTrait(target.instanceId, t))) {
+      if (
+        tf.traits &&
+        !tf.traits.every((t) => this.continuousEffects.hasTrait(target.instanceId, t, cardDef.attribute))
+      ) {
         return { error: `升变对象必须是<${tf.traits.join('、')}> (8.11.2.a.1)` };
       }
       if (tf.exactCost !== undefined && targetDef.cost !== tf.exactCost) {
@@ -1517,7 +1530,7 @@ export class GameEngine {
         if (cardDef.cardNumber === 'BP01-001' && condition.kind === 'MIN_COST_LIMIT') {
           const grayRavensInGy = this.zoneMgr
             .getCardsInZone(playerId, 'GRAVEYARD')
-            .filter((c) => this.continuousEffects.hasTrait(c.instanceId, '灰鸦小队'));
+            .filter((c) => this.continuousEffects.hasTrait(c.instanceId, '灰鸦小队', cardDef.attribute));
           if (grayRavensInGy.length >= 10) {
             bp01001GraveyardShuffleIds = grayRavensInGy.slice(0, 10).map((c) => c.instanceId);
             continue;
@@ -1533,7 +1546,10 @@ export class GameEngine {
       const reqName = config.extraCost.exactName;
       const candidates = this.fieldMgr
         .getSlots(playerId)
-        .map((s) => (s.roleCardId ? this.state.cards[s.roleCardId] : undefined))
+        .map((s) => {
+          const roleId = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+          return roleId ? this.state.cards[roleId] : undefined;
+        })
         .filter(
           (r): r is CardInstance =>
             Boolean(r) &&
@@ -1581,7 +1597,9 @@ export class GameEngine {
           : `升变限制条件：信号球区的${condition.cardName ? `《${condition.cardName}》` : '牌'}需达到 ${condition.value} 张`;
       }
       case 'MAX_FIELD_ROLES': {
-        const roleCount = this.fieldMgr.getSlots(playerId).filter((s) => s.roleCardId).length;
+        const roleCount = this.fieldMgr
+          .getSlots(playerId)
+          .filter((s) => Boolean(getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb))).length;
         return roleCount <= condition.value
           ? undefined
           : `升变限制条件：我方战场的角色需为 ${condition.value} 张及以下`;
@@ -2808,7 +2826,8 @@ export class GameEngine {
         const baseCost = this.calculateCardCost(playerId, card.instanceId).costToPay;
         const minPayable = this.getMinimumPayableCostForPlay(playerId, card.instanceId, def, baseCost, false);
         if (minPayable > payable) return false;
-        return !this.checkInstantTiming(playerId, def);
+        if (this.checkInstantTiming(playerId, def)) return false;
+        return !this.effectEngine.checkPlayPrecondition(playerId, card.instanceId, def);
       };
       const handCards = this.zoneMgr.getCardsInZone(playerId, 'HAND');
       if (handCards.some(canUseInstantTacticsCard)) return true;
@@ -2824,16 +2843,25 @@ export class GameEngine {
 
       const slots = this.fieldMgr.getSlots(playerId);
       const hasUnderneathInstantTactics = slots.some((s) => {
-        const role = s.roleCardId ? this.state.cards[s.roleCardId] : undefined;
-        if (!role || !this.continuousEffects.hasCardName(role.instanceId, '露娜·终焉')) return false;
-        return role.underneathCardIds.some((uid) => {
-          const uCard = this.state.cards[uid];
-          return (
-            Boolean(uCard) &&
-            Boolean(this.effectEngine.presets.getSpec(uCard!.cardNumber)?.playFromZones?.includes('UNDERNEATH')) &&
-            canUseInstantTacticsCard(uCard!)
-          );
-        });
+        for (const hostId of [s.roleCardId, s.assistCardId]) {
+          if (!hostId) continue;
+          const host = this.state.cards[hostId];
+          if (!host || host.underneathCardIds.length === 0) continue;
+          if (!this.continuousEffects.hasCardName(host.instanceId, '露娜·终焉')) continue;
+          if (
+            host.underneathCardIds.some((uid) => {
+              const uCard = this.state.cards[uid];
+              return (
+                Boolean(uCard) &&
+                Boolean(this.effectEngine.presets.getSpec(uCard!.cardNumber)?.playFromZones?.includes('UNDERNEATH')) &&
+                canUseInstantTacticsCard(uCard!)
+              );
+            })
+          ) {
+            return true;
+          }
+        }
+        return false;
       });
       if (hasUnderneathInstantTactics) return true;
 
@@ -2952,7 +2980,9 @@ export class GameEngine {
     const partnerDef = this.cardDb.getCard(partner.cardNumber);
     if (!partnerDef) return false;
     if (filter.traits && filter.traits.length > 0) {
-      const hasAnyTrait = filter.traits.some((t) => this.continuousEffects.hasTrait(partner.instanceId, t));
+      const hasAnyTrait = filter.traits.some((t) =>
+        this.continuousEffects.hasTrait(partner.instanceId, t, hostDef.attribute)
+      );
       if (!hasAnyTrait) return false;
     }
     if (filter.maxCost !== undefined) {
@@ -2967,8 +2997,9 @@ export class GameEngine {
     if (!player) return false;
     const availCost = player.availableOpenCostCount + player.hiddenCostCount;
     for (const slot of this.fieldMgr.getSlots(playerId)) {
-      if (!slot.roleCardId) continue;
-      const host = this.state.cards[slot.roleCardId];
+      const roleId = getSlotRoleId(this.state, slot, this.continuousEffects, this.cardDb);
+      if (!roleId) continue;
+      const host = this.state.cards[roleId];
       const hostDef = host ? this.cardDb.getCard(host.cardNumber) : undefined;
       if (!host || !hostDef?.assistConfig) continue;
       if ((player.turnAbilityUsage[`${host.instanceId}:ASSIST`] ?? 0) > 0) continue;
@@ -3167,19 +3198,40 @@ export class GameEngine {
     if ((text.includes('角色攻击时才能发动') || text.includes('该牌只能在自由时点步骤发动')) && window?.kind !== 'FREE_TIMING') {
       return '只能在角色攻击的自由时点步骤使用';
     }
-    const fieldRequirement = text.match(/该牌只能在我方战场存在([《<])([^》>]+)[》>](?:角色)?时才能使用/);
+    const fieldRequirement = text.match(/该牌只能在我方战场存在([《<])([^》>]+)[》>](角色)?时才能使用/);
     if (fieldRequirement) {
       const bracket = fieldRequirement[1]!;
       const subject = fieldRequirement[2]!;
-      const exists = this.fieldMgr.getSlots(playerId).some((s) => {
-        const role = s.roleCardId ? this.state.cards[s.roleCardId] : undefined;
-        if (!role) return false;
+      const requireRole = Boolean(fieldRequirement[3]);
+      const matchesFieldCard = (cardId: string | undefined): boolean => {
+        if (!cardId) return false;
+        const card = this.state.cards[cardId];
+        if (!card) return false;
         return bracket === '《'
-          ? this.continuousEffects.hasCardName(role.instanceId, subject)
-          : this.continuousEffects.hasTrait(role.instanceId, subject);
+          ? this.continuousEffects.hasCardName(card.instanceId, subject)
+          : this.continuousEffects.hasTrait(card.instanceId, subject, def.attribute);
+      };
+      const exists = this.fieldMgr.getSlots(playerId).some((s) => {
+        if (requireRole) {
+          return matchesFieldCard(getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb));
+        }
+        // 不限「角色」时扫描槽位顶层卡（角色、辅助机、独立装备）、附着装备与协战搭档，排除角色下方牌 (underneathCardIds)
+        for (const topId of [s.roleCardId, s.assistCardId, s.standaloneEquipmentId]) {
+          if (!topId) continue;
+          if (matchesFieldCard(topId)) return true;
+          const topCard = this.state.cards[topId];
+          if (!topCard) continue;
+          for (const eqId of getAttachedEquipmentIds(topCard)) {
+            if (matchesFieldCard(eqId)) return true;
+          }
+          if (topCard.partnerCardId && matchesFieldCard(topCard.partnerCardId)) {
+            return true;
+          }
+        }
+        return false;
       });
       if (!exists) {
-        return `该牌只能在我方战场存在${bracket === '《' ? `《${subject}》` : `<${subject}>`}时才能使用`;
+        return `该牌只能在我方战场存在${bracket === '《' ? `《${subject}》` : `<${subject}>`}${requireRole ? '角色' : ''}时才能使用`;
       }
     }
     return undefined;

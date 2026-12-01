@@ -1,4 +1,4 @@
-import { CardInstance, GameAction, PendingChoice, ZoneId } from '@zhanshuang/shared';
+import { CardInstance, ElementAttribute, GameAction, PendingChoice, ZoneId } from '@zhanshuang/shared';
 import type { CardEffectContext, CardEffectEngine } from '../card-effects.js';
 import { addCardModifier } from '../continuous-effects.js';
 import type {
@@ -34,7 +34,7 @@ export interface CustomHandlerRuntime {
   def: (card: CardInstance) => ReturnType<CardEffectContext['cardDb']['getCard']>;
   zone: (playerId: string, zone: ZoneId) => CardInstance[];
   roles: (playerId: string) => CardInstance[];
-  hasTrait: (card: CardInstance, trait: string) => boolean;
+  hasTrait: (card: CardInstance, trait: string, observerAttribute?: ElementAttribute) => boolean;
   matchesFilter: (card: CardInstance, filter: CardFilter, sourceId?: string) => boolean;
   resolveSide: (playerId: string, side: PlayerSide) => string;
   hasEmptySlot: (playerId: string) => boolean;
@@ -202,11 +202,13 @@ export function startCustomHandler(
 
   switch (handlerId) {
     case 'BP02_048_WANSHIMING_SACRIFICE': {
-      // 3.6.3.b.2：费用区背面暗费为非公开信息，不得被按特征检索或牺牲
+      // 3.6.3.b.2：费用区背面暗费为非公开信息，不得被按特征检索或牺牲；透传来源卡属性 (如冰属性参照 PR-046)
+      const srcCard = rt.ctx.state.cards[sourceId];
+      const observerAttr = srcCard ? rt.def(srcCard)?.attribute : undefined;
       const candidates = [
         ...rt.zone(playerId, 'COST').filter((c) => c.isFaceUp),
         ...rt.zone(playerId, 'HAND'),
-      ].filter((c) => rt.hasTrait(c, '万世铭'));
+      ].filter((c) => rt.hasTrait(c, '万世铭', observerAttr));
       if (candidates.length === 0) return false;
       rt.enqueueCustomChoice(
         {
@@ -581,7 +583,9 @@ function continueCustomStage(rt: CustomHandlerRuntime, frame: CustomHandlerFrame
     }
     if (stage === 'ASK_CONTINUE') {
       const deckRev = vars.bp03_059_deck_rev ?? [];
-      const currentSum = sumLilithRevealedCosts(rt, [...(vars.bp03_059_hand_rev ?? []), ...deckRev], vars);
+      const srcCard = rt.ctx.state.cards[sourceId];
+      const observerAttr = srcCard ? rt.def(srcCard)?.attribute : undefined;
+      const currentSum = sumLilithRevealedCosts(rt, [...(vars.bp03_059_hand_rev ?? []), ...deckRev], vars, observerAttr);
       const canRevealMore =
         rt.zone(playerId, 'DECK').length > 0 || rt.zone(playerId, 'GRAVEYARD').length > 0;
       if (deckRev.length < 5 && canRevealMore) {
@@ -662,12 +666,13 @@ function continueCustomStage(rt: CustomHandlerRuntime, frame: CustomHandlerFrame
 function sumLilithRevealedCosts(
   rt: CustomHandlerRuntime,
   cardIds: string[],
-  vars: Record<string, string[]>
+  vars: Record<string, string[]>,
+  observerAttribute?: ElementAttribute
 ): number {
   let sum = 0;
   for (const id of cardIds) {
     const card = rt.ctx.state.cards[id];
-    if (!card || !rt.hasTrait(card, '莉莉丝')) continue;
+    if (!card || !rt.hasTrait(card, '莉莉丝', observerAttribute)) continue;
     sum += getEffectiveRevealedCost(rt, card, vars);
   }
   return sum;
@@ -693,7 +698,9 @@ function finishBp03058ShuffleRemaining(rt: CustomHandlerRuntime, frame: CustomHa
 function finishBp03059Outcome(rt: CustomHandlerRuntime, frame: CustomHandlerFrameState): boolean {
   const { playerId, vars, cardNumber, sourceCardInstanceId: sourceId, remainingSteps } = frame;
   const deckRev = vars.bp03_059_deck_rev ?? [];
-  const total = sumLilithRevealedCosts(rt, [...(vars.bp03_059_hand_rev ?? []), ...deckRev], vars);
+  const srcCard = rt.ctx.state.cards[sourceId];
+  const observerAttr = srcCard ? rt.def(srcCard)?.attribute : undefined;
+  const total = sumLilithRevealedCosts(rt, [...(vars.bp03_059_hand_rev ?? []), ...deckRev], vars, observerAttr);
 
   let paused = false;
   if (total === 19 || total === 20 || total === 21) {
