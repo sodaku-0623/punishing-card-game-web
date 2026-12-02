@@ -38,7 +38,13 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   setMyUserId: (id) => set({ myUserId: id }),
 
-  updateGameState: (state) => set({ gameState: state, lastError: null }),
+  updateGameState: (state) =>
+    set({
+      gameState: state,
+      // 同步服务端下发的最新待决策状态（含重连恢复与决策已完成后的清空），避免残留旧弹窗
+      pendingChoice: state.currentPendingChoice ?? null,
+      lastError: null,
+    }),
 
   appendEvents: (events) => {
     const newLogs: string[] = [];

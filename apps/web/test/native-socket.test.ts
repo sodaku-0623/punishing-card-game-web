@@ -189,4 +189,39 @@ describe('NativeWebSocketClient 原生 WebSocket 兼容客户端测试', () => {
     expect(disconnectSpy).not.toHaveBeenCalled();
     client.disconnect();
   });
+
+  it('8. 意外断开后按指数退避自动重连并冲刷待发消息队列', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new NativeWebSocketClient('wss://test.worker/ws/game/game~123456~1', 'user-1');
+      const connectSpy = vi.fn();
+      const disconnectSpy = vi.fn();
+      client.on('connect', connectSpy);
+      client.on('disconnect', disconnectSpy);
+
+      await vi.advanceTimersByTimeAsync(10);
+      expect(connectSpy).toHaveBeenCalledTimes(1);
+      expect(MockNativeWebSocket.instances).toHaveLength(1);
+
+      // 意外掉线触发 disconnect 并安排 1500ms 后的首次重连
+      MockNativeWebSocket.instances[0]!.close();
+      expect(disconnectSpy).toHaveBeenCalledWith('io server disconnect');
+
+      // 断线期间发送的重连请求进入发送队列
+      client.emit('game:reconnect', { gameId: 'game~123456~1' });
+
+      await vi.advanceTimersByTimeAsync(1510);
+      expect(MockNativeWebSocket.instances).toHaveLength(2);
+      expect(connectSpy).toHaveBeenCalledTimes(2);
+      expect(MockNativeWebSocket.instances[1]!.sent).toHaveLength(1);
+      expect(JSON.parse(MockNativeWebSocket.instances[1]!.sent[0]!)).toEqual({
+        event: 'game:reconnect',
+        payload: { gameId: 'game~123456~1' },
+      });
+
+      client.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

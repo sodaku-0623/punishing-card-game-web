@@ -3,7 +3,7 @@
  * 通过 HTTP 与原生 WebSocket 按前端实际协议完成建房、密码、准备、开局、对战与结算全流程。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { unstable_dev, type Unstable_DevWorker } from 'wrangler';
+import { unstable_startWorker } from 'wrangler';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,7 +62,7 @@ class TestClient {
 }
 
 describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
-  let worker: Unstable_DevWorker;
+  let worker: Awaited<ReturnType<typeof unstable_startWorker>> | undefined;
   let http: string;
   let wsBase: string;
   let persistDir: string;
@@ -118,7 +118,9 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
   }
 
   beforeAll(async () => {
-    persistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zs-worker-e2e-'));
+    // Windows 下 os.tmpdir() 可能返回 8.3 短路径，使用 realpathSync.native 解析真实长路径避免 workerd/libuv fs-event.c 断言崩溃
+    const tmpRoot = fs.realpathSync.native(os.tmpdir());
+    persistDir = fs.mkdtempSync(path.join(tmpRoot, 'zs-worker-e2e-'));
     // 模拟前端静态导出产物 (真实产物由 scripts/build-cf-static.mjs 生成)
     const assetsDir = path.join(persistDir, 'assets');
     fs.mkdirSync(path.join(assetsDir, 'rooms'), { recursive: true });
@@ -129,23 +131,48 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.html'), '<html>GAME_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.txt'), 'GAME_RSC_PAYLOAD');
     fs.writeFileSync(path.join(assetsDir, '404.html'), '<html>NOT_FOUND_PAGE</html>');
-    worker = await unstable_dev(path.join(__dirname, '../src/index.ts'), {
+    // 关闭 watch / liveReload / inspector，避免 Windows 文件监听器在 workerd/libuv 下触发 src\win\fs-event.c 崩溃
+    worker = await unstable_startWorker({
+      entrypoint: path.join(__dirname, '../src/index.ts'),
       config: path.join(__dirname, '../wrangler.toml'),
       assets: assetsDir,
-      vars: { JWT_SECRET: 'e2e-jwt-secret-0123456789', ADMIN_PASSWORD },
-      ip: '127.0.0.1',
-      persistTo: persistDir,
-      logLevel: 'warn',
-      experimental: { disableExperimentalWarning: true },
+      bindings: {
+        JWT_SECRET: { type: 'plain_text', value: 'e2e-jwt-secret-0123456789' },
+        ADMIN_PASSWORD: { type: 'plain_text', value: ADMIN_PASSWORD },
+      },
+      dev: {
+        remote: false,
+        watch: false,
+        liveReload: false,
+        persist: persistDir,
+        inspector: false,
+        registry: undefined,
+        logLevel: 'warn',
+        server: { hostname: '127.0.0.1', port: 0 },
+      },
     });
-    http = `http://${worker.address}:${worker.port}`;
-    wsBase = `ws://${worker.address}:${worker.port}`;
+    await worker.ready;
+    const workerUrl = await worker.url;
+    http = workerUrl.origin;
+    wsBase = `ws://${workerUrl.host}`;
   }, 120_000);
 
   afterAll(async () => {
-    clients.forEach((c) => c.close());
-    await worker?.stop();
-    fs.rmSync(persistDir, { recursive: true, force: true });
+    for (const c of clients) {
+      try {
+        c.close();
+      } catch {
+        // 忽略已关闭的连接
+      }
+    }
+    await worker?.dispose();
+    if (persistDir) {
+      try {
+        fs.rmSync(persistDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      } catch {
+        // Windows 下偶发句柄延迟释放时忽略临时目录清理异常
+      }
+    }
   });
 
   it('同一个 Worker 托管前端：静态页面直出，动态路由改写到占位页面，API 与 404 正常', async () => {
