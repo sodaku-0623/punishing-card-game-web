@@ -521,6 +521,8 @@ export type EffectStep =
       chooseOrder?: boolean;
       orderPrompt?: string;
       orderChoiceEffectType?: string;
+      /** 移入背面信号球区/费用区等非公开区时，标记为须向对手揭示确认该次移动的具体卡牌 (如 BP03-013 Q&A·6) */
+      revealToOpponent?: boolean;
     }
   | {
       op: 'ASCEND_FROM_VAR';

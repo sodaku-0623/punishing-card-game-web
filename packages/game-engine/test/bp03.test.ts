@@ -1073,7 +1073,7 @@ describe('BP03 莉莉丝·谬影 赌场博弈体系', () => {
     expect(paperHouse.isReady).toBe(true);
   });
 
-  it('BP03-058 公开顶 5 张并凑 5 张严格递增放置墓地 (含声明 BP03-066 费用)，墓地出场 <=4 费《莉莉丝·谬影》', () => {
+  it('BP03-058 公开顶 5 张并凑 5 张依次+1连续递增放置墓地 (含声明 BP03-066 费用)，墓地出场 <=4 费《莉莉丝·谬影》', () => {
     const engine = createEngine(
       makeDeck('ST02', ['BP03-058', 'BP03-061', 'BP03-062', 'BP03-064', 'BP03-066', 'BP03-081', 'ST02-003']),
       makeDeck('ST02')
@@ -1102,7 +1102,7 @@ describe('BP03 莉莉丝·谬影 赌场博弈体系', () => {
 
     // 声明公开的 BP03-066 为费用 1
     pickChoice(engine, 'p1', ['1']);
-    // 选中费用严格递增的 0, 1, 2, 3, 4 共 5 张牌
+    // 选中费用依次+1连续递增的 0, 1, 2, 3, 4 共 5 张牌
     pickChoice(engine, 'p1', [c0.instanceId, c1Flex.instanceId, c2.instanceId, c3.instanceId, c4.instanceId]);
     // 从墓地出场 gyTarget (BP03-061, cost 4 <= 4)
     pickChoice(engine, 'p1', [gyTarget.instanceId]);

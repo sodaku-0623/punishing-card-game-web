@@ -11,6 +11,7 @@ import {
 import { ReplacementEngine } from '../effects/replacement-engine.js';
 import type { ContinuousEffectEngine } from '../effects/continuous-effects.js';
 import type { TriggerEvent } from '../priority/trigger-system.js';
+import { enqueuePendingChoice, nextChoiceId } from '../state/pending-choice.js';
 
 export class SbaEngine {
   private onTriggerEventCallback?: (event: TriggerEvent) => void;
@@ -233,6 +234,7 @@ export class SbaEngine {
               isFaceUp: true,
               isOrphanCleanup: true,
               orphanHostCardId: candidateId,
+              orphanKind: 'EQUIPMENT',
             });
           }
           executedAny = true;
@@ -278,7 +280,7 @@ export class SbaEngine {
         executedAny = true;
       }
 
-      // 9.5.4 / Q&A·9 (BP04-001 变为辅助机 / PR-041 变为角色)：战场辅助机超过 1 张时，保留最新成为辅助机的卡牌，其余置入墓地
+      // 9.5.4 / Q&A·9 (BP04-001 变为辅助机 / PR-041 变为角色)：战场辅助机超过 1 张时，由控制者选择保留 1 张，其余置入墓地
       const assistEntries: Array<{ card: CardInstance; ts: number }> = [];
       for (const s of this.fieldMgr.getSlots(p.playerId)) {
         if (s.assistCardId) {
@@ -288,8 +290,9 @@ export class SbaEngine {
               ? this.continuousEffects.getEffectiveCardType(ac.instanceId) === 'ASSIST'
               : !ac.modifiers?.some((m) => m.setCardType === 'ROLE')
             : false;
+          const assistMod = ac?.modifiers?.find((m) => m.setCardType === 'ASSIST');
           if (ac && isAssist) {
-            assistEntries.push({ card: ac, ts: ac.enteredZoneTimestamp ?? 0 });
+            assistEntries.push({ card: ac, ts: assistMod?.timestamp ?? ac.enteredZoneTimestamp ?? 0 });
           }
         }
         if (s.roleCardId) {
@@ -306,11 +309,43 @@ export class SbaEngine {
         }
       }
       if (assistEntries.length > 1) {
-        assistEntries.sort((a, b) => b.ts - a.ts);
-        for (let i = 1; i < assistEntries.length; i++) {
-          this.zoneMgr.moveCard(assistEntries[i]!.card.instanceId, 'GRAVEYARD', { isFaceUp: true });
+        const alreadyPending =
+          (this.state.currentPendingChoice?.effectType === 'SBA_EXCESS_ASSIST' &&
+            this.state.currentPendingChoice.playerId === p.playerId) ||
+          (this.state.pendingChoiceQueue?.some(
+            (c) => c.effectType === 'SBA_EXCESS_ASSIST' && c.playerId === p.playerId
+          ) ??
+            false);
+        if (!alreadyPending) {
+          // 较早成为辅助机的排在前面，方便无偏好自动选择时优先送墓旧辅助机、保留最新辅助机
+          assistEntries.sort((a, b) => a.ts - b.ts || a.card.instanceId.localeCompare(b.card.instanceId));
+          const excessCount = assistEntries.length - 1;
+          enqueuePendingChoice(this.state, {
+            id: nextChoiceId(this.state, 'sba-excess-assist'),
+            playerId: p.playerId,
+            choiceType: 'SELECT_CARDS',
+            prompt: `规则处理 (9.5.4)：我方战场存在 ${assistEntries.length} 张辅助机，请选择 ${excessCount} 张置入墓地`,
+            options: assistEntries.map(({ card }) => {
+              const def = this.fieldMgr.cardDb.getCard(card.cardNumber);
+              const name = def?.name || card.cardNumber;
+              return {
+                id: card.instanceId,
+                label: `【${name}】(${card.cardNumber})`,
+                payload: {
+                  cardInstanceId: card.instanceId,
+                  cardNumber: card.cardNumber,
+                  name,
+                  cardType: def?.cardType,
+                  eligible: true,
+                },
+              };
+            }),
+            effectType: 'SBA_EXCESS_ASSIST',
+            minSelections: excessCount,
+            maxSelections: excessCount,
+          });
+          executedAny = true;
         }
-        executedAny = true;
       }
     }
 

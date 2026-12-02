@@ -114,7 +114,7 @@ function startMainTurn(engine: GameEngine) {
   }
 }
 
-describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', () => {
+describe('PR《特典推广卡》49张注册表完整性与重点运行验证（全49张逐卡实战覆盖见 stage4e-2-pr-precision.test.ts）', () => {
   it('注册表完整性校验：覆盖全部 49 张 PR 卡、无重复、名称对齐且通过 validateCardEffectRegistry', () => {
     const officialPR = OFFICIAL_CARDS_DATA.filter((c) => c.cardNumber.startsWith('PR-'));
     expect(officialPR.length).toBe(49);
@@ -423,10 +423,10 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     expect(state.cards[orb.instanceId]!.zone).toBe('GRAVEYARD');
   });
 
-  it('PR-017 雪歌 & PR-018 决意 & PR-021 心象边境：PP增益/速攻 与 SET_COMBAT_MAX_DAMAGE=1 限制伤害', () => {
+  it('PR-017 雪歌 & PR-018 决意：PP增益/速攻 与 8.10 伤害置换限制为 1', () => {
     const engine = createEngine(
       expandDeck('ST01', ['ST01-001', 'PR-017', 'PR-017', 'PR-009', 'BP01-056', 'BP01-056', 'BP01-056', 'PR-001', 'PR-002', 'PR-003', 'PR-012']),
-      expandDeck('ST02', ['PR-018', 'BP02-047', 'BP02-047', 'PR-009', 'PR-021', 'PR-029', 'PR-029'])
+      expandDeck('ST02', ['PR-018', 'BP02-047', 'BP02-047', 'PR-009'])
     );
     const state = engine.getState();
 
@@ -601,7 +601,7 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     void f2;
   });
 
-  it('PR-031 七实·芒星之迹 & PR-048 一切终将汇聚此刻：<=7球须手牌雷属性背面置底才能攻击 + PR-048 收背面雷牌/强化', () => {
+  it('PR-031 七实·芒星之迹 & PR-048 一切终将汇聚此刻：<7球须手牌雷属性背面置底才能攻击 + PR-048 模式1看背面雷牌回手 / 模式2《七实·芒星之迹》充能+1与PP+1000', () => {
     const engine = createEngine(
       expandDeck('ST01', ['PR-031', 'PR-048', 'PR-016', 'PR-025']),
       expandDeck('ST02')
@@ -616,7 +616,7 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     engine.zoneMgr.moveCard(findCard(engine, 'p1', 'PR-025').instanceId, 'COST', { isFaceUp: true, isReady: true });
 
     // 先把手牌另一张雷属性牌移除，只留 lightningHand
-    // 使用 PR-031 攻击 (信号球区 <= 7 张)：触发 PR031_ATTACK_PAY_ORB
+    // 使用 PR-031 攻击 (信号球区 < 7 张，10.12.2 / Q&A·7)：触发 PR031_ATTACK_PAY_ORB
     putNonOrbOnDeckTop(engine, 'p1');
     putNonOrbOnDeckTop(engine, 'p2');
     expect(
@@ -633,7 +633,7 @@ describe('PR《特典推广卡》全部 49 张声明式效果与运行验证', (
     expect(state.cards[lightningHand.instanceId]!.zone).toBe('SIGNAL_ORB');
     expect(state.cards[lightningHand.instanceId]!.isFaceUp).toBe(false);
 
-    // 发动 PR-048 模式1：置入信号球区最下方，从背面信号球拿回 lightningHand
+    // 发动 PR-048 模式1：置入信号球区最下方，查看背面信号球区并将雷属性牌 lightningHand 加入手牌
     expect(
       engine.dispatchAction({ type: 'PLAY_CARD', playerId: 'p1', cardInstanceId: pr048.instanceId }).success
     ).toBe(true);

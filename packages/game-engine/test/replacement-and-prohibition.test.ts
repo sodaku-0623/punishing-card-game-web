@@ -124,12 +124,12 @@ describe('8.2.1.c / 8.10 置换效果统一拦截引擎', () => {
   });
 
   it('8.10.1.a & 8.6.4：效果破坏被置换防止时，DSL DESTROY_ROLES 视为未破坏且不发射 CARD_DESTROYED', () => {
-    const engine = createEngine(expandDeck('ST03'), expandDeck('ST01'));
+    const engine = createEngine(expandDeck('ST01'), expandDeck('ST01'));
     const state = engine.getState();
     const active = state.activePlayerId;
     const opp = state.nonActivePlayerId;
 
-    // 防守方放 1 张费用 <= 4 的角色，加上效果破坏防止置换
+    // 防守方放 1 张 PP <= 8000 的角色 (ST01-006 基础 PP 8000)，加上效果破坏防止置换
     const target = placeRole(engine, opp, 'ST01-006', 0);
     engine.replacementEngine.addActiveReplacement({
       eventType: 'DESTROY_ROLE',
@@ -142,31 +142,35 @@ describe('8.2.1.c / 8.10 置换效果统一拦截引擎', () => {
       source: 'TEST_SHIELD',
     });
 
-    // ST03-010 (战术牌：破坏对方战场 1 张费用 4 及以下的角色)
-    fillCostZone(engine, active, 10);
-    const tactic = findCard(engine, active, 'ST03-010');
+    // ST01-011《重逢》(4费 物理属性战术牌：需我方战场存在<露西亚>角色，破坏对方战场1张 PP<=8000 的角色)
+    const tactic = findCard(engine, active, 'ST01-011');
     engine.zoneMgr.moveCard(tactic.instanceId, 'HAND', { isFaceUp: true });
-    // ST03-010 可能需要场上条件或直接可选对方 4 费以下角色
-    placeRole(engine, active, 'ST03-004', 0);
+    placeRole(engine, active, 'ST01-005', 0); // 露西亚·红莲，满足<露西亚>前置条件
+    const physCost = findCard(engine, active, 'ST01-004');
+    engine.zoneMgr.moveCard(physCost.instanceId, 'COST', { isFaceUp: true, isReady: true });
+    fillCostZone(engine, active, 10);
 
     const playRes = engine.dispatchAction({
       type: 'PLAY_CARD',
       playerId: active,
       cardInstanceId: tactic.instanceId,
     });
-    expect(playRes.success).toBe(true);
+    expect(playRes.success, playRes.error).toBe(true);
 
-    if (state.currentPendingChoice) {
-      const choiceRes = engine.dispatchAction({
-        type: 'SELECT_CHOICE_OPTION',
-        playerId: active,
-        choiceId: state.currentPendingChoice.id,
-        selectedOptionIds: [target.instanceId],
-      });
-      expect(choiceRes.success).toBe(true);
-      expect(choiceRes.events.some((e) => e.type === 'CARD_DESTROYED')).toBe(false);
-    }
+    // 必须进入 ST01-011 的选目标决策，选中受置换保护的对方角色
+    const choice = state.currentPendingChoice;
+    expect(choice).toBeDefined();
+    expect(choice!.effectType).toBe('PRESET_DESTROY');
+    const choiceRes = engine.dispatchAction({
+      type: 'SELECT_CHOICE_OPTION',
+      playerId: active,
+      pendingChoiceId: choice!.id,
+      selectedIds: [target.instanceId],
+    });
+    expect(choiceRes.success, choiceRes.error).toBe(true);
+    expect(choiceRes.events.some((e) => e.type === 'CARD_DESTROYED')).toBe(false);
     expect(state.cards[target.instanceId]!.zone).toBe('BATTLEFIELD');
+    expect(state.activeReplacements).toBeUndefined();
   });
 
   it('3.6.4 / Q&A·5 (BP01-037)：DECK→PROCESSING 置换到费用区(横置)；费用区已满 10 张时自动改放墓地', () => {
@@ -654,12 +658,21 @@ describe('1.3.3 禁止效果与 10.15 冰冻状态', () => {
     for (const o of redOrbs) {
       engine.zoneMgr.moveCard(o.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
     }
+    const st03003 = findCard(engine, active, 'ST03-003');
+    const st03001 = findCard(engine, active, 'ST03-001');
+    engine.zoneMgr.moveCard(st03003.instanceId, 'HAND', { isFaceUp: true });
+    engine.zoneMgr.moveCard(st03001.instanceId, 'HAND', { isFaceUp: true });
+    const darkCost = findCard(engine, active, 'ST03-002');
+    engine.zoneMgr.moveCard(darkCost.instanceId, 'COST', { isFaceUp: true, isReady: true });
+    fillCostZone(engine, active, 10);
+
     addCardModifier(state, redOrbs[1]!, {
       prohibitions: ['CANNOT_ELIMINATE'],
       untilTurn: state.turnNumber + 1,
       source: 'BP02-066',
     });
 
+    // 1. 规则三消包含被禁止球时被拒绝
     const elimRes = engine.dispatchAction({
       type: 'ELIMINATE_3_ORBS',
       playerId: active,
@@ -667,6 +680,43 @@ describe('1.3.3 禁止效果与 10.15 冰冻状态', () => {
     });
     expect(elimRes.success).toBe(false);
     expect(elimRes.error).toContain('不能被消除');
+
+    // 2. 能力单球消除代价 (ST03-003【出】消除任意1球或弃1牌)：选项中排除被禁止的 redOrbs[1]
+    const play003 = engine.dispatchAction({
+      type: 'PLAY_CARD',
+      playerId: active,
+      cardInstanceId: st03003.instanceId,
+      targetSlotIndex: 0,
+    });
+    expect(play003.success, play003.error).toBe(true);
+    const costChoice = state.currentPendingChoice;
+    expect(costChoice?.effectType).toBe('PRESET_ST03_003_COST');
+    const costOptIds = costChoice!.options.map((o) => o.id);
+    expect(costOptIds).toContain(`orb:${redOrbs[0]!.instanceId}`);
+    expect(costOptIds).toContain(`orb:${redOrbs[2]!.instanceId}`);
+    expect(costOptIds).not.toContain(`orb:${redOrbs[1]!.instanceId}`);
+    expect(
+      engine.dispatchAction({
+        type: 'SELECT_CHOICE_OPTION',
+        playerId: active,
+        pendingChoiceId: costChoice!.id,
+        selectedIds: ['skip'],
+      }).success
+    ).toBe(true);
+
+    // 3. 能力相邻2同色球消除代价 (ST03-001【出】消除2同色信号球)：因中间球不可消除，两端红球无法跨过其组成相邻2球
+    fillCostZone(engine, active, 10);
+    const play001 = engine.dispatchAction({
+      type: 'PLAY_CARD',
+      playerId: active,
+      cardInstanceId: st03001.instanceId,
+      targetSlotIndex: 1,
+    });
+    expect(play001.success, play001.error).toBe(true);
+    expect(state.currentPendingChoice).toBeUndefined();
+    for (const o of redOrbs) {
+      expect(state.cards[o.instanceId]!.zone).toBe('SIGNAL_ORB');
+    }
   });
 });
 

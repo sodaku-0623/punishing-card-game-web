@@ -265,15 +265,20 @@ describe('对局完整性与防作弊', () => {
     ).toBe(false);
   });
 
-  it('起动能力只能由回合玩家在主要阶段、以战场上的卡牌发动', () => {
+  it('常规仅战场可用之起动能力只能由回合玩家在主要阶段发动，在手牌/墓地无法越区发动（2.5.2.c 允许明确标注非战场的起动能力除外）', () => {
     const engine = newEngine();
     const state = engine.getState();
     const p1 = state.activePlayerId;
     const p2 = state.nonActivePlayerId;
 
-    // ST03-002 的【起】横置该牌：在手牌中不能发动
+    // ST03-002 的【起】横置该牌：在手牌/墓地中不能越区发动
     const vera = findCard(engine, p1, 'ST03-002');
     engine.zoneMgr.moveCard(vera.instanceId, 'HAND', { isFaceUp: true });
+    expect(
+      engine.dispatchAction({ type: 'ACTIVATE_ABILITY', playerId: p1, sourceCardId: vera.instanceId, abilityIndex: 0 }).success
+    ).toBe(false);
+
+    engine.zoneMgr.moveCard(vera.instanceId, 'GRAVEYARD', { isFaceUp: true });
     expect(
       engine.dispatchAction({ type: 'ACTIVATE_ABILITY', playerId: p1, sourceCardId: vera.instanceId, abilityIndex: 0 }).success
     ).toBe(false);

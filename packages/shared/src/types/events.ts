@@ -19,6 +19,8 @@ export type GameEvent =
       toSlot?: number; 
       isFaceUp: boolean; 
       isReady: boolean; 
+      revealedToOpponent?: boolean; 
+      revealedCardNumber?: string; 
     }
   | { type: 'CARDS_SHUFFLED'; playerId: string; zone: ZoneId }
   | { type: 'COST_PAID'; playerId: string; openCostTappedIds: string[]; hiddenCostDiscardedIds: string[] }

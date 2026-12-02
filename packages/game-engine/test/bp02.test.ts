@@ -348,7 +348,7 @@ describe('BP02 伊什梅尔·幻日体系', () => {
 // ============================================================================
 
 describe('BP02 丽芙·极昼体系', () => {
-  it('BP02-010：对方强制攻击对象 + 效果送墓触发 (被破坏不触发 / 手牌减为3费的BP02-013不可选)', () => {
+  it('BP02-010：对方强制攻击对象 + 效果送墓触发 (被真卡破坏不触发 / 手牌减为3费的BP02-013不可选)', () => {
     const engine = createEngine(
       makeDeck('ST01', [
         'BP02-010',
@@ -356,26 +356,47 @@ describe('BP02 丽芙·极昼体系', () => {
         'BP02-013',
         'BP02-014',
         'BP02-015',
-        'BP02-020',
+        'BP02-016',
+        'PR-029',
+        'PR-029',
         'ST01-012',
         'ST01-013',
         'ST01-014',
+        'ST01-012',
+        'ST01-013',
       ]),
-      makeDeck('ST02', ['ST02-001', 'ST02-004', 'ST02-004'])
+      makeDeck('ST02', ['ST02-001', 'ST02-004', 'ST02-004', 'ST02-005', 'ST03-011', 'ST03-004'])
     );
     const liv010 = placeRole(engine, 'p1', 'BP02-010', 0, { isReady: false });
     const liv015 = placeRole(engine, 'p1', 'BP02-015', 1, { isReady: false });
     const liv013Hand = findCard(engine, 'p1', 'BP02-013');
     const liv014Hand = findCard(engine, 'p1', 'BP02-014');
+    const liv016Hand = findCard(engine, 'p1', 'BP02-016');
+    const pr029a = findCard(engine, 'p1', 'PR-029', 0);
+    const pr029b = findCard(engine, 'p1', 'PR-029', 1);
     engine.zoneMgr.moveCard(liv013Hand.instanceId, 'HAND', { isFaceUp: true });
     engine.zoneMgr.moveCard(liv014Hand.instanceId, 'HAND', { isFaceUp: true });
-    // P1 场上 2 张角色，P2 场上 3 张角色 -> P1 角色少于 P2 -> BP02-013 与 BP02-014 在手牌费用均减为 3 (不能被 BP02-010 选中!)
-    const p2Attacker = placeRole(engine, 'p2', 'ST02-001', 0, { isReady: true });
-    const p2Other = placeRole(engine, 'p2', 'ST02-004', 1, { isReady: false, instanceIndex: 0 });
-    const p2Other2 = placeRole(engine, 'p2', 'ST02-004', 2, { isReady: false, instanceIndex: 1 });
-    expect(engine.calculateCardCost('p1', liv013Hand.instanceId).costToPay).toBe(3);
+    engine.zoneMgr.moveCard(liv016Hand.instanceId, 'HAND', { isFaceUp: true });
+    engine.zoneMgr.moveCard(pr029a.instanceId, 'HAND', { isFaceUp: true });
 
-    // 切换到 P2 回合测试强制攻击目标
+    // P1 信号球区放 5 球 (BP02-011 消 1 + BP02-010 消 2 后仍剩 2 球供后续破坏验证)
+    const st12 = findCards(engine, 'p1', 'ST01-012').slice(0, 2);
+    const st13 = findCards(engine, 'p1', 'ST01-013').slice(0, 2);
+    const st14 = findCards(engine, 'p1', 'ST01-014').slice(0, 1);
+    for (const o of [...st12, ...st13, ...st14]) {
+      engine.zoneMgr.moveCard(o.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
+    }
+
+    // P2 场上 4 张角色 -> P1 角色数始终少于 P2 -> 手牌 BP02-013 与 BP02-014 费用减为 3 (不可被 4 费过滤选中!)
+    const p2Attacker = placeRole(engine, 'p2', 'ST02-001', 0, { isReady: true });
+    placeRole(engine, 'p2', 'ST02-004', 1, { isReady: false, instanceIndex: 0 });
+    placeRole(engine, 'p2', 'ST02-004', 2, { isReady: false, instanceIndex: 1 });
+    placeRole(engine, 'p2', 'ST02-005', 3, { isReady: false });
+    expect(engine.calculateCardCost('p1', liv013Hand.instanceId).costToPay).toBe(3);
+    expect(engine.calculateCardCost('p1', liv016Hand.instanceId).costToPay).toBe(4);
+    expect(engine.calculateCardCost('p1', pr029a.instanceId).costToPay).toBe(4);
+
+    // 1. 切换到 P2 回合测试 BP02-010 强制攻击目标
     advanceTurnTo(engine, 'p2');
     // 攻击 P1 横置的 liv015 应被 BP02-010 的强制攻击【永】拒绝
     const badAttack = engine.dispatchAction({
@@ -388,39 +409,73 @@ describe('BP02 丽芙·极昼体系', () => {
     expect(badAttack.success).toBe(false);
     expect(badAttack.error).toContain('丽芙·极昼');
 
-    // 切回 P1 回合，测试 BP02-011【起】竖直送墓自身触发 BP02-010 & BP02-015
+    // 2. 切回 P1 回合，测试 BP02-011【起】竖直送墓自身触发 BP02-010 & BP02-015，并校验减为 3 费的 BP02-013 被排除
     advanceTurnTo(engine, 'p1');
-    // 清理 P2 场上 2 张角色使 P1 >= P2 -> 手牌 BP02-014 保持 4 费
-    engine.zoneMgr.moveCard(p2Other.instanceId, 'GRAVEYARD', { isFaceUp: true });
-    engine.zoneMgr.moveCard(p2Other2.instanceId, 'GRAVEYARD', { isFaceUp: true });
     const liv011 = placeRole(engine, 'p1', 'BP02-011', 2, { isReady: true });
-    for (const n of ['ST01-012', 'ST01-013']) {
-      engine.zoneMgr.moveCard(findCard(engine, 'p1', n).instanceId, 'SIGNAL_ORB', { isFaceUp: true });
-    }
-    const orbExtra = findCard(engine, 'p1', 'ST01-014');
-    engine.zoneMgr.moveCard(orbExtra.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
+    // P1 此时 3 张角色 < P2 4 张角色，手牌 BP02-013 费用仍为 3
+    expect(engine.calculateCardCost('p1', liv013Hand.instanceId).costToPay).toBe(3);
 
-    // 先验证被效果破坏不触发 BP02-010 / BP02-015：移走一张普通破坏测试
-    // 激活 BP02-011【起】消 1 球将竖直的自身送墓 -> 出场手牌 4 费 BP02-014
     const actRes = engine.dispatchAction({
       type: 'ACTIVATE_ABILITY',
       playerId: 'p1',
       sourceCardId: liv011.instanceId,
     });
     expect(actRes.success, actRes.error).toBe(true);
-    // 如有多个单球可选，选第 1 个
     if (engine.getState().currentPendingChoice?.effectType === 'PRESET_ORB_COST') {
       const opt = engine.getState().currentPendingChoice!.options[0]!;
       pickChoice(engine, 'p1', [opt.id]);
     }
-    // 此时 BP02-011 送墓，BP02-011 继续选择手牌/墓地 4 费《丽芙·极昼》出场
+    // BP02-011 送墓，先进入 BP02-011 选择手牌/墓地 4 费《丽芙·极昼》出场
     expect(cardState(engine, liv011.instanceId).zone).toBe('GRAVEYARD');
-    pickChoice(engine, 'p1', [liv014Hand.instanceId]);
-    expect(cardState(engine, liv014Hand.instanceId).zone).toBe('BATTLEFIELD');
+    const ch011 = engine.getState().currentPendingChoice!;
+    const optIds011 = ch011.options.map((o) => o.id);
+    expect(optIds011).not.toContain(liv013Hand.instanceId);
+    expect(optIds011).not.toContain(liv014Hand.instanceId);
+    expect(optIds011).toContain(liv016Hand.instanceId);
+    pickChoice(engine, 'p1', [liv016Hand.instanceId]);
+    expect(cardState(engine, liv016Hand.instanceId).zone).toBe('BATTLEFIELD');
 
-    // 随后检查时机弹出 BP02-010 与 BP02-015 触发顺序选择（均因 BP02-011 因效果送墓而入池！）
+    // 随后检查时机弹出 BP02-010 与 BP02-015 触发顺序选择（均因 BP02-011 因代价送墓而入池）
+    if (engine.getState().currentPendingChoice?.effectType === 'CHOOSE_TRIGGER_ORDER') {
+      const opt010 = engine.getState().currentPendingChoice!.options.find((o) => o.label.includes('消 2 球'))!;
+      pickChoice(engine, 'p1', [opt010.id]);
+    }
+    // 支付 BP02-010 的消 2 球可选代价，然后检查手牌 4 费《丽芙·极昼》选牌列表：减为 3 费的 BP02-013 不可选！
+    const orbCost010 = engine.getState().currentPendingChoice!;
+    pickChoice(engine, 'p1', [orbCost010.options.find((o) => o.id !== 'skip')!.id]);
+    const ch010 = engine.getState().currentPendingChoice!;
+    const optIds010 = ch010.options.map((o) => o.id);
+    expect(optIds010).not.toContain(liv013Hand.instanceId);
+    expect(optIds010).not.toContain(liv014Hand.instanceId);
+    expect(optIds010).toContain(pr029a.instanceId);
+    pickChoice(engine, 'p1', [pr029a.instanceId]);
+    expect(cardState(engine, pr029a.instanceId).zone).toBe('BATTLEFIELD');
+
+    // 结算剩余 BP02-015 抽 2 弃 1
     resolvePendingChoices(engine);
     expect(cardState(engine, liv010.instanceId).zone).toBe('BATTLEFIELD');
+
+    // 3. 切到 P2 回合：用真实破坏战术牌 ST03-011《三头犬出击》破坏 BP02-010，不触发 BP02-010 与 BP02-015
+    advanceTurnTo(engine, 'p2');
+    engine.zoneMgr.moveCard(pr029b.instanceId, 'HAND', { isFaceUp: true });
+    const destroyCard = findCard(engine, 'p2', 'ST03-011');
+    engine.zoneMgr.moveCard(destroyCard.instanceId, 'HAND', { isFaceUp: true });
+    setOpenCosts(engine, 'p2', ['ST03-004'], 8);
+    const p1HandBefore = engine.zoneMgr.getCardsInZone('p1', 'HAND').length;
+
+    const playDestroy = engine.dispatchAction({
+      type: 'PLAY_CARD',
+      playerId: 'p2',
+      cardInstanceId: destroyCard.instanceId,
+    });
+    expect(playDestroy.success, playDestroy.error).toBe(true);
+    pickChoice(engine, 'p2', [liv010.instanceId]);
+
+    // BP02-010 因破坏而非效果/代价送墓，故 BP02-010 与 BP02-015 均不触发
+    expect(cardState(engine, liv010.instanceId).zone).toBe('GRAVEYARD');
+    expect(engine.getState().currentPendingChoice).toBeUndefined();
+    expect(cardState(engine, pr029b.instanceId).zone).toBe('HAND');
+    expect(engine.zoneMgr.getCardsInZone('p1', 'HAND').length).toBe(p1HandBefore);
   });
 
   it('BP02-011 横置时发动【起】不送墓也不出场；BP02-012 牺牲《丽芙·极昼》费用变 4；BP02-017 支付 1 费获突进并于回合结束送墓', () => {
@@ -1221,17 +1276,32 @@ describe('BP02 万事·明晰梦体系', () => {
   it('BP02-069 失去能力后被战斗破坏时不触发【自】(Q&A·4)', () => {
     const engine = createEngine(
       makeDeck('ST01', ['BP02-069', 'BP02-069', 'BP02-073']),
-      makeDeck('ST01', ['ST01-001'])
+      makeDeck('ST01', ['ST01-001', 'BP02-058', 'BP02-060', 'BP02-060'])
     );
     const w069 = placeRole(engine, 'p1', 'BP02-069', 0, { isReady: false });
     const handW1 = findCard(engine, 'p1', 'BP02-069', 1);
     const handW2 = findCard(engine, 'p1', 'BP02-073');
     engine.zoneMgr.moveCard(handW1.instanceId, 'HAND', { isFaceUp: true });
     engine.zoneMgr.moveCard(handW2.instanceId, 'HAND', { isFaceUp: true });
-    w069.modifiers = [{ id: 'test-lose', loseAbilities: true, timestamp: 1 }];
 
     const p2Attacker = placeRole(engine, 'p2', 'ST01-001', 0, { isReady: true });
+    // P2 已有 1 张雷属性角色 BP02-060，再在 P2 回合打出 BP02-058《诺克提·擎驱》凑足 2 张雷角色使 w069 失能
+    placeRole(engine, 'p2', 'BP02-060', 1, { isReady: false, instanceIndex: 0 });
     advanceTurnTo(engine, 'p2');
+    const noctis = findCard(engine, 'p2', 'BP02-058');
+    engine.zoneMgr.moveCard(noctis.instanceId, 'HAND', { isFaceUp: true });
+    setOpenCosts(engine, 'p2', ['BP02-060'], 8);
+    const playNoctis = engine.dispatchAction({
+      type: 'PLAY_CARD',
+      playerId: 'p2',
+      cardInstanceId: noctis.instanceId,
+      targetSlotIndex: 2,
+    });
+    expect(playNoctis.success, playNoctis.error).toBe(true);
+    pickChoice(engine, 'p2', [w069.instanceId]);
+    expect(engine.continuousEffects.hasLostInherentAbilities(w069.instanceId)).toBe(true);
+
+    putNonOrbOnDeckTop(engine, 'p2');
     const atkRes = engine.dispatchAction({
       type: 'DECLARE_ATTACK',
       playerId: 'p2',

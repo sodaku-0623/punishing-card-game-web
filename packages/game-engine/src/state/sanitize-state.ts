@@ -1,4 +1,22 @@
-import { GameEvent, GameState, PublicGameState, CardInstance, PublicPendingTrigger } from '@zhanshuang/shared';
+import {
+  CardInstance,
+  GameEvent,
+  GameState,
+  PendingChoice,
+  PlayerState,
+  PublicGameState,
+  PublicPendingTrigger,
+} from '@zhanshuang/shared';
+
+const PENDING_CHOICE_UI_METADATA_KEYS = [
+  'maxTotalCost',
+  'distinctTraits',
+  'distinctTraitsError',
+  'uniqueNames',
+  'uniqueCardNumbers',
+  'distinctAttributes',
+  'hasOrb',
+] as const;
 
 /**
  * 判断卡牌当前所在区域及正背面状态对指定玩家是否可见 (12. 隐藏信息)
@@ -22,45 +40,56 @@ export function isCardVisibleToPlayer(card: CardInstance | undefined, forPlayerI
   }
 }
 
+/**
+ * 隐藏卡牌脱敏：采用显式白名单字段构造，避免透传历史/未来新增私有元数据
+ */
 function redactHiddenCard(
   card: CardInstance,
   maskedNumber: string,
   maskedInstanceId: string
 ): CardInstance {
   return {
-    ...card,
     instanceId: maskedInstanceId,
-    cardNumber: maskedNumber,
     cardId: maskedNumber,
-    imageUrl: undefined,
-    turnEnteredZone: 0,
-    enteredZoneTimestamp: undefined,
-    enteredFromZone: undefined,
+    cardNumber: maskedNumber,
+    ownerPlayerId: card.ownerPlayerId,
+    controllerPlayerId: card.controllerPlayerId,
+    zone: card.zone,
     underneathCardIds: [],
-    attachedEquipmentId: undefined,
-    extraAttachedEquipmentIds: undefined,
-    endOfTurnToGraveyard: undefined,
-    wasAscendedPlay: undefined,
-    ascendedFromAirborne: undefined,
-    paidHiddenCostOnPlay: undefined,
-    releasePartnerToDeckBottom: undefined,
-    modifiers: undefined,
-    tempPPBonus: undefined,
-    tempDPBonus: undefined,
-    grantedKeywords: undefined,
-    isFrozen: undefined,
-    isAirborne: undefined,
-    partnerCardId: undefined,
-    partnerOfCardId: undefined,
-    cannotReleasePartnerUntilTurn: undefined,
-    effectivePP: undefined,
-    effectiveDP: undefined,
-    effectiveKeywords: undefined,
-    effectiveTraits: undefined,
-    effectiveProhibitions: undefined,
-    effectiveOrbColors: undefined,
-    effectiveOrbValue: undefined,
+    isFaceUp: card.isFaceUp,
+    isReady: card.isReady,
+    turnEnteredZone: 0,
   };
+}
+
+/**
+ * 脱敏待决策对象：剥离 __dsl 等服务端内部执行帧，
+ * 仅白名单投影前端展示/校验所需的 7 个 UI 元数据字段，绝不修改原对象。
+ */
+export function sanitizePendingChoiceForPlayer(choice: PendingChoice): PendingChoice {
+  const rawMeta = choice.metadata as Record<string, unknown> | undefined;
+  const dslPendingAction =
+    rawMeta &&
+    typeof rawMeta.__dsl === 'object' &&
+    rawMeta.__dsl !== null &&
+    typeof (rawMeta.__dsl as Record<string, unknown>).pendingAction === 'object' &&
+    (rawMeta.__dsl as Record<string, unknown>).pendingAction !== null
+      ? ((rawMeta.__dsl as Record<string, unknown>).pendingAction as Record<string, unknown>)
+      : undefined;
+
+  const sanitizedMeta: Record<string, unknown> = {};
+  let hasAnyMeta = false;
+
+  for (const key of PENDING_CHOICE_UI_METADATA_KEYS) {
+    const val = rawMeta?.[key] !== undefined ? rawMeta[key] : dslPendingAction?.[key];
+    if (val !== undefined) {
+      sanitizedMeta[key] = Array.isArray(val) ? [...val] : val;
+      hasAnyMeta = true;
+    }
+  }
+
+  const { metadata: _omitted, ...rest } = choice;
+  return hasAnyMeta ? { ...rest, metadata: sanitizedMeta } : rest;
 }
 
 /**
@@ -137,16 +166,57 @@ export function sanitizeGameStateForPlayer(state: GameState, forPlayerId: string
   const opponentPendingChoice =
     state.currentPendingChoice && state.currentPendingChoice.playerId !== forPlayerId
       ? (() => {
-          const srcId = state.currentPendingChoice!.sourceCardInstanceId;
+          const choice = state.currentPendingChoice!;
+          if (choice.effectType === 'OPPONENT_CONFIRM_REVEAL') {
+            return {
+              playerId: choice.playerId,
+              prompt: choice.prompt,
+              effectType: choice.effectType,
+            };
+          }
+          const srcId = choice.sourceCardInstanceId;
           const src = srcId ? state.cards[srcId] : undefined;
           const hiddenSource = Boolean(src && !isCardVisibleToPlayer(src, forPlayerId));
+          const isPublicSource = Boolean(src && isCardVisibleToPlayer(src, forPlayerId));
+          const isSensitiveEffect =
+            choice.effectType === 'PLAY_CARD_SACRIFICE_DISCOUNT' ||
+            choice.effectType === 'CHOOSE_TRIGGER_ORDER';
+          const promptText = choice.prompt ?? '';
+          const isPrivatePeekMiss =
+            promptText.includes('没有符合条件的卡牌') &&
+            !promptText.includes('公开的牌中没有符合条件的卡牌');
+          const shouldRedactPrompt =
+            hiddenSource || isSensitiveEffect || isPrivatePeekMiss || !isPublicSource;
+          const shouldRedactEffectType =
+            hiddenSource || choice.effectType === 'PLAY_CARD_SACRIFICE_DISCOUNT';
           return {
-            playerId: state.currentPendingChoice!.playerId,
-            prompt: hiddenSource ? '对方正在处理决策...' : state.currentPendingChoice!.prompt,
-            effectType: state.currentPendingChoice!.effectType,
+            playerId: choice.playerId,
+            prompt: shouldRedactPrompt ? '对方正在处理决策...' : choice.prompt,
+            effectType: shouldRedactEffectType ? 'HIDDEN_CHOICE' : choice.effectType,
           };
         })()
       : undefined;
+
+  const sanitizedPlayers: Record<string, PlayerState> = {};
+  for (const [pid, playerState] of Object.entries(state.players)) {
+    if (pid === forPlayerId) {
+      sanitizedPlayers[pid] = playerState;
+      continue;
+    }
+    const filteredTurnUsage: Record<string, number> = {};
+    for (const [key, count] of Object.entries(playerState.turnAbilityUsage ?? {})) {
+      const cid = key.split(':')[0];
+      const card = cid ? state.cards[cid] : undefined;
+      if (card && !isCardVisibleToPlayer(card, forPlayerId)) {
+        continue;
+      }
+      filteredTurnUsage[key] = count;
+    }
+    sanitizedPlayers[pid] = {
+      ...playerState,
+      turnAbilityUsage: filteredTurnUsage,
+    };
+  }
 
   return {
     gameId: state.gameId,
@@ -156,7 +226,7 @@ export function sanitizeGameStateForPlayer(state: GameState, forPlayerId: string
     nonActivePlayerId: state.nonActivePlayerId,
     phase: state.phase,
     priorityPlayerId: state.priorityPlayerId,
-    players: state.players,
+    players: sanitizedPlayers,
     battlefields: state.battlefields,
     currentCombat: state.currentCombat,
     timingWindow: state.timingWindow,
@@ -164,7 +234,7 @@ export function sanitizeGameStateForPlayer(state: GameState, forPlayerId: string
     pendingTriggers: publicPendingTriggers,
     currentPendingChoice:
       state.currentPendingChoice?.playerId === forPlayerId
-        ? state.currentPendingChoice
+        ? sanitizePendingChoiceForPlayer(state.currentPendingChoice)
         : undefined,
     opponentPendingChoice,
     winnerId: state.winnerId,
@@ -218,7 +288,7 @@ export function sanitizeGameEventsForPlayer(
           (evt.toZone === 'SIGNAL_ORB' && evt.isFaceUp) ||
           (evt.toZone === 'COST' && (evt.isFaceUp || card?.controllerPlayerId === forPlayerId)) ||
           (evt.toZone === 'HAND' && card?.controllerPlayerId === forPlayerId);
-        if (!fromVisible && !toVisible) {
+        if (!fromVisible && !toVisible && !evt.revealedToOpponent) {
           result.push({ ...evt, cardInstanceId: 'HIDDEN_CARD' });
         } else {
           result.push(evt);
@@ -227,7 +297,10 @@ export function sanitizeGameEventsForPlayer(
       }
       case 'CHOICE_REQUIRED': {
         if (evt.pendingChoice.playerId === forPlayerId) {
-          result.push(evt);
+          result.push({
+            ...evt,
+            pendingChoice: sanitizePendingChoiceForPlayer(evt.pendingChoice),
+          });
         }
         break;
       }
@@ -240,7 +313,12 @@ export function sanitizeGameEventsForPlayer(
             ),
           });
         } else {
-          result.push(evt);
+          result.push({
+            ...evt,
+            selectedIds: evt.selectedIds.map((id) =>
+              state.cards[id] && !isCardVisibleToPlayer(state.cards[id], forPlayerId) ? 'REDACTED' : id
+            ),
+          });
         }
         break;
       }

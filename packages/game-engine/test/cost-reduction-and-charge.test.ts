@@ -590,7 +590,7 @@ describe('ST03费用减免、充能步骤与伤害充能详细规则测试', () 
     expect(engine.getState().currentPendingChoice).toBeUndefined();
   });
 
-  it('9. ST03-011 (三头犬出击) 固有静态减费：我方战场有5张<三头犬小队>角色时，手牌中该牌由8费降为3费发动', () => {
+  it('10. ST03-011 (三头犬出击) 固有静态减费：我方战场有5张<三头犬小队>角色时，手牌中该牌由8费降为3费发动', () => {
     const engine = new GameEngine(
       'game-st03-011-cost-reduction',
       { playerId: 'p1', deckCardNumbers: createST03Deck() },
