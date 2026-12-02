@@ -30,7 +30,7 @@ import { TurnFlowView } from '@/components/game/TurnFlowView';
 import { RuleGuideModal } from '@/components/game/RuleGuideModal';
 import { Button, HudBrackets } from '@/components/ui';
 import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
-import { resolveOrbDisplayInfo, validateOrbElimination } from '@/lib/signal-orbs';
+import { dispatchGameHotkey } from '@/lib/game-hotkeys';
 import {
   isBattlefieldSlotEmpty,
   getSlotOccupancy,
@@ -564,96 +564,63 @@ export default function GameTabletopPage() {
   // 键盘快捷键监听 (Space/Enter, Esc, F/Tab, 1~7, ?, M)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 屏蔽表单元素与组合键
-      const target = e.target as HTMLElement | null;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey) {
-        return;
-      }
-
-      // 只要有任一弹窗/菜单开启即直接退出，杜绝快捷键穿透并与弹窗自身 Esc 冲突
       const hasDomOverlay =
         typeof document !== 'undefined' &&
         Boolean(document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]'));
-      if (hasBlockingOverlay || hasDomOverlay) {
-        return;
-      }
+      const curOrbs = gameState?.publicCards
+        ? Object.values(gameState.publicCards).filter(
+            (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'SIGNAL_ORB'
+          )
+        : [];
 
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        handlePassTiming();
-      } else if (e.key === 'Escape') {
-        setSelectedHandCard(null);
-        setSelectedBattlefieldCardId(null);
-        setHoveredCard(null);
-        setInspectedCard(null);
-        clearOrbSelection();
-        setContextMenu(null);
-        setAssistHostCardId(null);
-        setGraveyardOwner(null);
-        setUnderneathHostCardId(null);
-        setAscensionModalState(null);
-        setCostModalState({ isOpen: false, isOpponent: false });
-        setIsShortcutsModalOpen(false);
-        setIsRuleGuideModalOpen(false);
-        setIsDetailModalOpen(false);
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        setIsHudOpen((prev) => !prev);
-      } else if (e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        if (hoveredCard || inspectedCard) {
-          setIsDetailModalOpen((prev) => !prev);
-        }
-      } else if (e.key === 'h' || e.key === 'H') {
-        e.preventDefault();
-        setIsRuleGuideModalOpen((prev) => !prev);
-      } else if (e.key === '?' || (e.shiftKey && e.key === '/')) {
-        e.preventDefault();
-        setIsShortcutsModalOpen((prev) => !prev);
-      } else if (e.key === 'm' || e.key === 'M') {
-        toggleSound();
-      } else if (e.key >= '1' && e.key <= '7') {
-        const index = parseInt(e.key, 10) - 1;
-        if (myHandCards[index]) {
-          const card = myHandCards[index];
+      dispatchGameHotkey(e, {
+        hasBlockingOverlay,
+        hasDomOverlay,
+        hasInspectableCard: Boolean(hoveredCard || inspectedCard),
+        myHandCards,
+        myOrbs: curOrbs,
+        selectedOrbIds,
+        onPassTiming: handlePassTiming,
+        onClearSelectionsAndModals: () => {
+          setSelectedHandCard(null);
+          setSelectedBattlefieldCardId(null);
+          setHoveredCard(null);
+          setInspectedCard(null);
+          clearOrbSelection();
+          setContextMenu(null);
+          setAssistHostCardId(null);
+          setGraveyardOwner(null);
+          setUnderneathHostCardId(null);
+          setAscensionModalState(null);
+          setCostModalState({ isOpen: false, isOpponent: false });
+          setIsShortcutsModalOpen(false);
+          setIsRuleGuideModalOpen(false);
+          setIsDetailModalOpen(false);
+        },
+        onToggleHud: () => setIsHudOpen((prev) => !prev),
+        onToggleDetailModal: () => setIsDetailModalOpen((prev) => !prev),
+        onToggleRuleGuideModal: () => setIsRuleGuideModalOpen((prev) => !prev),
+        onToggleShortcutsModal: () => setIsShortcutsModalOpen((prev) => !prev),
+        onToggleSound: toggleSound,
+        onSelectHandCard: (card) => {
           setSelectedHandCard(card.instanceId);
           setInspectedCard(card);
           sfx.playClick();
-        }
-      } else if (['q', 'w', 'e', 'r', 't', 'y'].includes(e.key.toLowerCase()) && gameState?.publicCards) {
-        const orbKeys = ['q', 'w', 'e', 'r', 't', 'y'];
-        const orbIdx = orbKeys.indexOf(e.key.toLowerCase());
-        const curOrbs = Object.values(gameState.publicCards).filter(
-          (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'SIGNAL_ORB'
-        );
-        const targetOrb = curOrbs[orbIdx];
-        if (targetOrb && resolveOrbDisplayInfo(targetOrb, orbIdx).isEliminatable) {
-          toggleOrbSelection(targetOrb.instanceId);
+        },
+        onToggleOrbSelection: (orbId) => {
+          toggleOrbSelection(orbId);
           sfx.playClick();
-        }
-      } else if ((e.key === 'x' || e.key === 'X') && selectedOrbIds.length > 0 && gameState?.publicCards) {
-        const curOrbs = Object.values(gameState.publicCards).filter(
-          (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'SIGNAL_ORB'
-        );
-        const check = validateOrbElimination(curOrbs, selectedOrbIds);
-        if (check.valid) {
+        },
+        onEliminateOrbs: (sortedIds) => {
           sfx.playOrbTriple();
           sendAction({
             type: 'ELIMINATE_3_ORBS',
             playerId: resolvedMyUserId,
-            orbCardInstanceIds: check.sortedIds,
+            orbCardInstanceIds: sortedIds,
           });
           clearOrbSelection();
-        }
-      }
+        },
+      });
     };
 
     window.addEventListener('keydown', handleKeyDown);
