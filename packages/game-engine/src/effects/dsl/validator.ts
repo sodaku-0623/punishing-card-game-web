@@ -1074,6 +1074,16 @@ function validateSteps(
         if (step.toZone !== undefined) {
           assert(VALID_ZONES.has(step.toZone), `${sp}.toZone 非法: ${String(step.toZone)}`);
         }
+        if (step.damageScope !== undefined) {
+          assert(
+            step.damageScope === 'COMBAT_DAMAGE' || step.damageScope === 'DIRECT_DAMAGE',
+            `${sp}.damageScope 非法: ${String(step.damageScope)}`
+          );
+          assert(
+            step.eventType === 'DEAL_DAMAGE',
+            `${sp} 配置了 damageScope 时 eventType 必须为 DEAL_DAMAGE`
+          );
+        }
         if (step.label !== undefined) {
           assert(typeof step.label === 'string' && step.label.length > 0, `${sp}.label 不能为空`);
         }
@@ -1548,6 +1558,16 @@ function validateStaticEffect(
   validateNumberExpr(eff.costDelta, `${path}.costDelta`);
   validateNumberExpr(eff.setCost, `${path}.setCost`);
   validateCommonStatModFields(eff, path, grantedTriggerRefs);
+  if (eff.onlyWhenReferencedByAttribute !== undefined) {
+    assert(
+      VALID_ATTRIBUTES.has(eff.onlyWhenReferencedByAttribute),
+      `${path}.onlyWhenReferencedByAttribute 非法: ${String(eff.onlyWhenReferencedByAttribute)}`
+    );
+    assert(
+      Boolean(eff.addTraits && eff.addTraits.length > 0),
+      `${path} 配置了 onlyWhenReferencedByAttribute 时必须同时配置 addTraits`
+    );
+  }
   const hasAnyEffect =
     eff.pp !== undefined ||
     eff.setPP !== undefined ||

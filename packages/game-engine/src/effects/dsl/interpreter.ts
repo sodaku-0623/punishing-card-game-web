@@ -1,6 +1,7 @@
 import {
   CardInstance,
   CardVersionData,
+  ElementAttribute,
   PendingChoice,
   PendingDslContinuation,
   ZoneId,
@@ -14,7 +15,7 @@ import {
 import type { TriggerManager } from '../../priority/trigger-system.js';
 import type { ReplacementEngine } from '../replacement-engine.js';
 import { nextChoiceId } from '../../state/pending-choice.js';
-import { getAttachedEquipmentIds } from '../../zone/battlefield-manager.js';
+import { getAttachedEquipmentIds, getSlotRoleId } from '../../zone/battlefield-manager.js';
 import { DslCostHandler, isCostPendingAction } from './cost-handler.js';
 import type { CustomHandlerRuntime } from './custom-handlers.js';
 import { DslEvaluator, findOrbGroupsFromInfos } from './evaluator.js';
@@ -85,7 +86,7 @@ export class DeclarativeEffectInterpreter {
       roles: (playerId) => this.roles(playerId),
       fieldTopHosts: (playerId) => this.fieldTopHosts(playerId),
       def: (card) => this.def(card),
-      hasTrait: (card, trait) => this.hasTrait(card, trait),
+      hasTrait: (card, trait, observerAttribute) => this.hasTrait(card, trait, observerAttribute),
       isOrb: (card) => this.isOrb(card),
       hasEmptySlot: (playerId) => this.hasEmptySlot(playerId),
       emptySlotCount: (playerId) => this.emptySlotCount(playerId),
@@ -183,7 +184,8 @@ export class DeclarativeEffectInterpreter {
     const isAttachedEquip =
       card.zone === 'BATTLEFIELD' &&
       this.ctx.fieldMgr.getSlots(playerId).some((s) => {
-        const host = s.roleCardId ? this.ctx.state.cards[s.roleCardId] : undefined;
+        const roleId = getSlotRoleId(this.ctx.state, s, this.ctx.continuousEffects, this.ctx.cardDb);
+        const host = roleId ? this.ctx.state.cards[roleId] : undefined;
         return Boolean(host && getAttachedEquipmentIds(host).includes(cardId));
       });
     if (this.ctx.fieldMgr.isTopLevelFieldCard(playerId, cardId) || isAttachedEquip) {
@@ -240,8 +242,9 @@ export class DeclarativeEffectInterpreter {
         continue;
       }
       if (rule.targetTrait) {
+        const specAttr = this.ctx.cardDb.getCard(spec.cardNumber)?.attribute;
         const hasT = targetCard
-          ? this.hasTrait(targetCard, rule.targetTrait)
+          ? this.hasTrait(targetCard, rule.targetTrait, specAttr)
           : expandBaseTraits(cardDef.traits).has(rule.targetTrait);
         if (!hasT) continue;
       }
@@ -298,7 +301,7 @@ export class DeclarativeEffectInterpreter {
           : hostDef?.name === granted.requiredHostName;
         if (!nameOk) continue;
       }
-      if (granted.requiredHostTrait && !this.hasTrait(host, granted.requiredHostTrait)) continue;
+      if (granted.requiredHostTrait && !this.hasTrait(host, granted.requiredHostTrait, this.def(eq)?.attribute)) continue;
       // Q&A·2：不同装备卡给予的同文本能力各自计次，且升变后宿主实例变化可再次发动
       results.push({
         equipCardId: eq.instanceId,
@@ -326,20 +329,23 @@ export class DeclarativeEffectInterpreter {
   calculateHandCostDiscount(playerId: string, cardNumber: string): number {
     const spec = this.registry.get(cardNumber);
     if (!spec?.handCostDiscount) return 0;
+    const observerAttr = this.ctx.cardDb.getCard(cardNumber)?.attribute;
     if ('condition' in spec.handCostDiscount) {
-      return this.evaluator.evalCondition(spec.handCostDiscount.condition, playerId, '', {})
+      return this.evaluator.evalCondition(spec.handCostDiscount.condition, playerId, '', {}, observerAttr)
         ? spec.handCostDiscount.flatDiscount
         : 0;
     }
     if ('zone' in spec.handCostDiscount) {
       const rule = spec.handCostDiscount;
       const matched = this.zone(playerId, rule.zone).filter((c) =>
-        this.evaluator.matchesFilter(c, rule.filter)
+        this.evaluator.matchesFilter(c, rule.filter, undefined, { observerAttribute: observerAttr })
       );
       return matched.length * rule.discountPerCard;
     }
     const rule = spec.handCostDiscount;
-    const matched = this.roles(playerId).filter((r) => this.evaluator.matchesFilter(r, rule.filter));
+    const matched = this.roles(playerId).filter((r) =>
+      this.evaluator.matchesFilter(r, rule.filter, undefined, { observerAttribute: observerAttr })
+    );
     return matched.length * rule.discountPerRole;
   }
 
@@ -349,7 +355,8 @@ export class DeclarativeEffectInterpreter {
   canIgnoreAttributeCondition(playerId: string, cardNumber: string): boolean {
     const spec = this.registry.get(cardNumber);
     if (!spec?.ignoreAttributeCondition) return false;
-    return this.evaluator.evalCondition(spec.ignoreAttributeCondition, playerId, '', {});
+    const observerAttr = this.ctx.cardDb.getCard(cardNumber)?.attribute;
+    return this.evaluator.evalCondition(spec.ignoreAttributeCondition, playerId, '', {}, observerAttr);
   }
 
   /**
@@ -399,16 +406,36 @@ export class DeclarativeEffectInterpreter {
   }
 
   /**
+   * 校验声明式战术牌的使用前置条件 (供瞬时窗口可用性检查与打出阶段复用)
+   */
+  checkPlayPrecondition(playerId: string, cardId: string, def: CardVersionData): string | undefined {
+    const spec = this.registry.get(def.cardNumber);
+    if (spec?.playPrecondition) {
+      if (
+        !this.evaluator.evalCondition(
+          spec.playPrecondition.condition,
+          playerId,
+          cardId,
+          {},
+          def.attribute
+        )
+      ) {
+        return spec.playPrecondition.errorMessage;
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * 执行声明式战术牌效果
    */
   playTactics(playerId: string, cardId: string, def: CardVersionData): Result {
     const spec = this.registry.get(def.cardNumber);
     if (!spec?.tactics) return { success: false, error: '未注册该战术牌的声明式效果' };
 
-    if (spec.playPrecondition) {
-      if (!this.evaluator.evalCondition(spec.playPrecondition.condition, playerId, cardId, {})) {
-        return { success: false, error: spec.playPrecondition.errorMessage };
-      }
+    const preconditionError = this.checkPlayPrecondition(playerId, cardId, def);
+    if (preconditionError) {
+      return { success: false, error: preconditionError };
     }
 
     this.stepRunner.runSteps(def.cardNumber, cardId, playerId, {}, [...spec.tactics]);
@@ -974,9 +1001,9 @@ export class DeclarativeEffectInterpreter {
     );
   }
 
-  private hasTrait(card: CardInstance, trait: string): boolean {
+  private hasTrait(card: CardInstance, trait: string, observerAttribute?: ElementAttribute): boolean {
     if (this.ctx.continuousEffects) {
-      return this.ctx.continuousEffects.hasTrait(card.instanceId, trait);
+      return this.ctx.continuousEffects.hasTrait(card.instanceId, trait, observerAttribute);
     }
     return expandBaseTraits(this.def(card)?.traits).has(trait);
   }
@@ -1026,7 +1053,7 @@ export class DeclarativeEffectInterpreter {
       def: (card) => this.def(card),
       zone: (playerId, zone) => this.zone(playerId, zone),
       roles: (playerId) => this.roles(playerId),
-      hasTrait: (card, trait) => this.hasTrait(card, trait),
+      hasTrait: (card, trait, observerAttribute) => this.hasTrait(card, trait, observerAttribute),
       matchesFilter: (card, filter, sourceId) =>
         this.matchesFilter(card, filter, sourceId),
       resolveSide: (playerId, side) => this.resolveSide(playerId, side),

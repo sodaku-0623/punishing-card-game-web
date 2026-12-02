@@ -501,6 +501,12 @@ export class TriggerManager {
         const card = ctx.state.cards[trigger.sourceCardInstanceId];
         const expectedZone = (trigger.triggerContext?.expectedZone as ZoneId | undefined) ?? 'BATTLEFIELD';
         if (!card || card.zone !== expectedZone) return;
+        if (
+          expectedZone === 'BATTLEFIELD' &&
+          !ctx.fieldMgr.isTopLevelFieldCard(card.controllerPlayerId, card.instanceId)
+        ) {
+          return;
+        }
         // BP04-044 开端：成为协战搭档后不会因该效果放置到墓地
         if (card.partnerOfCardId) return;
         const expectedTs = trigger.triggerContext?.expectedEnteredTimestamp as number | undefined;
@@ -519,7 +525,14 @@ export class TriggerManager {
       collect: () => [],
       execute: (trigger, ctx) => {
         const card = ctx.state.cards[trigger.sourceCardInstanceId];
-        if (!card || card.zone !== 'BATTLEFIELD') return;
+        const expectedZone = (trigger.triggerContext?.expectedZone as ZoneId | undefined) ?? 'BATTLEFIELD';
+        if (!card || card.zone !== expectedZone) return;
+        if (
+          expectedZone === 'BATTLEFIELD' &&
+          !ctx.fieldMgr.isTopLevelFieldCard(card.controllerPlayerId, card.instanceId)
+        ) {
+          return;
+        }
         const expectedTs = trigger.triggerContext?.expectedEnteredTimestamp as number | undefined;
         if (expectedTs !== undefined && card.enteredZoneTimestamp !== expectedTs) return;
         ctx.zoneMgr.moveCardToBottomOfDeck(card.instanceId);
@@ -534,6 +547,7 @@ export class TriggerManager {
       execute: (trigger, ctx) => {
         const card = ctx.state.cards[trigger.sourceCardInstanceId];
         if (!card || card.zone !== 'BATTLEFIELD') return;
+        if (!ctx.fieldMgr.isTopLevelFieldCard(card.controllerPlayerId, card.instanceId)) return;
         const expectedTs = trigger.triggerContext?.expectedEnteredTimestamp as number | undefined;
         if (expectedTs !== undefined && card.enteredZoneTimestamp !== expectedTs) return;
         ctx.zoneMgr.setCardReady(card.instanceId, true);
@@ -561,6 +575,7 @@ export class TriggerManager {
       execute: (trigger, ctx) => {
         const card = ctx.state.cards[trigger.sourceCardInstanceId];
         if (!card || card.zone !== 'BATTLEFIELD') return;
+        if (!ctx.fieldMgr.isTopLevelFieldCard(card.controllerPlayerId, card.instanceId)) return;
         const expectedTs = trigger.triggerContext?.expectedEnteredTimestamp as number | undefined;
         if (expectedTs !== undefined && card.enteredZoneTimestamp !== expectedTs) return;
         ctx.zoneMgr.moveCard(card.instanceId, 'SIGNAL_ORB', {

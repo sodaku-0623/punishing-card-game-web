@@ -1,11 +1,11 @@
 import { GameState, GameEvent, CardInstance, ProhibitionFlag } from '@zhanshuang/shared';
 import { ZoneManager } from '../zone/zone-manager.js';
-import { BattlefieldManager } from '../zone/battlefield-manager.js';
+import { BattlefieldManager, getSlotRoleId } from '../zone/battlefield-manager.js';
 import { ICardDatabase } from '../database/card-registry.js';
 import { CheckTimingManager } from '../priority/check-timing.js';
 import { ReplacementEngine } from '../effects/replacement-engine.js';
 import type { ContinuousEffectEngine } from '../effects/continuous-effects.js';
-import { enqueuePendingChoice } from '../state/pending-choice.js';
+import { enqueuePendingChoice, nextChoiceId } from '../state/pending-choice.js';
 import type { TriggerEvent } from '../priority/trigger-system.js';
 
 /**
@@ -179,7 +179,7 @@ export class CombatManager {
       const targetEval = this.fieldMgr.evaluateRoleStats(targetCardId);
       if (!targetEval.mustBeAttackTarget) {
         const forcedExists = this.fieldMgr.getSlots(opponentPlayerId).some((s) => {
-          const rid = s.roleCardId ?? (s.assistCardId && this.fieldMgr.isSlotRole(opponentPlayerId, s.assistCardId) ? s.assistCardId : undefined);
+          const rid = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
           if (!rid) return false;
           const rc = this.state.cards[rid];
           if (!rc) return false;
@@ -200,11 +200,11 @@ export class CombatManager {
       return { success: false, error: '攻击对象类型不正确' };
     }
 
-    // PR-031 七实·芒星之迹【永】：若我方信号球区的牌为7张以下，攻击须先将手牌1张雷属性牌背面放信号球区最下方
+    // PR-031 七实·芒星之迹【永】：若我方信号球区的牌为7张以下 (10.12.2 / Q&A·7：严格小于 7)，攻击须先将手牌1张雷属性牌背面放信号球区最下方
     if (
       attacker.cardNumber === 'PR-031' &&
       !attackerEval.abilitiesLost &&
-      this.zoneMgr.getCardsInZone(playerId, 'SIGNAL_ORB').length <= 7
+      this.zoneMgr.getCardsInZone(playerId, 'SIGNAL_ORB').length < 7
     ) {
       const handLightning = this.zoneMgr.getCardsInZone(playerId, 'HAND').filter((c) => {
         const def = this.getDef(c);
@@ -217,7 +217,7 @@ export class CombatManager {
         };
       }
       enqueuePendingChoice(this.state, {
-        id: `choice-pr031-attack-${attackerCardId}-${this.events.length}`,
+        id: nextChoiceId(this.state, 'pr031-attack'),
         playerId,
         choiceType: 'SELECT_CARDS',
         prompt: '【PR-031 七实·芒星之迹】信号球区为7张以下，请选择手牌 1 张雷属性卡牌以背面表示放置到信号球区最下方：',
@@ -390,11 +390,12 @@ export class CombatManager {
     const canBlock = this.fieldMgr
       .getSlots(this.state.nonActivePlayerId)
       .some((s) => {
-        if (!s.roleCardId || !this.state.cards[s.roleCardId]?.isReady) return false;
-        if (this.hasProhibition(s.roleCardId, 'CANNOT_BLOCK')) return false;
+        const roleId = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+        if (!roleId || !this.state.cards[roleId]?.isReady) return false;
+        if (this.hasProhibition(roleId, 'CANNOT_BLOCK')) return false;
         if (
           attackerUnblockableMaxPP !== undefined &&
-          this.fieldMgr.calculateRoleEffectivePP(s.roleCardId) <= attackerUnblockableMaxPP
+          this.fieldMgr.calculateRoleEffectivePP(roleId) <= attackerUnblockableMaxPP
         ) {
           return false;
         }

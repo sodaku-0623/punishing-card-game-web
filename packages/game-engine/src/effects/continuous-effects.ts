@@ -2,6 +2,7 @@ import {
   CardInstance,
   CardModifier,
   CardType,
+  ElementAttribute,
   GameState,
   ProhibitionFlag,
   SignalOrbColor,
@@ -112,6 +113,8 @@ export interface StaticContinuousRule {
   sourceKind?: 'FIELD_ROLE' | 'PARTNER' | 'UNDERNEATH' | 'EQUIPPED';
   /** 8.9.1.d 依赖标注：若会赋予特征，将在同一层内先于依赖特征的规则适用 */
   providesTraits?: boolean;
+  /** 仅当被指定属性的卡牌能力参照特征时生效 (如 PR-046 执铭化刃) */
+  onlyWhenReferencedByAttribute?: ElementAttribute;
   /** 若该规则可能返回 loseAbilities: true，须显式声明以便 8.3.4 失能预筛跳过无关规则 */
   providesLoseAbilities?: boolean;
   /** 声明该规则可能赋予的禁止标志；未显式声明的动态规则将保守视为可能作用于费用区 */
@@ -139,6 +142,8 @@ export interface StaticRuleEvaluationContext extends StaticRuleContext {
   targetKeywords: ReadonlySet<string>;
   /** 目标所属方处于对方回合 */
   isOpponentTurnForSource: boolean;
+  /** 当前参照特征的观察者属性 (如冰属性卡牌能力参照 PR-046 执铭化刃) */
+  observerAttribute?: ElementAttribute;
   /** 8.9.1.d 无递归特征查询：目标卡直读 Layer 1 结果，其余卡独立计算 Layer 1 特征 */
   hasCardTrait: (cardInstanceId: string, trait: string) => boolean;
 }
@@ -328,6 +333,7 @@ export class ContinuousEffectEngine {
   private layer1Buckets: RuleBuckets = createEmptyRuleBuckets();
   private layer2Buckets: RuleBuckets = createEmptyRuleBuckets();
   private hasCostZoneProhibitionRules = false;
+  private hasObserverTraitRules = false;
   private activeLoseAbilitiesIds: Set<string> = new Set();
   private evaluatingCardIds: Set<string> = new Set();
 
@@ -336,6 +342,7 @@ export class ContinuousEffectEngine {
   private frameFieldSources: FieldSources | undefined;
   private frameEvalCard: Map<string, EvaluatedCardStats> = new Map();
   private frameLayer1Traits: Map<string, Set<string>> = new Map();
+  private frameObserverLayer1Traits: Map<string, Set<string>> = new Map();
   private frameLoseAbilities: Map<string, boolean> = new Map();
   /** 记录是否发生过递归防环降级；命中防环的降级结果绝不写入帧缓存 */
   private cycleFallbackCount = 0;
@@ -379,6 +386,7 @@ export class ContinuousEffectEngine {
     this.frameFieldSources = undefined;
     this.frameEvalCard.clear();
     this.frameLayer1Traits.clear();
+    this.frameObserverLayer1Traits.clear();
     this.frameLoseAbilities.clear();
   }
 
@@ -400,6 +408,7 @@ export class ContinuousEffectEngine {
     const layer1Buckets = createEmptyRuleBuckets();
     const layer2Buckets = createEmptyRuleBuckets();
     let hasCostZoneProhibitionRules = false;
+    let hasObserverTraitRules = false;
 
     for (let i = 0; i < this.staticRules.length; i++) {
       const rule = this.staticRules[i]!;
@@ -407,6 +416,9 @@ export class ContinuousEffectEngine {
         addRuleToBuckets(layer1Buckets, rule);
         if (rule.providesTraits) {
           addRuleToBuckets(traitBuckets, rule);
+          if (rule.onlyWhenReferencedByAttribute !== undefined) {
+            hasObserverTraitRules = true;
+          }
         }
         if (rule.providesLoseAbilities) {
           addRuleToBuckets(loseAbilitiesBuckets, rule);
@@ -428,6 +440,7 @@ export class ContinuousEffectEngine {
     this.layer1Buckets = layer1Buckets;
     this.layer2Buckets = layer2Buckets;
     this.hasCostZoneProhibitionRules = hasCostZoneProhibitionRules;
+    this.hasObserverTraitRules = hasObserverTraitRules;
   }
 
   private visitCandidateRules(
@@ -677,13 +690,17 @@ export class ContinuousEffectEngine {
             return false;
           }
           const finalTraits = getTargetTraits();
+          const sourceAttr = this.getDef(source)?.attribute;
           const evalCtx: StaticRuleEvaluationContext = {
             ...baseCtx,
             targetTraits: finalTraits,
             targetKeywords: EMPTY_STRING_SET,
             isOpponentTurnForSource: this.state.activePlayerId !== source.controllerPlayerId,
+            observerAttribute: sourceAttr,
             hasCardTrait: (id, trait) =>
-              id === cardInstanceId ? finalTraits.has(trait) : this.evaluateLayer1Traits(id, visited).has(trait),
+              id === cardInstanceId
+                ? finalTraits.has(trait)
+                : this.evaluateLayer1Traits(id, visited, sourceAttr).has(trait),
           };
           const contrib = rule.evaluate(source, card, evalCtx);
           return Boolean(contrib?.loseAbilities);
@@ -790,7 +807,8 @@ export class ContinuousEffectEngine {
       .filter((k) => !k.form || this.isFormActive(card.controllerPlayerId, k.form))
       .map((k) => k.keyword);
 
-    const traitsSet = expandBaseTraits(cardDef?.traits);
+    const baseTraits = expandBaseTraits(cardDef?.traits);
+    const traitsSet = new Set<string>(baseTraits);
     const keywordsSet = new Set<string>(baseKeywords);
     const prohibitionsSet = new Set<ProhibitionFlag>();
     const treatedAsNamesSet = new Set<string>();
@@ -837,15 +855,20 @@ export class ContinuousEffectEngine {
     }
     if (this.traitBuckets.hasAny) {
       this.visitCandidateRules(this.traitBuckets, card, fieldSources, (rule, source) => {
+        if (rule.onlyWhenReferencedByAttribute !== undefined) return;
         if (!rule.matchSource(source, baseCtx)) return;
         if (this.hasLostInherentAbilities(source.instanceId)) return;
+        const sourceAttr = this.getDef(source)?.attribute;
         const evalCtx: StaticRuleEvaluationContext = {
           ...baseCtx,
           targetTraits: traitsSet,
           targetKeywords: keywordsSet,
           isOpponentTurnForSource: this.state.activePlayerId !== source.controllerPlayerId,
+          observerAttribute: sourceAttr,
           hasCardTrait: (id, trait) =>
-            id === card.instanceId ? traitsSet.has(trait) : this.evaluateLayer1Traits(id).has(trait),
+            id === card.instanceId
+              ? traitsSet.has(trait)
+              : this.evaluateLayer1Traits(id, new Set(), sourceAttr).has(trait),
         };
         const contrib = rule.evaluate(source, card, evalCtx);
         if (!contrib || (!contrib.clearBaseTraits && !contrib.addTraits?.length)) return;
@@ -860,7 +883,9 @@ export class ContinuousEffectEngine {
       traitOps.sort((a, b) => a.timestamp - b.timestamp);
     }
     for (const op of traitOps) {
-      if (op.clearBaseTraits) traitsSet.clear();
+      if (op.clearBaseTraits) {
+        for (const bt of baseTraits) traitsSet.delete(bt);
+      }
       if (op.addTraits) {
         for (const t of op.addTraits) traitsSet.add(t);
       }
@@ -915,13 +940,17 @@ export class ContinuousEffectEngine {
       this.visitCandidateRules(this.layer1Buckets, card, fieldSources, (rule, source) => {
         if (!rule.matchSource(source, baseCtx)) return;
         if (this.hasLostInherentAbilities(source.instanceId)) return;
+        const sourceAttr = this.getDef(source)?.attribute;
         const evalCtx: StaticRuleEvaluationContext = {
           ...baseCtx,
           targetTraits: traitsSet,
           targetKeywords: keywordsSet,
           isOpponentTurnForSource: this.state.activePlayerId !== source.controllerPlayerId,
+          observerAttribute: sourceAttr,
           hasCardTrait: (id, trait) =>
-            id === card.instanceId ? traitsSet.has(trait) : this.evaluateLayer1Traits(id).has(trait),
+            id === card.instanceId
+              ? traitsSet.has(trait)
+              : this.evaluateLayer1Traits(id, new Set(), sourceAttr).has(trait),
         };
         const contrib = rule.evaluate(source, card, evalCtx);
         if (!contrib) return;
@@ -1100,13 +1129,17 @@ export class ContinuousEffectEngine {
         const sourceLost =
           source.instanceId === card.instanceId ? abilitiesLost : this.hasLostInherentAbilities(source.instanceId);
         if (sourceLost) return;
+        const sourceAttr = this.getDef(source)?.attribute;
         const evalCtx: StaticRuleEvaluationContext = {
           ...baseCtx,
           targetTraits: traitsSet,
           targetKeywords: keywordsSet,
           isOpponentTurnForSource: this.state.activePlayerId !== source.controllerPlayerId,
+          observerAttribute: sourceAttr,
           hasCardTrait: (id, trait) =>
-            id === card.instanceId ? traitsSet.has(trait) : this.evaluateLayer1Traits(id).has(trait),
+            id === card.instanceId
+              ? traitsSet.has(trait)
+              : this.evaluateLayer1Traits(id, new Set(), sourceAttr).has(trait),
         };
         const contrib = rule.evaluate(source, card, evalCtx);
         if (!contrib) return;
@@ -1271,8 +1304,8 @@ export class ContinuousEffectEngine {
     return this.evaluateCard(cardInstanceId).cardType ?? this.getDef(card)?.cardType;
   }
 
-  hasTrait(cardInstanceId: string, trait: string): boolean {
-    return this.evaluateLayer1Traits(cardInstanceId).has(trait);
+  hasTrait(cardInstanceId: string, trait: string, observerAttribute?: ElementAttribute): boolean {
+    return this.evaluateLayer1Traits(cardInstanceId, new Set(), observerAttribute).has(trait);
   }
 
   /**
@@ -1324,21 +1357,33 @@ export class ContinuousEffectEngine {
   /**
    * 仅计算 Layer 0 + Layer 1 (8.9.1.a/b) 的有效特征集合，避免 Layer 2 规则互相引用时产生递归
    */
-  private evaluateLayer1Traits(cardInstanceId: string, visited: Set<string> = new Set()): Set<string> {
+  private evaluateLayer1Traits(
+    cardInstanceId: string,
+    visited: Set<string> = new Set(),
+    observerAttribute?: ElementAttribute
+  ): Set<string> {
     if (this.evalFrameDepth === 0) {
-      return this.withEvalFrame(() => this.evaluateLayer1Traits(cardInstanceId, visited));
+      return this.withEvalFrame(() => this.evaluateLayer1Traits(cardInstanceId, visited, observerAttribute));
     }
     const card = this.state.cards[cardInstanceId];
     if (!card) return new Set();
 
     const isTopLevelCall = visited.size === 0;
-    if (isTopLevelCall && this.frameLayer1Traits.has(cardInstanceId)) {
-      return this.frameLayer1Traits.get(cardInstanceId)!;
+    const useObserverCache = observerAttribute !== undefined && this.hasObserverTraitRules;
+    const observerCacheKey = useObserverCache ? `${cardInstanceId}:${observerAttribute}` : '';
+    if (isTopLevelCall) {
+      if (useObserverCache) {
+        const cached = this.frameObserverLayer1Traits.get(observerCacheKey);
+        if (cached) return cached;
+      } else if (this.frameLayer1Traits.has(cardInstanceId)) {
+        return this.frameLayer1Traits.get(cardInstanceId)!;
+      }
     }
 
     const prevCycleCount = this.cycleFallbackCount;
     const cardDef = this.getDef(card);
-    const traitsSet = expandBaseTraits(cardDef?.traits);
+    const baseTraits = expandBaseTraits(cardDef?.traits);
+    const traitsSet = new Set<string>(baseTraits);
     const ops: Array<{ timestamp: number; clearBaseTraits?: boolean; addTraits?: string[] }> = [];
     for (const m of card.modifiers ?? []) {
       if (m.clearBaseTraits || m.addTraits?.length) {
@@ -1354,6 +1399,12 @@ export class ContinuousEffectEngine {
       };
       const fieldSources = this.collectFieldSources();
       this.visitCandidateRules(this.traitBuckets, card, fieldSources, (rule, source) => {
+        if (
+          rule.onlyWhenReferencedByAttribute !== undefined &&
+          rule.onlyWhenReferencedByAttribute !== observerAttribute
+        ) {
+          return;
+        }
         if (!rule.matchSource(source, baseCtx)) return;
         if (visited.has(source.instanceId)) {
           this.cycleFallbackCount += 1;
@@ -1362,15 +1413,24 @@ export class ContinuousEffectEngine {
         if (source.instanceId !== cardInstanceId && this.hasLostInherentAbilities(source.instanceId, visited)) {
           return;
         }
+        const sourceAttr = this.getDef(source)?.attribute;
         const contrib = rule.evaluate(source, card, {
           ...baseCtx,
           targetTraits: traitsSet,
           targetKeywords: EMPTY_STRING_SET,
           isOpponentTurnForSource: this.state.activePlayerId !== source.controllerPlayerId,
-          hasCardTrait: (id, trait) =>
-            id === card.instanceId
-              ? traitsSet.has(trait)
-              : Boolean(this.state.cards[id] && expandBaseTraits(this.getDef(this.state.cards[id]!)?.traits).has(trait)),
+          observerAttribute,
+          hasCardTrait: (id, trait) => {
+            if (id === card.instanceId) return traitsSet.has(trait);
+            if (!visited.has(id)) {
+              const nextVisited = new Set(visited);
+              nextVisited.add(cardInstanceId);
+              return this.evaluateLayer1Traits(id, nextVisited, sourceAttr).has(trait);
+            }
+            return Boolean(
+              this.state.cards[id] && expandBaseTraits(this.getDef(this.state.cards[id]!)?.traits).has(trait)
+            );
+          },
         });
         if (contrib?.clearBaseTraits || contrib?.addTraits?.length) {
           ops.push({
@@ -1385,13 +1445,19 @@ export class ContinuousEffectEngine {
       ops.sort((a, b) => a.timestamp - b.timestamp);
     }
     for (const op of ops) {
-      if (op.clearBaseTraits) traitsSet.clear();
+      if (op.clearBaseTraits) {
+        for (const bt of baseTraits) traitsSet.delete(bt);
+      }
       if (op.addTraits) {
         for (const t of op.addTraits) traitsSet.add(t);
       }
     }
     if (isTopLevelCall && this.cycleFallbackCount === prevCycleCount) {
-      this.frameLayer1Traits.set(cardInstanceId, traitsSet);
+      if (useObserverCache) {
+        this.frameObserverLayer1Traits.set(observerCacheKey, traitsSet);
+      } else {
+        this.frameLayer1Traits.set(cardInstanceId, traitsSet);
+      }
     }
     return traitsSet;
   }

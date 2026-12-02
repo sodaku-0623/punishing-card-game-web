@@ -8,7 +8,7 @@ import type {
   ReplacementRuleContext,
 } from '../replacement-engine.js';
 import type { TriggerManager } from '../../priority/trigger-system.js';
-import { getAttachedEquipmentIds } from '../../zone/battlefield-manager.js';
+import { getAttachedEquipmentIds, getSlotRoleId } from '../../zone/battlefield-manager.js';
 import type { DslEvaluator } from './evaluator.js';
 import type { DslInterpreterHost } from './runtime-types.js';
 import type { CardEffectSpec, CardFilter, DeclarativeReplacementSpec } from './types.js';
@@ -98,6 +98,7 @@ export function registerDeclarativeTriggers(
   });
 
   for (const spec of host.registry.values()) {
+    const specAttr = host.ctx.cardDb.getCard(spec.cardNumber)?.attribute;
     for (const trig of spec.triggers ?? []) {
       triggerMgr.registerTrigger({
         abilityId: trig.abilityId,
@@ -150,7 +151,7 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.requiredHostTrait &&
-                !host.hasTrait(attacker, trig.matcher.requiredHostTrait)
+                !host.hasTrait(attacker, trig.matcher.requiredHostTrait, specAttr)
               ) {
                 return [];
               }
@@ -203,17 +204,18 @@ export function registerDeclarativeTriggers(
                 (enteredCard ? cardDb.getCard(enteredCard.cardNumber)?.name : undefined);
               if (trig.matcher.enteredName && enteredName !== trig.matcher.enteredName) return [];
               if (trig.matcher.enteredTrait) {
-                const enteredTraits =
-                  event.subjectSnapshot?.traits ??
-                  (enteredCard
-                    ? Array.from(expandBaseTraits(cardDb.getCard(enteredCard.cardNumber)?.traits))
-                    : []);
-                if (!enteredTraits.includes(trig.matcher.enteredTrait)) return [];
+                const hasSnapTrait = event.subjectSnapshot?.traits?.includes(trig.matcher.enteredTrait);
+                const hasLiveTrait = enteredCard
+                  ? continuousEffects.hasTrait(enteredCard.instanceId, trig.matcher.enteredTrait, specAttr)
+                  : false;
+                if (!hasSnapTrait && !hasLiveTrait) return [];
               }
               if (
                 trig.matcher.enteredFilter &&
                 enteredCard &&
-                !host.evaluator.matchesFilter(enteredCard, trig.matcher.enteredFilter)
+                !host.evaluator.matchesFilter(enteredCard, trig.matcher.enteredFilter, undefined, {
+                  observerAttribute: specAttr,
+                })
               ) {
                 return [];
               }
@@ -253,7 +255,9 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.enteredFilter &&
-                !host.evaluator.matchesFilter(enteredCard, trig.matcher.enteredFilter)
+                !host.evaluator.matchesFilter(enteredCard, trig.matcher.enteredFilter, undefined, {
+                  observerAttribute: specAttr,
+                })
               ) {
                 return [];
               }
@@ -318,7 +322,12 @@ export function registerDeclarativeTriggers(
               const sentCard = state.cards[sentId];
               const snap = event.subjectSnapshot;
               const matchSentSnapshot = (filter: CardFilter): boolean => {
-                if (sentCard && host.evaluator.matchesFilterWithSnapshot(sentCard, snap, filter)) {
+                if (
+                  sentCard &&
+                  host.evaluator.matchesFilterWithSnapshot(sentCard, snap, filter, undefined, {
+                    observerAttribute: specAttr,
+                  })
+                ) {
                   return true;
                 }
                 return false;
@@ -411,7 +420,9 @@ export function registerDeclarativeTriggers(
                 !host.evaluator.matchesFilterWithSnapshot(
                   movedCard,
                   event.subjectSnapshot,
-                  trig.matcher.filter
+                  trig.matcher.filter,
+                  undefined,
+                  { observerAttribute: specAttr }
                 )
               ) {
                 return [];
@@ -450,7 +461,9 @@ export function registerDeclarativeTriggers(
                 !host.evaluator.matchesFilterWithSnapshot(
                   movedCard,
                   event.subjectSnapshot,
-                  trig.matcher.filter
+                  trig.matcher.filter,
+                  undefined,
+                  { observerAttribute: specAttr }
                 )
               ) {
                 return [];
@@ -695,7 +708,7 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.requiredHostTrait &&
-                (!hostCard || !host.hasTrait(hostCard, trig.matcher.requiredHostTrait))
+                (!hostCard || !host.hasTrait(hostCard, trig.matcher.requiredHostTrait, specAttr))
               ) {
                 return [];
               }
@@ -769,7 +782,7 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.requiredHostTrait &&
-                !host.hasTrait(attacker, trig.matcher.requiredHostTrait)
+                !host.hasTrait(attacker, trig.matcher.requiredHostTrait, specAttr)
               ) {
                 return [];
               }
@@ -882,7 +895,7 @@ export function registerDeclarativeTriggers(
               if (!blocker) return [];
               if (
                 trig.matcher.blockerTrait &&
-                !host.hasTrait(blocker, trig.matcher.blockerTrait)
+                !host.hasTrait(blocker, trig.matcher.blockerTrait, specAttr)
               ) {
                 return [];
               }
@@ -892,8 +905,9 @@ export function registerDeclarativeTriggers(
               };
               const matches = [];
               for (const slot of fieldMgr.getSlots(playerId)) {
+                const roleId = getSlotRoleId(state, slot, continuousEffects, cardDb);
+                const role = roleId ? state.cards[roleId] : undefined;
                 if (trig.matcher.sourceKind === 'EQUIPMENT') {
-                  const role = slot.roleCardId ? state.cards[slot.roleCardId] : undefined;
                   const equipIds = [
                     ...getAttachedEquipmentIds(role),
                     slot.standaloneEquipmentId,
@@ -911,7 +925,6 @@ export function registerDeclarativeTriggers(
                     });
                   }
                 } else {
-                  const role = slot.roleCardId ? state.cards[slot.roleCardId] : undefined;
                   if (!role || role.cardNumber !== spec.cardNumber) continue;
                   if (!condOk(playerId, role.instanceId, extraVars)) continue;
                   matches.push({
@@ -973,7 +986,7 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.requiredHostTrait &&
-                !host.hasTrait(hostCard, trig.matcher.requiredHostTrait)
+                !host.hasTrait(hostCard, trig.matcher.requiredHostTrait, specAttr)
               ) {
                 return [];
               }
@@ -1019,7 +1032,7 @@ export function registerDeclarativeTriggers(
               }
               if (
                 trig.matcher.requiredPartnerTrait &&
-                !host.hasTrait(partner, trig.matcher.requiredPartnerTrait)
+                !host.hasTrait(partner, trig.matcher.requiredPartnerTrait, specAttr)
               ) {
                 return [];
               }
@@ -1084,7 +1097,6 @@ export function registerDeclarativeTriggers(
               const leftId = event.cardInstanceId;
               const playerId = event.playerId;
               if (!leftId || !playerId) return [];
-              if (event.subjectSnapshot?.abilitiesLost) return [];
               const card = state.cards[leftId];
               if (!card) return [];
               const grantKeys = (event.subjectSnapshot?.grantedTriggerEntries ?? [])
@@ -1148,7 +1160,8 @@ export function registerDeclarativeTriggers(
                 !host.evaluator.matchesFilter(
                   defenderRole,
                   trig.matcher.targetFilter,
-                  defenderRole.instanceId
+                  defenderRole.instanceId,
+                  { observerAttribute: specAttr }
                 )
               ) {
                 return [];
@@ -1533,10 +1546,19 @@ export function registerDeclarativeStaticEffects(
           sourceKind,
           ...(eff.sourceZones ? { sourceZones: eff.sourceZones } : {}),
           providesTraits: Boolean(eff.addTraits?.length || eff.clearBaseTraits),
+          ...(eff.onlyWhenReferencedByAttribute !== undefined
+            ? { onlyWhenReferencedByAttribute: eff.onlyWhenReferencedByAttribute }
+            : {}),
           providesProhibitions: eff.prohibitions ?? [],
           dependsOnTraits: eff.dependsOnTraits,
           matchSource: (src) => src.cardNumber === spec.cardNumber,
           evaluate: (source, target, ctx) => {
+            if (
+              eff.onlyWhenReferencedByAttribute !== undefined &&
+              ctx.observerAttribute !== eff.onlyWhenReferencedByAttribute
+            ) {
+              return undefined;
+            }
             if (!matchesTargetAndCond(source, target, ctx)) return undefined;
             const staticEval = {
               getCardsInZone: ctx.getCardsInZone,
@@ -1690,9 +1712,10 @@ function collectActiveBattlefieldCards(
     pushCard(slot.roleCardId);
     pushCard(slot.assistCardId);
     pushCard(slot.standaloneEquipmentId);
-    if (slot.roleCardId) {
-      const role = state.cards[slot.roleCardId];
-      for (const eqId of getAttachedEquipmentIds(role)) {
+    for (const hostId of [slot.roleCardId, slot.assistCardId]) {
+      if (!hostId) continue;
+      const host = state.cards[hostId];
+      for (const eqId of getAttachedEquipmentIds(host)) {
         pushCard(eqId);
       }
     }
@@ -1707,8 +1730,9 @@ function resolveDeclarativeReplacementMatch(
   rCtx: ReplacementRuleContext,
   evaluator: DslEvaluator
 ): ResolvedReplacementMatch | undefined {
+  const specAttr = rCtx.cardDb.getCard(spec.cardNumber)?.attribute;
   const hasTraitSafe = (id: string, trait: string): boolean => {
-    if (rCtx.hasTrait) return rCtx.hasTrait(id, trait);
+    if (rCtx.hasTrait) return rCtx.hasTrait(id, trait, specAttr);
     const c = rCtx.state.cards[id];
     const d = c
       ? rCtx.cardDb.getCard(c.cardNumber) ||

@@ -1,6 +1,7 @@
 import {
   ActiveReplacementEffect,
   CardInstance,
+  ElementAttribute,
   GameState,
   PendingChoice,
   ReplacementEventType,
@@ -9,6 +10,7 @@ import {
 import { RULE_CONSTANTS } from '@zhanshuang/game-rules';
 import { ICardDatabase } from '../database/card-registry.js';
 import { nextEffectTimestamp } from './continuous-effects.js';
+import { getSlotRoleId } from '../zone/battlefield-manager.js';
 
 export interface ReplacementDestroyEvent {
   type: 'DESTROY_ROLE';
@@ -43,6 +45,7 @@ export interface ReplacementDamageEvent {
   defenderPlayerId: string;
   amount: number;
   sourceCardId?: string;
+  damageKind?: 'COMBAT_DAMAGE' | 'DIRECT_DAMAGE';
 }
 
 export type ReplacementEvent =
@@ -69,7 +72,7 @@ export interface ReplacementRuleContext {
   getZoneCards: (playerId: string, zone: ZoneId) => CardInstance[];
   hasLostAbilities: (cardInstanceId: string) => boolean;
   hasCardName: (cardInstanceId: string, name: string) => boolean;
-  hasTrait?: (cardInstanceId: string, trait: string) => boolean;
+  hasTrait?: (cardInstanceId: string, trait: string, observerAttribute?: ElementAttribute) => boolean;
   getEffectiveCardCost?: (cardInstanceId: string) => number;
   sendCardToGraveyard?: (cardInstanceId: string, sentByEffectOrCost?: boolean) => void;
   getMaxCostZoneCapacity?: (playerId: string) => number;
@@ -165,7 +168,7 @@ export class ReplacementEngine {
     private getZoneCards: (playerId: string, zone: ZoneId) => CardInstance[],
     private hasLostAbilities: (cardInstanceId: string) => boolean,
     private hasCardName: (cardInstanceId: string, name: string) => boolean,
-    private hasTraitProvider?: (cardInstanceId: string, trait: string) => boolean
+    private hasTraitProvider?: (cardInstanceId: string, trait: string, observerAttribute?: ElementAttribute) => boolean
   ) {
     this.registerBuiltinReplacements();
   }
@@ -174,7 +177,7 @@ export class ReplacementEngine {
     this.sendCardToGraveyardCallback = handler;
   }
 
-  setTraitProvider(handler: (cardInstanceId: string, trait: string) => boolean): void {
+  setTraitProvider(handler: (cardInstanceId: string, trait: string, observerAttribute?: ElementAttribute) => boolean): void {
     this.hasTraitProvider = handler;
   }
 
@@ -620,6 +623,7 @@ export class ReplacementEngine {
 
     const ctx = this.makeContext();
     let preferredId = options?.preferredReplacementId;
+    const damageKind = options?.applyMode ?? 'DIRECT_DAMAGE';
 
     for (let guard = 0; guard < 10 && current > 0; guard++) {
       const event: ReplacementDamageEvent = {
@@ -627,6 +631,7 @@ export class ReplacementEngine {
         defenderPlayerId,
         amount: current,
         sourceCardId,
+        damageKind,
       };
 
       const candidates = this.collectMatchingCandidates(event, ctx, appliedIds);
@@ -730,6 +735,7 @@ export class ReplacementEngine {
     } else if (event.type === 'DEAL_DAMAGE') {
       if (item.controllerPlayerId !== event.defenderPlayerId) return false;
       if (item.sourceCardInstanceId && item.sourceCardInstanceId !== event.sourceCardId) return false;
+      if (item.damageScope && item.damageScope !== (event.damageKind ?? 'DIRECT_DAMAGE')) return false;
     }
     return true;
   }
@@ -1036,7 +1042,7 @@ export class ReplacementEngine {
     const fieldCards = ctx.getZoneCards(event.controllerPlayerId, 'BATTLEFIELD').filter((c) => {
       if (c.cardNumber !== 'BP02-013' || ctx.hasLostAbilities(c.instanceId)) return false;
       const slots = ctx.state.battlefields[event.controllerPlayerId] ?? [];
-      return slots.some((s) => s.roleCardId === c.instanceId);
+      return slots.some((s) => getSlotRoleId(ctx.state, s, undefined, ctx.cardDb) === c.instanceId);
     });
     // Q&A·5：BP02-013 自身因战斗被破坏时不能将自身送墓代替，必须牺牲我方场上另一张《丽芙·极昼》
     return fieldCards.filter((c) => c.instanceId !== event.cardInstanceId);
@@ -1055,8 +1061,9 @@ export class ReplacementEngine {
     const usageKey = `${card.instanceId}:BP02-049_BATTLE_SAVE`;
     if ((player.turnAbilityUsage[usageKey] ?? 0) > 0) return undefined;
 
+    const cardDef = ctx.cardDb.getCard(card.cardNumber) || (card.cardId ? ctx.cardDb.getCard(card.cardId) : undefined);
     const handWanshimings = ctx.getZoneCards(card.controllerPlayerId, 'HAND').filter((h) => {
-      if (ctx.hasTrait) return ctx.hasTrait(h.instanceId, '万世铭');
+      if (ctx.hasTrait) return ctx.hasTrait(h.instanceId, '万世铭', cardDef?.attribute);
       const hDef = ctx.cardDb.getCard(h.cardNumber) || (h.cardId ? ctx.cardDb.getCard(h.cardId) : undefined);
       return Boolean(hDef?.traits?.includes('万世铭'));
     });

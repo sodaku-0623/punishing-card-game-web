@@ -66,6 +66,8 @@ export interface ActiveReplacementEffect {
   /** 限定来源区域 / 目标区域 (用于 MOVE_CARD 置换) */
   fromZone?: ZoneId;
   toZone?: ZoneId;
+  /** 限定 DEAL_DAMAGE 拦截范围：COMBAT_DAMAGE = 仅战斗伤害，DIRECT_DAMAGE = 仅效果直伤；未设置时两者均拦截 */
+  damageScope?: 'COMBAT_DAMAGE' | 'DIRECT_DAMAGE';
   /** 置换结果：PREVENT = 改为不执行/不离场/不破坏；REDIRECT_ZONE = 改为放置到指定区域；MODIFY_DAMAGE = 修改伤害数值 */
   action:
     | { kind: 'PREVENT' }

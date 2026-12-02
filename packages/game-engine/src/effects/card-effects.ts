@@ -303,6 +303,14 @@ export class CardEffectEngine {
   // =========================================================================
   // 1. 战术牌打出效果处理 (含信号球、专属大招等)
   // =========================================================================
+  checkPlayPrecondition(
+    playerId: string,
+    cardInstanceId: string,
+    cardDef: CardVersionData
+  ): string | undefined {
+    return this.presets.checkPlayPrecondition(playerId, cardInstanceId, cardDef);
+  }
+
   handlePlayTactics(
     playerId: string,
     cardInstanceId: string,
@@ -892,8 +900,6 @@ export class CardEffectEngine {
         if (!orbId || !chargeCardId) break;
         const chargeCard = this.ctx.state.cards[chargeCardId];
         if (!chargeCard || chargeCard.zone !== 'PROCESSING') break;
-        const slotIdx = this.ctx.fieldMgr.findFirstEmptySlot(playerId);
-        if (slotIdx === undefined) break;
         const orbColors =
           this.ctx.continuousEffects?.getEffectiveOrbInfo(orbId).colors ??
           ((): string[] => {
@@ -915,13 +921,15 @@ export class CardEffectEngine {
           orbCardIds: [orbId],
           orbColors: orbColors.length > 0 ? orbColors : ['BLUE'],
         });
+        const slotIdx = this.ctx.fieldMgr.findFirstEmptySlot(playerId);
+        if (slotIdx === undefined) break;
         const handLees = this.ctx.zoneMgr.getCardsInZone(playerId, 'HAND').filter((c) => {
           const d = this.getCardDef(c);
           return (
             d &&
             d.cardType === CardType.ROLE &&
             (this.ctx.continuousEffects?.hasCardName(c.instanceId, '里·超刻') || d.name === '里·超刻') &&
-            d.cost <= 3
+            this.getEffectiveCardCost(c) <= 3
           );
         });
         if (handLees.length === 1) {
@@ -1309,22 +1317,12 @@ export class CardEffectEngine {
           ? this.ctx.continuousEffects.hasCardName(attackerCardId, '里·超刻')
           : this.getCardDef(attacker!)?.name === '里·超刻');
       if (!attackerIsLee) return false;
-      if (this.ctx.fieldMgr.findFirstEmptySlot(playerId) === undefined) return false;
       const blueOrbs = this.ctx.zoneMgr.getCardsInZone(playerId, 'SIGNAL_ORB').filter((c) => {
         if (!this.ctx.continuousEffects) return c.isFaceUp && this.getCardDef(c)?.signalOrb === 'BLUE';
         const info = this.ctx.continuousEffects.getEffectiveOrbInfo(c.instanceId);
         return info.isOrb && !info.cannotEliminate && info.colors.includes('BLUE');
       });
-      const handLees = this.ctx.zoneMgr.getCardsInZone(playerId, 'HAND').filter((c) => {
-        const d = this.getCardDef(c);
-        return (
-          d &&
-          d.cardType === CardType.ROLE &&
-          (this.ctx.continuousEffects?.hasCardName(c.instanceId, '里·超刻') || d.name === '里·超刻') &&
-          d.cost <= 3
-        );
-      });
-      if (blueOrbs.length === 0 || handLees.length === 0) return false;
+      if (blueOrbs.length === 0) return false;
       this.ctx.setPendingChoice({
         id: nextChoiceId(this.ctx.state, 'effect'),
         playerId,
@@ -1687,7 +1685,7 @@ export class CardEffectEngine {
         }
         const hasIris = this.getFriendlyRoles(playerId).some((r) =>
           this.ctx.continuousEffects
-            ? this.ctx.continuousEffects.hasTrait(r.instanceId, '艺术协会')
+            ? this.ctx.continuousEffects.hasTrait(r.instanceId, '艺术协会', cardDef.attribute)
             : Boolean(this.getCardDef(r)?.traits.includes('艺术协会'))
         );
         if (!hasIris) {
@@ -1773,7 +1771,7 @@ export class CardEffectEngine {
         if (!moved || card.zone !== 'DECK') break;
         const irisRoles = this.getFriendlyRoles(playerId).filter((r) =>
           this.ctx.continuousEffects
-            ? this.ctx.continuousEffects.hasTrait(r.instanceId, '艺术协会')
+            ? this.ctx.continuousEffects.hasTrait(r.instanceId, '艺术协会', cardDef.attribute)
             : Boolean(this.getCardDef(r)?.traits.includes('艺术协会'))
         );
         if (irisRoles.length === 1) {

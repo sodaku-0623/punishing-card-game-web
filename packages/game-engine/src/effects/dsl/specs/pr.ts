@@ -5,10 +5,10 @@ import type { CardEffectSpec } from '../types.js';
  * PR《特典推广卡》全套 49 张卡牌声明式效果集合
  *
  * 说明：
- * - PR-001/002/003/012/013/022/049 与 PR-030 的【充能自】及标准信号球牌出牌流程已内置于 card-effects.ts，
- *   此处仅标记 isSignalOrbCard: true (PR-030 额外标记 vanillaEntry: true)，切勿重复注册触发器。
+ * - PR-001/002/003/012/013/022/049 的【充能自】及标准信号球牌出牌流程已内置于 card-effects.ts，
+ *   此处仅标记 isSignalOrbCard: true，切勿重复注册触发器。
+ * - PR-030 的【充能自】已通过 PR030_CHARGE_AUTO_ORB 内置于 card-effects.ts，其本身为 2 费火属性角色牌。
  * - PR-031 的攻击时放置雷属性牌逻辑已通过 PR031_ATTACK_PAY_ORB 内置于 combat-manager.ts / engine.ts。
- * - 若个别条款受限于当前共享层 DSL / 引擎钩子而无法精确表达，均已在对应卡号注释中标明受限点并实现当前可表达部分。
  */
 export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-001 阿呆蛙主题乐园：标准信号球战术牌 (内置信号球逻辑处理)
@@ -125,7 +125,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'IF',
           condition: { kind: 'VAR_NON_EMPTY', varName: 'pickedMoved' },
           then: [
-            { op: 'REVEAL_TOP', count: 1, saveToVar: 'topDeck' },
+            // 非公开移动，使用 PEEK_TOP 直接从牌组顶横置放置到费用区
+            { op: 'PEEK_TOP', count: 1, saveToVar: 'topDeck' },
             { op: 'MOVE_CARDS', target: { kind: 'VAR', varName: 'topDeck' }, toZone: 'COST', isFaceUp: true, isReady: false },
           ],
         },
@@ -208,7 +209,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'IF',
           condition: { kind: 'VAR_NON_EMPTY', varName: 'pickedMoved' },
           then: [
-            { op: 'REVEAL_TOP', count: 1, saveToVar: 'topDeck' },
+            // 非公开移动，使用 PEEK_TOP 直接从牌组顶横置放置到费用区
+            { op: 'PEEK_TOP', count: 1, saveToVar: 'topDeck' },
             { op: 'MOVE_CARDS', target: { kind: 'VAR', varName: 'topDeck' }, toZone: 'COST', isFaceUp: true, isReady: false },
           ],
         },
@@ -326,8 +328,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-014 银晕辉光
   // 【永】：所有玩家每回合各能使用最多1张《银晕辉光》。
   // 【瞬时】：我方战场1张《露娜·银冕》升变角色被攻击时才能发动。可以将那次攻击的对象变为我方玩家。
-  // 受限点：ConditionExpr 尚缺少精确校验 state.currentCombat.targetType === 'CHARACTER' 且
-  // targetCardId 具体为我方战场《露娜·银冕》升变角色（且 CardFilter.isAscended 校验的是升变定义而非 wasAscendedPlay）。
   {
     cardNumber: 'PR-014',
     name: '银晕辉光',
@@ -338,7 +338,11 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
         conditions: [
           { kind: 'CURRENT_COMBAT_EXISTS' },
           { kind: 'TURN_OWNER', isSelfTurn: false },
-          { kind: 'HAS_ROLE', side: 'SELF', filter: { exactName: '露娜·银冕', isAscended: true } },
+          {
+            kind: 'HAS_ROLE',
+            side: 'SELF',
+            filter: { exactName: '露娜·银冕', isAscended: true, isBeingAttacked: true },
+          },
         ],
       },
       errorMessage: '我方战场存在《露娜·银冕》升变角色被攻击时才能发动',
@@ -358,9 +362,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-015 七实·遥星之座
   // 【永】：若该牌存在于《七实·遥星之座》下方，其获得“【自】：该牌离场时，可以消除【2任意信号球】。
   // 若如此做，选择我方墓地1张费用为3及以下的《七实·遥星之座》或《帕瓦》，将其出场。”
-  // 受限点：
-  // 1. DeclarativeStaticEffectSpec (scope: 'UNDERNEATH_HOST') 尚未支持通过 grantedTriggerIds 动态赋予宿主【自】能力；
-  // 2. DeclarativeTriggerMatcher 与 TriggerManager.snapshotCard 尚未支持从角色下方赋予宿主的离场触发器 (GRANTED_LEFT_FIELD)。
   {
     cardNumber: 'PR-015',
     name: '七实·遥星之座',
@@ -420,7 +421,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-016 露西亚·深红囚影
   // 【永】：若该牌下方存在<封刃太刀>，该牌获得【速攻】。
   // 【自】：该牌离场时，若该牌装备<封刃太刀>，可以消除【任意信号球】。若如此做，选择我方墓地1张<封刃太刀>，将其出场。
-  // 注：bringToField 当前将 MOVE_CARDS(toZone: 'BATTLEFIELD') 统一走 playRoleCard，尚未对装备牌分支调用 playStandaloneEquipment (Q&A·7)。
   {
     cardNumber: 'PR-016',
     name: '露西亚·深红囚影',
@@ -533,7 +533,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【瞬时】：可以将我方墓地2张《飞叶点翠》加入牌组并洗切。若如此做，从以下2项选择1项。
   // ·选择我方战场1张攻击中的或被攻击的《含英·檀心》，直到那次攻击结束为止，其PP+2000。
   // ·选择对方战场1张攻击中的角色，该角色的那次攻击在伤害步骤只能造成最多1点伤害。
-  // 受限点：CardFilter 缺少战斗中状态过滤字段 (isAttacking / isBeingAttacked)。
   {
     cardNumber: 'PR-018',
     name: '决意',
@@ -590,7 +589,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                             op: 'CHOOSE_ROLES',
                             side: 'SELF',
                             prompt: '【决意】选择我方战场1张《含英·檀心》PP+2000',
-                            filter: { exactName: '含英·檀心' },
+                            filter: { exactName: '含英·檀心', isInCombat: true },
                             min: 1,
                             max: 1,
                             saveToVar: 'hanying',
@@ -612,6 +611,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                             op: 'CHOOSE_ROLES',
                             side: 'OPPONENT',
                             prompt: '【决意】选择对方战场1张攻击中的角色',
+                            filter: { isAttacking: true },
                             min: 1,
                             max: 1,
                             saveToVar: 'oppAttacker',
@@ -620,7 +620,18 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                           {
                             op: 'IF',
                             condition: { kind: 'VAR_NON_EMPTY', varName: 'oppAttacker' },
-                            then: [{ op: 'SET_COMBAT_MAX_DAMAGE', maxDamage: 1 }],
+                            then: [
+                              {
+                                op: 'REGISTER_REPLACEMENT',
+                                eventType: 'DEAL_DAMAGE',
+                                targetSide: 'SELF',
+                                target: { kind: 'VAR', varName: 'oppAttacker' },
+                                action: { kind: 'MODIFY_DAMAGE', maxAmount: 1 },
+                                damageScope: 'COMBAT_DAMAGE',
+                                duration: 'END_OF_COMBAT',
+                                label: '该角色的那次攻击在伤害步骤最多造成1点伤害 (PR-018)',
+                              },
+                            ],
                           },
                         ],
                       },
@@ -637,7 +648,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
 
   // PR-019 徽羽
   // 【起】横置该牌&丢弃1张手牌：公开我方牌组顶4张牌。选择其中最多1张<万世铭>和最多1张《曲·启明》加入手牌，将剩余的牌按任意顺序放置到牌组底。
-  // 受限点：MOVE_CARDS (toZone: 'DECK_BOTTOM') 按传入顺序置底，尚无按任意顺序手动排列余牌的独立步骤。
   {
     cardNumber: 'PR-019',
     name: '徽羽',
@@ -678,6 +688,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'MOVE_CARDS',
           target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'pickQu' },
           toZone: 'DECK_BOTTOM',
+          chooseOrder: true,
+          orderPrompt: '【徽羽】请按顺序依次点选全部 {count} 张剩余牌放置到牌组底（先选者靠上、后选者在最底）：',
         },
       ],
     },
@@ -687,9 +699,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【起】横置该牌：若我方战场存在《伊什梅尔·幻日》，从以下2项选择1项。
   // ·若该牌下方不存在卡牌，选择我方手牌或墓地1张不为空属性的升变角色，将其以正面表示放置到该牌下方。
   // ·选择我方战场1张不为空属性的升变角色放置到墓地。若如此做，选择该牌下方1张费用不大于我方明费上限的升变角色，将其效果无效出场。
-  // 受限点 (第 2 项)：
-  // CHOOSE_ZONE_CARDS (zone: 'HOST_UNDERNEATH') 仅遍历 roles()，尚无法检索辅助机牌 (ASSIST)《杼菱》下方的卡牌
-  // (注：maxCostOpenCostLimit: true 与 MOVE_CARDS.loseAbilities: true 原语已就绪)。
   {
     cardNumber: 'PR-020',
     name: '杼菱',
@@ -793,9 +802,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【瞬时】：可以将我方1张《丽芙·极昼》从战场放置到墓地。若如此做，从以下2项选择1项。
   // ·选择我方战场1张攻击中的或被攻击的《丽芙·极昼》，直到那次攻击结束为止，其PP+2000。
   // ·选择对方战场1张攻击中的角色，该角色的那次攻击在伤害步骤只能造成最多1点伤害。
-  // 受限点：
-  // 1. CHOOSE_ZONE_CARDS (zone: 'BATTLEFIELD') / CHOOSE_ROLES 未涵盖处于协战搭档位 (partnerCardId) 的《丽芙·极昼》；
-  // 2. CardFilter 缺少战斗中状态过滤字段 (isAttacking / isBeingAttacked)。
   {
     cardNumber: 'PR-021',
     name: '心象边境',
@@ -803,9 +809,12 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
       {
         op: 'IF',
         condition: {
-          kind: 'HAS_ROLE',
+          kind: 'ZONE_COUNT',
           side: 'SELF',
+          zone: 'BATTLEFIELD',
           filter: { exactName: '丽芙·极昼' },
+          op: '>=',
+          value: 1,
         },
         then: [
           {
@@ -816,8 +825,11 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
             choiceEffectType: 'PRESET_PR_021_CONFIRM',
             onYes: [
               {
-                op: 'CHOOSE_ROLES',
+                // CHOOSE_ZONE_CARDS(zone: 'BATTLEFIELD') 不传 topLevelOnly 且不限 cardType 时，
+                // 自动涵盖顶层角色与协战搭档位《丽芙·极昼》，并排除下方牌 (underneathCardIds)
+                op: 'CHOOSE_ZONE_CARDS',
                 side: 'SELF',
+                zone: 'BATTLEFIELD',
                 prompt: '【心象边境】选择我方战场1张《丽芙·极昼》放置到墓地',
                 filter: { exactName: '丽芙·极昼' },
                 min: 1,
@@ -849,7 +861,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                             op: 'CHOOSE_ROLES',
                             side: 'SELF',
                             prompt: '【心象边境】选择我方战场1张《丽芙·极昼》PP+2000',
-                            filter: { exactName: '丽芙·极昼' },
+                            filter: { exactName: '丽芙·极昼', isInCombat: true },
                             min: 1,
                             max: 1,
                             saveToVar: 'targetLiv',
@@ -871,6 +883,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                             op: 'CHOOSE_ROLES',
                             side: 'OPPONENT',
                             prompt: '【心象边境】选择对方战场1张攻击中的角色',
+                            filter: { isAttacking: true },
                             min: 1,
                             max: 1,
                             saveToVar: 'oppAttacker',
@@ -879,7 +892,18 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                           {
                             op: 'IF',
                             condition: { kind: 'VAR_NON_EMPTY', varName: 'oppAttacker' },
-                            then: [{ op: 'SET_COMBAT_MAX_DAMAGE', maxDamage: 1 }],
+                            then: [
+                              {
+                                op: 'REGISTER_REPLACEMENT',
+                                eventType: 'DEAL_DAMAGE',
+                                targetSide: 'SELF',
+                                target: { kind: 'VAR', varName: 'oppAttacker' },
+                                action: { kind: 'MODIFY_DAMAGE', maxAmount: 1 },
+                                damageScope: 'COMBAT_DAMAGE',
+                                duration: 'END_OF_COMBAT',
+                                label: '该角色的那次攻击在伤害步骤最多造成1点伤害 (PR-021)',
+                              },
+                            ],
                           },
                         ],
                       },
@@ -1036,7 +1060,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-024 海妲魔女
   // 【起】丢弃手牌中的该牌：《海妲魔女》的该【起】能力每回合最多发动1次。
   // 公开我方牌组顶4张牌，选择其中最多1张<拉弥亚>角色或<神寂启示录>角色或《潮涌球》放置到墓地，将剩余的牌按任意顺序放置到牌组底。
-  // 受限点：MOVE_CARDS (toZone: 'DECK_BOTTOM') 尚不支持手动指定余牌的任意顺序。
   {
     cardNumber: 'PR-024',
     name: '海妲魔女',
@@ -1071,6 +1094,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
             op: 'MOVE_CARDS',
             target: { kind: 'REST_OF_VAR', allVar: 'revealed', excludeVar: 'picked' },
             toZone: 'DECK_BOTTOM',
+            chooseOrder: true,
+            orderPrompt: '【海妲魔女】请按顺序依次点选全部 {count} 张剩余牌放置到牌组底（先选者靠上、后选者在最底）：',
           },
         ],
       },
@@ -1295,9 +1320,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【起】横置该牌：从以下2项选择1项。
   // ·若我方处理区存在浮空模式的《露西亚·誓焰》，抽1张牌。
   // ·选择我方处理区1张浮空模式的《露西亚·誓焰》，将其加入手牌。
-  // 受限点：
-  // 1. CardFilter 缺少 isAirborne (浮空模式) 过滤字段，无法区分处理区的浮空/非浮空《露西亚·誓焰》；
-  // 2. CHOOSE_ZONE_CARDS 的有效区域不含 'PROCESSING'，且 ZoneManager.moveCard 尚无处理区浮空牌离场时将其下方/装备送墓的清理 (Q&A·7)。
   {
     cardNumber: 'PR-028',
     name: '熠空',
@@ -1359,7 +1381,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
 
   // PR-029 丽芙·极昼
   // 【出】：若我方牌组为10张及以下，将我方墓地所有信号球牌以外的牌加入牌组并洗切。
-  // 受限点：ZONE_CARDS 目标暂不支持 'GRAVEYARD' 批量全选，暂以 CHOOSE_ZONE_CARDS(min/max 999) 实现墓地非信号球全选回收并洗切。
   {
     cardNumber: 'PR-029',
     name: '丽芙·极昼',
@@ -1370,17 +1391,11 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
           condition: { kind: 'ZONE_COUNT', side: 'SELF', zone: 'DECK', op: '<=', value: 10 },
           then: [
             {
-              op: 'CHOOSE_ZONE_CARDS',
-              side: 'SELF',
-              zone: 'GRAVEYARD',
-              prompt: '【丽芙·极昼】【出】将我方墓地所有信号球牌以外的牌加入牌组并洗切',
-              filter: { isSignalOrb: false },
-              min: 999,
-              max: 999,
-              saveToVar: 'nonOrbs',
-              choiceEffectType: 'PRESET_PR_029_SHUFFLE_GY',
+              op: 'MOVE_CARDS',
+              target: { kind: 'ZONE_CARDS', side: 'SELF', zone: 'GRAVEYARD', filter: { isSignalOrb: false } },
+              toZone: 'DECK_BOTTOM',
             },
-            { op: 'MOVE_CARDS', target: { kind: 'VAR', varName: 'nonOrbs' }, toZone: 'DECK_SHUFFLE' },
+            { op: 'SHUFFLE_DECK', side: 'SELF' },
           ],
         },
       ],
@@ -1388,12 +1403,11 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   },
 
   // PR-030 里·超刻
-  // 【充能自】及标准信号球特性由 card-effects.ts 内置 PR030_CHARGE_AUTO_ORB 处理；无其余【出】/【永】能力。
+  // 【充能自】由 card-effects.ts 内置 PR030_CHARGE_AUTO_ORB 处理；该卡为火属性 2 费角色牌，可正常从手牌使用出场。
   {
     cardNumber: 'PR-030',
     name: '里·超刻',
     vanillaEntry: true,
-    isSignalOrbCard: true,
   },
 
   // PR-031 七实·芒星之迹
@@ -1536,7 +1550,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【瞬时】：从以下2项选择1项。
   // ·抽1张牌。
   // ·若该回合中我方已受到的伤害为3及以上，选择对方战场1张攻击中的角色，直到那次攻击结束为止，其不能造成伤害。
-  // 受限点：CardFilter 缺少 isAttacking 过滤条件，且 PREVENT_COMBAT_DAMAGE 直接作用于当前战斗。
   {
     cardNumber: 'PR-034',
     name: '另一人',
@@ -1574,6 +1587,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                     op: 'CHOOSE_ROLES',
                     side: 'OPPONENT',
                     prompt: '【另一人】选择对方战场1张攻击中的角色',
+                    filter: { isAttacking: true },
                     min: 1,
                     max: 1,
                     saveToVar: 'oppAttacker',
@@ -1582,7 +1596,14 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                   {
                     op: 'IF',
                     condition: { kind: 'VAR_NON_EMPTY', varName: 'oppAttacker' },
-                    then: [{ op: 'PREVENT_COMBAT_DAMAGE' }],
+                    then: [
+                      {
+                        op: 'MODIFY_STATS',
+                        target: { kind: 'VAR', varName: 'oppAttacker' },
+                        prohibitions: ['CANNOT_DEAL_DAMAGE'],
+                        duration: 'END_OF_COMBAT',
+                      },
+                    ],
                   },
                 ],
               },
@@ -1778,6 +1799,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
           op: 'MODIFY_STATS',
           target: { kind: 'SELF' },
           charge: 1,
+          chargeIsAbility: true,
           duration: 'END_OF_TURN',
         },
       ],
@@ -1856,7 +1878,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-039 加百列
   // 【起】：《加百列》的该能力每回合最多发动1次。若该牌存在于墓地，可以将该牌以外的我方墓地3张<神寂启示录>角色按任意顺序放置到牌组底
   // 并将我方2张《加百列》以外的<神寂启示录>角色从战场放置到墓地。若如此做，将该牌从墓地出场。
-  // 受限点：MOVE_CARDS (toZone: 'DECK_BOTTOM') 按选中顺序置底，若无交互重排步骤则无法在多张同时置底时单独调序。
   {
     cardNumber: 'PR-039',
     name: '加百列',
@@ -1922,6 +1943,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                 op: 'MOVE_CARDS',
                 target: { kind: 'VAR', varName: 'bot3' },
                 toZone: 'DECK_BOTTOM',
+                chooseOrder: true,
+                orderPrompt: '【加百列】请按顺序依次点选全部 {count} 张<神寂启示录>角色放置到牌组底（先选者靠上、后选者在最底）：',
                 saveMovedToVar: 'botMoved',
               },
               {
@@ -1982,11 +2005,8 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
 
   // PR-041 肃噩
   // 【自】：我方回合结束时，可以将我方手牌或墓地1张空属性的牌放置到该牌下方。若如此做，直到下个回合结束为止，
-  // 战场的该牌的卡牌类型变为角色牌牌，PP变为4000，DP变为0。直到回合结束为止，该牌不会因效果放置到角色牌下方。
+  // 战场的该牌的卡牌类型变为角色牌，PP变为4000，DP变为0。直到回合结束为止，该牌不会因效果放置到角色牌下方。
   // 【起】横置该牌：选择我方战场1张《露娜·终焉》，将该牌以及该牌下方的所有牌放置到其下方。
-  // 注：MODIFY_STATS 对 { kind: 'SELF' } 会跳过非角色牌 (isSlotRole 为 false)，因此使用 ZONE_CARDS(BATTLEFIELD) 精确定位战场上的《肃噩》。
-  // 受限点 (第 2 项【起】)：MOVE_CARDS 将该牌置入《露娜·终焉》下方时会触发 handleCardLeaveField 将该牌原本下方的牌送墓，
-  // 且 CardTargetRef / ZONE_CARDS 尚不支持 'SELF_UNDERNEATH' 批量获取辅助机下方所有卡牌一起转移。
   {
     cardNumber: 'PR-041',
     name: '肃噩',
@@ -2041,7 +2061,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                     then: [
                       {
                         op: 'MODIFY_STATS',
-                        target: { kind: 'ZONE_CARDS', side: 'SELF', zone: 'BATTLEFIELD', filter: { exactName: '肃噩' } },
+                        target: { kind: 'SELF' },
                         setCardType: CardType.ROLE,
                         setPP: 4000,
                         setDP: 0,
@@ -2049,7 +2069,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                       },
                       {
                         op: 'MODIFY_STATS',
-                        target: { kind: 'ZONE_CARDS', side: 'SELF', zone: 'BATTLEFIELD', filter: { exactName: '肃噩' } },
+                        target: { kind: 'SELF' },
                         prohibitions: ['CANNOT_BE_PLACED_UNDERNEATH'],
                         duration: 'END_OF_TURN',
                       },
@@ -2092,7 +2112,6 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // PR-042 聚焰淬夜
   // 【瞬时战术牌】：选择我方战场1张攻击中的或被攻击的《薇拉·灼惘》，直到那次攻击结束为止，其PP+2000。
   // 若该回合中我方已受到的伤害为1点及以上，改为直到下个回合结束为止，其PP+2000。
-  // 受限点：CardFilter 缺少战斗中状态过滤字段 (isAttacking / isBeingAttacked)。
   {
     cardNumber: 'PR-042',
     name: '聚焰淬夜',
@@ -2101,7 +2120,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
         op: 'CHOOSE_ROLES',
         side: 'SELF',
         prompt: '【聚焰淬夜】选择我方战场1张《薇拉·灼惘》PP+2000',
-        filter: { exactName: '薇拉·灼惘' },
+        filter: { exactName: '薇拉·灼惘', isInCombat: true },
         min: 1,
         max: 1,
         saveToVar: 'target',
@@ -2268,7 +2287,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
   // 【永】：该牌的卡牌情报因冰属性卡牌的能力被参照时，卡牌特征获得<万世铭>。
   // 可以将我方费用区或墓地共计1张《万世铭》和共计1张《万世铭·重铸》加入牌组并洗切。若如此做，选择我方战场1张《曲·启明》，将其竖直。
   // 若此回合中我方消除过【3任意信号球】，追加将该牌以横置状态放置到费用区。
-  // (3.6.3.b.2) 仅参照费用区正面表示的明费；(Q&A·9) 在所有区域均视为<万世铭>。
+  // (3.6.3.b.2) 仅参照费用区正面表示的明费；(Q&A·9) 在所有区域均在被冰属性卡参照时获得<万世铭>。
   {
     cardNumber: 'PR-046',
     name: '执铭化刃',
@@ -2278,6 +2297,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
         scope: 'SELF',
         sourceZones: ['BATTLEFIELD', 'HAND', 'GRAVEYARD', 'SIGNAL_ORB', 'COST', 'PROCESSING', 'DECK'],
         addTraits: ['万世铭'],
+        onlyWhenReferencedByAttribute: ElementAttribute.ICE,
       },
     ],
     tactics: [
@@ -2347,13 +2367,13 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
               {
                 op: 'MOVE_CARDS',
                 target: { kind: 'VAR', varName: 'wsm' },
-                toZone: 'DECK_SHUFFLE',
+                toZone: 'DECK_BOTTOM',
                 saveMovedToVar: 'movedWsm',
               },
               {
                 op: 'MOVE_CARDS',
                 target: { kind: 'VAR', varName: 'wsmr' },
-                toZone: 'DECK_SHUFFLE',
+                toZone: 'DECK_BOTTOM',
                 saveMovedToVar: 'movedWsmr',
               },
               {
@@ -2366,6 +2386,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                   ],
                 },
                 then: [
+                  { op: 'SHUFFLE_DECK', side: 'SELF' },
                   {
                     op: 'CHOOSE_ROLES',
                     side: 'SELF',
@@ -2503,14 +2524,21 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
         modes: [
           {
             id: 'pick_facedown_lightning',
-            label: '查看我方信号球区背面表示的牌，选择最多1张雷属性牌加入手牌',
+            label: '查看我方信号球区所有背面表示的牌，选择其中最多1张雷属性牌加入手牌',
             steps: [
               {
-                op: 'CHOOSE_ZONE_CARDS',
+                op: 'PEEK_ZONE',
                 side: 'SELF',
                 zone: 'SIGNAL_ORB',
+                filter: { isFaceUp: false },
+                saveToVar: 'faceDownOrbs',
+              },
+              {
+                op: 'CHOOSE_FROM_VAR',
+                varName: 'faceDownOrbs',
                 prompt: '【一切终将汇聚此刻】从信号球区背面表示的牌中选择最多1张雷属性牌加入手牌',
-                filter: { isFaceUp: false, attribute: ElementAttribute.LIGHTNING },
+                filter: { attribute: ElementAttribute.LIGHTNING },
+                alwaysShow: true,
                 min: 0,
                 max: 1,
                 saveToVar: 'picked',
@@ -2537,6 +2565,7 @@ export const PR_EFFECT_SPECS: readonly CardEffectSpec[] = [
                 op: 'MODIFY_STATS',
                 target: { kind: 'VAR', varName: 'nanami' },
                 charge: 1,
+                chargeIsAbility: true,
                 pp: 1000,
                 duration: 'END_OF_TURN',
               },

@@ -613,6 +613,7 @@ export type EffectStep =
       destroyReason?: 'BATTLE' | 'EFFECT' | 'PP_ZERO';
       fromZone?: ZoneId;
       toZone?: ZoneId;
+      damageScope?: 'COMBAT_DAMAGE' | 'DIRECT_DAMAGE';
       label?: string;
       action:
         | { kind: 'PREVENT' }
@@ -924,6 +925,8 @@ export interface DeclarativeStaticEffectSpec {
   setCharge?: NumberExpr;
   keywords?: string[];
   addTraits?: string[];
+  /** 仅当被指定属性的卡牌能力参照特征时生效 (如 PR-046 执铭化刃) */
+  onlyWhenReferencedByAttribute?: ElementAttribute;
   clearBaseTraits?: boolean;
   setCardType?: CardType;
   costDelta?: NumberExpr;

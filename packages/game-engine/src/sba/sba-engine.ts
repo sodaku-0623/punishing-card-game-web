@@ -4,6 +4,7 @@ import { ZoneManager } from '../zone/zone-manager.js';
 import {
   BattlefieldManager,
   getAttachedEquipmentIds,
+  getSlotRoleId,
   isFengrenTachiEquipmentDef,
   setAttachedEquipmentIds,
 } from '../zone/battlefield-manager.js';
@@ -181,14 +182,35 @@ export class SbaEngine {
         }
       }
 
+      // 4.18 / 8.13 / PR-041：当卡位上的卡牌有效类型不再为角色牌 (如 PR-041 变回辅助机、BP04-001 变为辅助机) 时，清理非法的已附着装备与搭档
+      for (const s of this.fieldMgr.getSlots(p.playerId)) {
+        for (const topId of [s.roleCardId, s.assistCardId, s.standaloneEquipmentId]) {
+          if (!topId) continue;
+          const topCard = this.state.cards[topId];
+          if (!topCard) continue;
+          if (this.fieldMgr.isSlotRole(p.playerId, topId)) continue;
+          const illegalEqIds = getAttachedEquipmentIds(topCard);
+          if (illegalEqIds.length > 0) {
+            setAttachedEquipmentIds(topCard, []);
+            for (const eqId of illegalEqIds) {
+              this.zoneMgr.moveCard(eqId, 'GRAVEYARD', {
+                isFaceUp: true,
+                isOrphanCleanup: true,
+                orphanHostCardId: topId,
+                orphanKind: 'EQUIPMENT',
+              });
+            }
+            executedAny = true;
+          }
+          if (topCard.partnerCardId && this.fieldMgr.releasePartner(topId, true)) {
+            executedAny = true;
+          }
+        }
+      }
+
       // 9.5.3 每张角色最多装备 1 张装备；若因失去双持<封刃太刀>能力等导致超过上限，保留首张并将多余装备置入墓地
       for (const s of this.fieldMgr.getSlots(p.playerId)) {
-        const candidateId =
-          s.roleCardId && this.fieldMgr.isSlotRole(p.playerId, s.roleCardId)
-            ? s.roleCardId
-            : s.assistCardId && this.fieldMgr.isSlotRole(p.playerId, s.assistCardId)
-              ? s.assistCardId
-              : undefined;
+        const candidateId = getSlotRoleId(this.state, s, this.continuousEffects, this.fieldMgr.cardDb);
         if (!candidateId) continue;
         const roleCard = this.state.cards[candidateId];
         if (!roleCard) continue;
@@ -233,7 +255,10 @@ export class SbaEngine {
       // BP04-052 血契者【永】：我方战场只能存在1张《血契者》(超出上限时保留最早/后者中第一张，其余置入墓地)
       const bloodPactRoles = this.fieldMgr
         .getSlots(p.playerId)
-        .map((s) => (s.roleCardId ? this.state.cards[s.roleCardId] : undefined))
+        .map((s) => {
+          const rid = getSlotRoleId(this.state, s, this.continuousEffects, this.fieldMgr.cardDb);
+          return rid ? this.state.cards[rid] : undefined;
+        })
         .filter(
           (c): c is CardInstance =>
             Boolean(c) &&

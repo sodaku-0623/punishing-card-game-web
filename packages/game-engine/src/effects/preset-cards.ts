@@ -85,6 +85,10 @@ export class PresetCardEffects {
     return this.interpreter.calculateFieldHandCostAdjustment(playerId, cardDef, isAscension);
   }
 
+  checkPlayPrecondition(playerId: string, cardId: string, def: CardVersionData): string | undefined {
+    return this.interpreter.checkPlayPrecondition(playerId, cardId, def);
+  }
+
   playTactics(playerId: string, cardId: string, def: CardVersionData): Result {
     return this.interpreter.playTactics(playerId, cardId, def);
   }
