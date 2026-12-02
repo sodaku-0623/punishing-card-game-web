@@ -2170,7 +2170,12 @@ export class DslStepRunner {
         ) {
           continue;
         }
-        if (this.host.ctx.zoneMgr.moveCard(id, 'DECK', { isFaceUp: false })) {
+        if (
+          this.host.ctx.zoneMgr.moveCard(id, 'DECK', {
+            isFaceUp: false,
+            ...(step.revealToOpponent ? { revealToOpponent: true } : {}),
+          })
+        ) {
           ownersToShuffle.add(card.ownerPlayerId);
           moved.push(id);
         }
@@ -2186,6 +2191,7 @@ export class DslStepRunner {
           this.host.ctx.zoneMgr.moveCard(id, 'SIGNAL_ORB', {
             isFaceUp: step.isFaceUp ?? true,
             toBottom: true,
+            ...(step.revealToOpponent ? { revealToOpponent: true } : {}),
           })
         ) {
           moved.push(id);
@@ -2203,6 +2209,7 @@ export class DslStepRunner {
           this.host.ctx.zoneMgr.moveCard(id, 'COST', {
             isFaceUp: step.isFaceUp ?? false,
             isReady: step.isReady ?? true,
+            ...(step.revealToOpponent ? { revealToOpponent: true } : {}),
           })
         ) {
           this.host.ctx.zoneMgr.syncCostStats(card.controllerPlayerId);
@@ -2245,6 +2252,7 @@ export class DslStepRunner {
             : this.host.ctx.zoneMgr.moveCard(id, step.toZone, {
                 isFaceUp: step.isFaceUp ?? true,
                 ...(step.isReady !== undefined ? { isReady: step.isReady } : {}),
+                ...(step.revealToOpponent ? { revealToOpponent: true } : {}),
               });
         if (ok) {
           moved.push(id);

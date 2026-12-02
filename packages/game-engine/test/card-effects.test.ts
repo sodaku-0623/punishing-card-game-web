@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameEngine } from '../src/engine.js';
-import { CardType } from '@zhanshuang/shared';
+import { addCardModifier } from '../src/index.js';
 import { endTurn, fillCostZone } from './helpers.js';
 
 function createCustomDeck(): string[] {
@@ -17,7 +17,7 @@ function createCustomDeck(): string[] {
   ];
 }
 
-describe('CardEffectEngine 全卡牌效果识别与自动触发测试', () => {
+describe('卡牌效果解析器基础触发与文本识别单元测试', () => {
   it('1. 基础信号球牌打出后直接进入信号球区 (ST01-012/013/014)', () => {
     const engine = new GameEngine(
       'game-orb-01',
@@ -128,7 +128,7 @@ describe('CardEffectEngine 全卡牌效果识别与自动触发测试', () => {
     }
   });
 
-  it('7. 角色【起】动能力造成效果伤害并破坏角色 (BP01-004 里·异火)', () => {
+  it('7. 通用文本解析兜底：占位测试卡 (c-lee-ignite-activate 里·异火) 【起】造成效果伤害并破坏 PP 归零角色', () => {
     const engine = new GameEngine(
       'game-act-01',
       { playerId: 'p1', deckCardNumbers: createCustomDeck() },
@@ -140,18 +140,22 @@ describe('CardEffectEngine 全卡牌效果识别与自动触发测试', () => {
     const oppId = engine.getState().nonActivePlayerId;
     engine.applyAction({ type: 'PASS_ACTION_TIMING', playerId: activeId });
 
-    // activeId 场上有 c-lee-ignite-activate
+    // activeId 场上有通用文本解析兜底夹具 c-lee-ignite-activate (里·异火)
     const p1Role = engine.zoneMgr.getCardsInZone(activeId, 'DECK')[0]!;
     p1Role.cardNumber = 'c-lee-ignite-activate';
     p1Role.cardId = 'c-lee-ignite-activate';
     engine.fieldMgr.playRoleCard(activeId, p1Role.instanceId, 0);
 
-    // oppId 场上放一个 1000 PP 以下角色 (比如临时 PP 为 1000)
+    // oppId 场上放一个 3000 PP 角色 (ST01-005 露西亚·红莲)，经持续效果降至 1000 PP
     const oppRole = engine.zoneMgr.getCardsInZone(oppId, 'DECK')[0]!;
     oppRole.cardNumber = 'ST01-005';
     oppRole.cardId = 'c-st01-005';
     engine.fieldMgr.playRoleCard(oppId, oppRole.instanceId, 0);
-    oppRole.tempPPBonus = -3000; // 4000 - 3000 = 1000 PP
+    addCardModifier(engine.getState(), oppRole, {
+      pp: -2000,
+      untilTurn: engine.getState().turnNumber,
+      source: 'TEST',
+    }); // 3000 - 2000 = 1000 PP
 
     const activePlayer = engine.getState().players[activeId]!;
     fillCostZone(engine, activePlayer, 5);

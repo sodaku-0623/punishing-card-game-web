@@ -165,6 +165,8 @@ export class ZoneManager {
       skipLeftFieldTrigger?: boolean;
       sentByEffectOrCost?: boolean;
       countAsDeckToGy?: boolean;
+      /** 虽以背面移入非公开区，但因条件限定（如 Q&A·6 雷属性手牌背面置球底）须在本次事件中向对手揭示确认 */
+      revealToOpponent?: boolean;
     }
   ): boolean {
     const card = this.state.cards[cardInstanceId];
@@ -367,6 +369,9 @@ export class ZoneManager {
       toSlot: effectiveToZone === 'BATTLEFIELD' && !options?.isPlacingUnderneath ? options?.slotIndex : undefined,
       isFaceUp: card.isFaceUp,
       isReady: card.isReady,
+      ...(options?.revealToOpponent
+        ? { revealedToOpponent: true, revealedCardNumber: card.cardNumber }
+        : {}),
     });
 
     // 9.6 宿主完成离场移动后，依次处理原本下方的无所属卡牌与协战搭档 (允许置换效果介入，如 BP04-065)

@@ -985,6 +985,9 @@ function validateSteps(
             `${sp}.orderChoiceEffectType 必须是非空字符串`
           );
         }
+        if (step.revealToOpponent !== undefined) {
+          assert(typeof step.revealToOpponent === 'boolean', `${sp}.revealToOpponent 必须是布尔值`);
+        }
         if (step.saveMovedToVar) vars.add(step.saveMovedToVar);
         break;
       case 'ASCEND_FROM_VAR':

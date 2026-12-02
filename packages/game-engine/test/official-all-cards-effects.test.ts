@@ -12,7 +12,7 @@ function createDeck(cardNumbers: string[]): string[] {
   return deck.slice(0, 50);
 }
 
-describe('全量卡表 (490张官方卡牌) 效果机制与战斗特性全面覆盖测试', () => {
+describe('官方卡表基础升变、充能自与通用机制抽样测试（490 张全卡精度覆盖见 stage4b~stage4e-2）', () => {
   it('1. 全量 490 张官方卡牌数据完整性与升变规则配置验证', () => {
     expect(OFFICIAL_CARDS_DATA.length).toBeGreaterThanOrEqual(490);
 
@@ -27,7 +27,7 @@ describe('全量卡表 (490张官方卡牌) 效果机制与战斗特性全面覆
     }
   });
 
-  it('2. 官方升变卡重叠出场、费用扣除与速攻赋予完整机制 (BP01-001 露西亚·鸦羽 & ST01-001 露西亚·红莲)', () => {
+  it('2. 官方升变卡重叠出场、费用扣除与速攻赋予完整机制 (ST01-001 露西亚·红莲 重叠 ST01-005 露西亚·红莲)', () => {
     const engine = new GameEngine(
       'game-asc-001',
       { playerId: 'p1', deckCardNumbers: createDeck(['ST01-001', 'ST01-005']) },
@@ -103,10 +103,10 @@ describe('全量卡表 (490张官方卡牌) 效果机制与战斗特性全面覆
     expect(attackRes.success).toBe(true);
   });
 
-  it('3. 招式/专武战术卡【充能自】三向分支全自适应机制 (BP01-078 DP+1, BP01-081 抽牌, BP01-084 侵蚀-1)', () => {
+  it('3. 信号球战术卡【充能自】选项分支机制验证 (BP01-078 DP+1, BP01-081 抽1张牌)', () => {
     const engine = new GameEngine(
       'game-charge-auto',
-      { playerId: 'p1', deckCardNumbers: createDeck(['BP01-078', 'BP01-081', 'BP01-084', 'ST01-005']) },
+      { playerId: 'p1', deckCardNumbers: createDeck(['BP01-078', 'BP01-081', 'ST01-005']) },
       { playerId: 'p2', deckCardNumbers: createDeck(['ST01-005']) },
       42
     );
@@ -199,7 +199,7 @@ describe('全量卡表 (490张官方卡牌) 效果机制与战斗特性全面覆
     expect(engine.zoneMgr.getCardsInZone(p1, 'HAND').length).toBe(handCountBefore + 1);
   });
 
-  it('6. 通用【出】能力：抽牌、弃牌、削弱与检索自适应结算 (全量140张出场能力角色覆盖)', () => {
+  it('6. 通用出场效果兜底路由兼容验证', () => {
     const engine = new GameEngine(
       'game-entry-effects',
       { playerId: 'p1', deckCardNumbers: createDeck(['ST01-005']) },

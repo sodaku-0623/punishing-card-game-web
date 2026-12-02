@@ -239,10 +239,13 @@ describe('BP01 第二批：露西亚·深红囚影 / 封刃太刀体系 (BP01-01
       'BP01-022',
       'BP01-023',
       'BP01-018',
+      'BP01-025',
+      'BP01-078',
+      'BP01-078',
       'BP01-078',
       'BP01-081',
     ]);
-    const p2Deck = expandDeck('ST02', ['ST02-005']); // 3000 PP 阻挡者
+    const p2Deck = expandDeck('ST02', ['ST02-005', 'ST02-005', 'ST02-001', 'ST02-004']); // 2 张 3000 PP + 1 张 6000 PP 阻挡者 + 1 张靶子
     const engine = createEngine(p1Deck, p2Deck);
     const state = engine.getState();
 
@@ -251,15 +254,22 @@ describe('BP01 第二批：露西亚·深红囚影 / 封刃太刀体系 (BP01-01
     const nightSmall = findCards(engine, 'p1', 'BP01-022')[0]!;
     const nightBig = findCards(engine, 'p1', 'BP01-023')[0]!;
     const alpha18 = findCards(engine, 'p1', 'BP01-018')[0]!;
-    const redOrb = findCards(engine, 'p1', 'BP01-078')[0]!;
+    const bp01025 = findCards(engine, 'p1', 'BP01-025')[0]!;
+    const redOrbs = findCards(engine, 'p1', 'BP01-078');
+    const redOrb = redOrbs[0]!;
+    const helperRole = findCards(engine, 'p1', 'ST01-006')[0]!;
 
-    // 放雷属性明费 + 先把手牌/出场卡摘出再凑齐 6 费上限供 BP01-017 升变
+    // 放雷属性明费 + 先把手牌/信号球/出场卡摘出再凑齐 8 费上限供 BP01-017 升变与 BP01-025 竖直再攻
     engine.zoneMgr.moveCard(alpha17.instanceId, 'HAND', { isFaceUp: true });
+    engine.zoneMgr.moveCard(bp01025.instanceId, 'HAND', { isFaceUp: true });
     engine.fieldMgr.playRoleCard('p1', alpha15.instanceId, 0);
+    engine.fieldMgr.playRoleCard('p1', helperRole.instanceId, 1);
     expect(engine.fieldMgr.equipToRole('p1', nightSmall.instanceId, alpha15.instanceId)).toBe(true);
     engine.zoneMgr.moveCard(redOrb.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
+    engine.zoneMgr.moveCard(redOrbs[1]!.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
+    engine.zoneMgr.moveCard(redOrbs[2]!.instanceId, 'SIGNAL_ORB', { isFaceUp: true });
     engine.zoneMgr.moveCard(alpha18.instanceId, 'COST', { isFaceUp: true, isReady: true });
-    fillCostZone(engine, 'p1', 6);
+    fillCostZone(engine, 'p1', 8);
 
     // 1. BP01-015 发动夜煌—小太刀赋予的【起】【回合1】，把红球视为蓝球
     const act1 = engine.dispatchAction({
@@ -300,42 +310,102 @@ describe('BP01 第二批：露西亚·深红囚影 / 封刃太刀体系 (BP01-01
     expect(act2.success, act2.error).toBe(true);
     pickChoice(engine, 'p1', [redOrb.instanceId]);
 
-    // 3. 给 BP01-017 再双持夜煌—大太刀，场上另放 1 张竖直工具人供横置
+    // 3. 给 BP01-017 再双持夜煌—大太刀，场上已有竖直工具人 helperRole
     expect(engine.fieldMgr.equipToRole('p1', nightBig.instanceId, alpha17.instanceId)).toBe(true);
-    const helperRole = findCards(engine, 'p1', 'ST01-006')[0]!;
-    engine.fieldMgr.playRoleCard('p1', helperRole.instanceId, 1);
 
-    // 对方放 1 张 3000 PP 角色准备阻挡
-    const oppBlocker = findCards(engine, 'p2', 'ST02-005')[0]!;
-    engine.fieldMgr.playRoleCard('p2', oppBlocker.instanceId, 0);
+    // 对方放 2 张 3000 PP 竖直阻挡者 + 1 张 6000 PP 竖直角色 + 1 张供 BP01-025 指定的角色
+    const oppBlockers = findCards(engine, 'p2', 'ST02-005');
+    const oppBlocker1 = oppBlockers[0]!;
+    const oppBlocker2 = oppBlockers[1]!;
+    const oppBigBlocker = findCards(engine, 'p2', 'ST02-001')[0]!;
+    const oppDummy = findCards(engine, 'p2', 'ST02-004')[0]!;
+    engine.fieldMgr.playRoleCard('p2', oppBlocker1.instanceId, 0);
+    engine.fieldMgr.playRoleCard('p2', oppBlocker2.instanceId, 1);
+    engine.fieldMgr.playRoleCard('p2', oppBigBlocker.instanceId, 2);
+    engine.fieldMgr.playRoleCard('p2', oppDummy.instanceId, 3);
+    oppDummy.isReady = false;
 
-    // 放非信号球在 p1/p2 牌组顶，避免充能自弹窗阻断攻击结束断言
-    const nonOrb1 = engine.zoneMgr.getCardsInZone('p1', 'DECK').find((c) => !db.getCard(c.cardNumber)?.signalOrb);
-    if (nonOrb1) engine.zoneMgr.moveCardToTopOfDeck(nonOrb1.instanceId);
-    const nonOrb2 = engine.zoneMgr.getCardsInZone('p2', 'DECK').find((c) => !db.getCard(c.cardNumber)?.signalOrb);
-    if (nonOrb2) engine.zoneMgr.moveCardToTopOfDeck(nonOrb2.instanceId);
+    const putNonOrbBoth = () => {
+      const nonOrb1 = engine.zoneMgr.getCardsInZone('p1', 'DECK').find((c) => !db.getCard(c.cardNumber)?.signalOrb);
+      if (nonOrb1) engine.zoneMgr.moveCardToTopOfDeck(nonOrb1.instanceId);
+      const nonOrb2 = engine.zoneMgr.getCardsInZone('p2', 'DECK').find((c) => !db.getCard(c.cardNumber)?.signalOrb);
+      if (nonOrb2) engine.zoneMgr.moveCardToTopOfDeck(nonOrb2.instanceId);
+    };
 
-    // 攻击玩家，触发夜煌—大太刀：候选只能是顶层竖直牌 (helperRole)，不含附着装备 nightSmall/nightBig
-    const atkRes = engine.dispatchAction({
+    // 3A. 第 1 次攻击：触发夜煌—大太刀，但选择不支付可选横置代价（跳过）→ 未消耗【回合1】且本次攻击可被阻挡！
+    putNonOrbBoth();
+    const atk1 = engine.dispatchAction({
       type: 'DECLARE_ATTACK',
       playerId: 'p1',
       attackerCardId: alpha17.instanceId,
       targetType: 'PLAYER',
     });
-    expect(atkRes.success, atkRes.error).toBe(true);
-    const tapChoice = engine.getState().currentPendingChoice!;
-    const optIds = tapChoice.options.map((o) => o.id);
-    expect(optIds).toContain(helperRole.instanceId);
-    expect(optIds).not.toContain(nightSmall.instanceId);
-    expect(optIds).not.toContain(nightBig.instanceId);
+    expect(atk1.success, atk1.error).toBe(true);
+    const tapChoice1 = engine.getState().currentPendingChoice!;
+    const optIds1 = tapChoice1.options.map((o) => o.id);
+    expect(optIds1).toContain(helperRole.instanceId);
+    expect(optIds1).not.toContain(nightSmall.instanceId);
+    expect(optIds1).not.toContain(nightBig.instanceId);
+    expect(tapChoice1.minSelections).toBe(0);
 
-    // 支付代价横置 helperRole → PP<=5000 的 oppBlocker 无法阻挡，直接跳过阻挡步骤完成对 p2 的伤害并自动结束战斗
+    // 不付代价跳过
+    pickChoice(engine, 'p1', []);
+    expect(state.cards[helperRole.instanceId]!.isReady).toBe(true);
+    expect(engine.fieldMgr.evaluateRoleStats(alpha17.instanceId).unblockableMaxPP).toBeUndefined();
+    passInstantWindows(engine);
+    expect(state.currentCombat?.step).toBe('BLOCK');
+    const block1 = engine.dispatchAction({
+      type: 'DECLARE_BLOCK',
+      playerId: 'p2',
+      blockerCardId: oppBlocker1.instanceId,
+    });
+    expect(block1.success, block1.error).toBe(true);
+    expect(state.cards[oppBlocker1.instanceId]!.zone).toBe('GRAVEYARD');
+    expect(state.cards[alpha17.instanceId]!.isReady).toBe(false);
+
+    // 3B. 同回合使用 BP01-025《归途伴风雪》消 2 红球竖直 alpha17，验证同回合第 2 次攻击仍可触发并支付代价
+    const play25 = engine.dispatchAction({
+      type: 'PLAY_CARD',
+      playerId: 'p1',
+      cardInstanceId: bp01025.instanceId,
+    });
+    expect(play25.success, play25.error).toBe(true);
+    pickChoice(engine, 'p1', [oppDummy.instanceId]);
+    const orbOpt25 = engine.getState().currentPendingChoice!.options.find((o) => o.id !== 'skip')!;
+    pickChoice(engine, 'p1', [orbOpt25.id]);
+    pickChoice(engine, 'p1', [alpha17.instanceId]);
+    expect(state.cards[alpha17.instanceId]!.isReady).toBe(true);
+
+    // 3C. 同回合第 2 次攻击玩家：夜煌—大太刀【回合1】仍未消耗，再次触发！本次支付横置代价
+    putNonOrbBoth();
+    const atk2 = engine.dispatchAction({
+      type: 'DECLARE_ATTACK',
+      playerId: 'p1',
+      attackerCardId: alpha17.instanceId,
+      targetType: 'PLAYER',
+    });
+    expect(atk2.success, atk2.error).toBe(true);
+    const tapChoice2 = engine.getState().currentPendingChoice!;
+    expect(tapChoice2.options.map((o) => o.id)).toContain(helperRole.instanceId);
+
+    // 支付代价横置 helperRole → PP<=5000 的 oppBlocker2 不可阻挡，因场上存在 6000 PP 的 oppBigBlocker 战斗停在 BLOCK 步供验证
     const p2ErosionBefore = state.players['p2']!.erosionCount;
     pickChoice(engine, 'p1', [helperRole.instanceId]);
     expect(state.cards[helperRole.instanceId]!.isReady).toBe(false);
+    expect(engine.fieldMgr.evaluateRoleStats(alpha17.instanceId).unblockableMaxPP).toBe(5000);
     passInstantWindows(engine);
-    // 确认对方竖直的 3000 PP 角色未能阻挡、p2 受到 1 点伤害，且攻击结束后 combat-* 持续效果自动清除
+    expect(state.currentCombat?.step).toBe('BLOCK');
+    expect(
+      engine.dispatchAction({
+        type: 'DECLARE_BLOCK',
+        playerId: 'p2',
+        blockerCardId: oppBlocker2.instanceId,
+      }).success
+    ).toBe(false);
+    // 守方放弃用 oppBigBlocker 阻挡 → p2 受到 1 点伤害且 combat-* 持续效果自动清除
+    expect(engine.dispatchAction({ type: 'PASS_ACTION_TIMING', playerId: 'p2' }).success).toBe(true);
     expect(state.currentCombat).toBeUndefined();
+    expect(state.cards[oppBlocker2.instanceId]!.zone).toBe('BATTLEFIELD');
     expect(state.players['p2']!.erosionCount).toBe(p2ErosionBefore + 1);
     expect(engine.fieldMgr.evaluateRoleStats(alpha17.instanceId).unblockableMaxPP).toBeUndefined();
   });

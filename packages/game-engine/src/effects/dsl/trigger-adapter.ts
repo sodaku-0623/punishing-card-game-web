@@ -880,6 +880,7 @@ export function registerDeclarativeTriggers(
                   triggerContext: {
                     blockerCardId: blocker.instanceId,
                     attackerCardId: event.cardInstanceId,
+                    grantKey,
                     oncePerTurnKey: onceKey,
                     // 仅当赋予位于 loseAbilities 之后才会保留于 grantKeys 中 (Q&A·3)
                     sourceAbilitiesLostAtTrigger: false,

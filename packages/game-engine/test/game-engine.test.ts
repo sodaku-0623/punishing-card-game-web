@@ -148,13 +148,13 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     const attackerPlayer = state.activePlayerId;
     const defenderPlayer = state.nonActivePlayerId;
 
-    // 在战场各放置1张角色：p1 露西亚(PP 3000), p2 神威(PP 4000, 横置)
+    // 在战场各放置1张角色：p1 露西亚·红莲 (ST01-005, PP 3000), p2 露西亚·鸦羽 (BP01-005, PP 4000, 横置)
     const luciaId = 'test-lucia-att';
-    const kamuiId = 'test-kamui-def';
+    const defId = 'test-lucia-def';
 
     state.cards[luciaId] = {
       instanceId: luciaId,
-      cardId: 'c-lucia-01',
+      cardId: 'c-st01-005',
       cardNumber: 'ST01-005',
       ownerPlayerId: attackerPlayer,
       controllerPlayerId: attackerPlayer,
@@ -163,14 +163,13 @@ describe('GameEngine 核心规则引擎测试套件', () => {
       underneathCardIds: [],
       isFaceUp: true,
       isReady: true,
-      tempPPBonus: -1000, // 4000 - 1000 = 3000 PP < 4000 PP
-      turnEnteredZone: 0, // 非出场回合，可攻击
+      turnEnteredZone: 0, // 非出场回合，可攻击 (基础 PP 3000 < 4000)
     };
     state.battlefields[attackerPlayer]![0]!.roleCardId = luciaId;
 
-    state.cards[kamuiId] = {
-      instanceId: kamuiId,
-      cardId: 'c-kamui-pierce',
+    state.cards[defId] = {
+      instanceId: defId,
+      cardId: 'c-bp01-005',
       cardNumber: 'BP01-005',
       ownerPlayerId: defenderPlayer,
       controllerPlayerId: defenderPlayer,
@@ -181,17 +180,17 @@ describe('GameEngine 核心规则引擎测试套件', () => {
       isReady: false, // 横置状态，可被选为攻击对象 (7.2.1.b.1)
       turnEnteredZone: 0,
     };
-    state.battlefields[defenderPlayer]![0]!.roleCardId = kamuiId;
+    state.battlefields[defenderPlayer]![0]!.roleCardId = defId;
 
     state.phase = 'MAIN_PHASE';
 
-    // 露西亚(PP 3000) 攻击 神威(PP 4000)
+    // 露西亚·红莲 (ST01-005, PP 3000) 攻击 露西亚·鸦羽 (BP01-005, PP 4000)
     const attackRes = engine.dispatchAction({
       type: 'DECLARE_ATTACK',
       playerId: attackerPlayer,
       attackerCardId: luciaId,
       targetType: 'CHARACTER',
-      targetCardId: kamuiId,
+      targetCardId: defId,
     });
     expect(attackRes.success).toBe(true);
 
@@ -203,9 +202,9 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     expect(passRes.success).toBe(true);
 
     // 7.6.1.b 核心规则验证：
-    // 露西亚PP(3000) < 神威PP(4000) -> 无事发生！双方角色均未被破坏！
+    // 攻方 PP (3000) < 守方 PP (4000) -> 无事发生！双方角色均未被破坏！
     expect(state.cards[luciaId]?.zone).toBe('BATTLEFIELD');
-    expect(state.cards[kamuiId]?.zone).toBe('BATTLEFIELD');
+    expect(state.cards[defId]?.zone).toBe('BATTLEFIELD');
   });
 
   it('5. 升变机制与装备继承及离场连带送墓 (8.11 & 9.6)', () => {
@@ -220,11 +219,11 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     const p1 = state.activePlayerId;
     state.phase = 'MAIN_PHASE';
 
-    // 构造费用区包含火属性明费与足够费用
-    const costCardId = 'fire-cost';
+    // 构造费用区包含物理属性明费与足够费用
+    const costCardId = 'phys-cost';
     state.cards[costCardId] = {
       instanceId: costCardId,
-      cardId: 'c-lucia-cost',
+      cardId: 'c-st01-005',
       cardNumber: 'ST01-005',
       ownerPlayerId: p1,
       controllerPlayerId: p1,
@@ -236,12 +235,12 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     };
     fillCostZone(engine, state.players[p1]!, 5);
 
-    // 场上已存在角色 露西亚·红莲 (ST01-005)，带装备 红莲狂士 (BP01-006)
+    // 场上已存在角色 露西亚·红莲 (ST01-005)，带装备 青赫 (BP01-036)
     const baseRoleId = 'base-lucia';
     const equipId = 'equip-weapon';
     state.cards[baseRoleId] = {
       instanceId: baseRoleId,
-      cardId: 'c-lucia-01',
+      cardId: 'c-st01-005',
       cardNumber: 'ST01-005',
       ownerPlayerId: p1,
       controllerPlayerId: p1,
@@ -255,8 +254,8 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     };
     state.cards[equipId] = {
       instanceId: equipId,
-      cardId: 'c-weapon-redlotus',
-      cardNumber: 'BP01-006',
+      cardId: 'c-bp01-036',
+      cardNumber: 'BP01-036',
       ownerPlayerId: p1,
       controllerPlayerId: p1,
       zone: 'BATTLEFIELD',
@@ -272,7 +271,7 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     const ascensionCardId = 'ascension-lucia';
     state.cards[ascensionCardId] = {
       instanceId: ascensionCardId,
-      cardId: 'c-lucia-ascension',
+      cardId: 'c-st01-001',
       cardNumber: 'ST01-001',
       ownerPlayerId: p1,
       controllerPlayerId: p1,
@@ -293,7 +292,7 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     });
     expect(playRes.success).toBe(true);
 
-    // 验证升变后顶层角色为 露西亚·黎明，底卡包含 原露西亚
+    // 验证升变后顶层角色为 露西亚·红莲 (ST01-001)，底卡包含 ST01-005
     expect(state.battlefields[p1]![0]!.roleCardId).toBe(ascensionCardId);
     expect(state.cards[ascensionCardId]?.underneathCardIds).toContain(baseRoleId);
     // 验证装备自动继承 (8.11.3.f.2)
@@ -311,7 +310,7 @@ describe('GameEngine 核心规则引擎测试套件', () => {
     expect(state.cards[equipId]?.zone).toBe('GRAVEYARD');
   });
 
-  it('6. 侵蚀度达到7判负与脱离浏览器完整运行一局 (1.2.2.a & 9.3.1.a)', () => {
+  it('6. 规则败北条件与侵蚀>=7检查时机判负验证 (1.2.2.a & 9.3.1.a)', () => {
     const engine = new GameEngine(
       'game-full-run',
       { playerId: 'alice', deckCardNumbers: create50CardDeck() },

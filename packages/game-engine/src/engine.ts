@@ -1779,6 +1779,25 @@ export class GameEngine {
       return { success: true };
     }
 
+    // 9.5.4 规则处理：战场同时存在多张辅助机时，由控制者选择置入墓地的多余辅助机
+    if (choice.effectType === 'SBA_EXCESS_ASSIST') {
+      const optionIds = new Set(choice.options.map((o) => o.id));
+      for (const id of action.selectedIds) {
+        const card = this.state.cards[id];
+        if (!card || card.zone !== 'BATTLEFIELD' || card.controllerPlayerId !== action.playerId || !optionIds.has(id)) {
+          return { success: false, error: '只能选择待处理的己方战场辅助机' };
+        }
+      }
+      this.state.currentPendingChoice = undefined;
+      for (const id of action.selectedIds) {
+        this.zoneMgr.moveCard(id, 'GRAVEYARD', { isFaceUp: true });
+      }
+      if (!this.state.currentPendingChoice) {
+        advancePendingChoice(this.state);
+      }
+      return { success: true };
+    }
+
     // 8.10.2 同一事件存在多个置换效果时，由受影响的玩家选择优先适用哪一个
     if (choice.effectType === 'CHOOSE_REPLACEMENT_ORDER') {
       const meta = (choice.metadata ?? {}) as {

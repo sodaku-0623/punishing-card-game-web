@@ -228,7 +228,7 @@ describe('PGR UI Design System Components', () => {
     expect(modTags.some((t) => t.includes('PP=70') && t.includes('至离场'))).toBe(true);
   });
 
-  it('shows 近似效果 badge on unmigrated booster cards and hides it on exact migrated cards', () => {
+  it('shows 近似效果 badge on fallback placeholder cards and hides it on exact official cards', () => {
     const exactHtml = renderToString(
       <CardDetailPanel
         card={{
@@ -287,14 +287,14 @@ describe('PGR UI Design System Components', () => {
       <CardDetailPanel
         card={{
           cardNumber: 'BP99-001',
-          name: '未登记补充包测试卡',
+          name: '兜底占位测试卡',
           cardType: 'ROLE',
           attribute: 'FIRE',
           cost: 4,
           basePP: 4000,
           baseDP: 1,
           traits: ['工程部队'],
-          rulesText: '【自】测试未迁移补充包卡牌。',
+          rulesText: '【自】未收录/兜底占位编号卡牌回退规则文本展示。',
         }}
       />
     );

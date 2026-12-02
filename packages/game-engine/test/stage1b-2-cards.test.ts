@@ -228,7 +228,7 @@ describe('Stage 1B-2 (§2.4) 全表 19 张白板/空桩/死分支/必败卡修�
     expect(state.cards[fireRole.instanceId]!.isReady).toBe(true);
   });
 
-  it('4. BP03-042《冈格尼尔》第1项排除自身，第2项清下方+消2同色球破坏对方全部横置角色', () => {
+  it('4. BP03-042《冈格尼尔》第1项可选自身(Q&A·6 无法置入自身下方)，选其他物理牌后第2项清下方+消2同色球破坏对方全部横置角色', () => {
     const engine = createEngine(
       expandDeck('ST01', ['BP03-042', 'BP03-034', 'ST01-012', 'ST01-012', 'ST01-001', 'ST01-002', 'ST01-003']),
       expandDeck('ST02', ['ST02-001', 'ST02-002'])
@@ -245,7 +245,7 @@ describe('Stage 1B-2 (§2.4) 全表 19 张白板/空桩/死分支/必败卡修�
     engine.fieldMgr.playStandaloneEquipment('p1', gungnir.instanceId, 1);
     state.players['p1']!.cardsPlayedThisTurn = 3;
 
-    // 第 1 项：可选物理牌必须排除冈格尼尔自身
+    // 第 1 项：按 Q&A·6 可选择冈格尼尔自身，但选其他物理牌才会置入其下方
     const act1 = engine.dispatchAction({
       type: 'ACTIVATE_ABILITY',
       playerId: 'p1',
@@ -261,12 +261,14 @@ describe('Stage 1B-2 (§2.4) 全表 19 张白板/空桩/死分支/必败卡修�
     });
     expect(state.currentPendingChoice?.effectType).toBe('DSL_BP03-042_PICK_MAT');
     const optionIds = state.currentPendingChoice!.options.map((o) => o.id);
-    expect(optionIds).not.toContain(gungnir.instanceId);
+    expect(optionIds).toContain(gungnir.instanceId);
+    const otherPhysicalId = optionIds.find((id) => id !== gungnir.instanceId)!;
+    expect(otherPhysicalId).toBeDefined();
     engine.dispatchAction({
       type: 'SELECT_CHOICE_OPTION',
       playerId: 'p1',
       pendingChoiceId: state.currentPendingChoice!.id,
-      selectedIds: [optionIds[0]!],
+      selectedIds: [otherPhysicalId],
     });
 
     // 准备第 2 项：重置回合使用计次，给冈格尼尔下方补足 3 张牌，放 2 个同色红球，对方 1 横置 1 竖直

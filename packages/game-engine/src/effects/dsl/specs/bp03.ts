@@ -980,6 +980,7 @@ export const BP03_EFFECT_SPECS: readonly CardEffectSpec[] = [
             target: { kind: 'VAR', varName: 'picked' },
             toZone: 'SIGNAL_ORB_BOTTOM',
             isFaceUp: false,
+            revealToOpponent: true,
             saveMovedToVar: 'placed',
           },
           {
@@ -1967,7 +1968,7 @@ export const BP03_EFFECT_SPECS: readonly CardEffectSpec[] = [
                       zones: ['HAND', 'BATTLEFIELD'],
                       topLevelOnly: true,
                       prompt: '【冈格尼尔】选择我方手牌或战场 1 张物理属性的牌放置到该牌下方',
-                      filter: { attribute: ElementAttribute.PHYSICAL, excludeSelf: true },
+                      filter: { attribute: ElementAttribute.PHYSICAL },
                       min: 1,
                       max: 1,
                       saveToVar: 'mat',

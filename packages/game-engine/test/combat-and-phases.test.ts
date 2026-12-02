@@ -224,11 +224,11 @@ describe('GameEngine 战斗、充能、伤害与回合轮转全流程测试', ()
     const p2 = state.nonActivePlayerId;
     state.phase = 'MAIN_PHASE';
 
-    // 攻方角色
+    // 攻方最小夹具：使用 BP01-004 (露西亚·鸦羽)，非出场回合 (turnEnteredZone = 0) 可攻击
     const attackerId = 'attacker-role';
     state.cards[attackerId] = {
       instanceId: attackerId,
-      cardId: 'c-nanami-rush',
+      cardId: 'c-bp01-004',
       cardNumber: 'BP01-004',
       ownerPlayerId: p1,
       controllerPlayerId: p1,
@@ -241,11 +241,11 @@ describe('GameEngine 战斗、充能、伤害与回合轮转全流程测试', ()
     };
     state.battlefields[p1]![0]!.roleCardId = attackerId;
 
-    // 守方竖直角色 (可阻挡)
+    // 守方竖直角色最小夹具：BP01-001 (露西亚·鸦羽，可阻挡)
     const blockerId = 'blocker-role';
     state.cards[blockerId] = {
       instanceId: blockerId,
-      cardId: 'c-lucia-01',
+      cardId: 'c-bp01-001',
       cardNumber: 'BP01-001',
       ownerPlayerId: p2,
       controllerPlayerId: p2,
