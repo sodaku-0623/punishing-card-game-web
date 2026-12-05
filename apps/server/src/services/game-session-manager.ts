@@ -192,14 +192,14 @@ export class GameSessionManager {
       [
         {
           userId: player1Id,
-          deckId: player1DeckId,
+          deckId: d1.id,
           seatOrder: 0,
           deckCardNumbers: p1CardNumbers,
           deckCardImageUrls: p1CardImageUrls,
         },
         {
           userId: player2Id,
-          deckId: player2DeckId,
+          deckId: d2.id,
           seatOrder: 1,
           deckCardNumbers: p2CardNumbers,
           deckCardImageUrls: p2CardImageUrls,
