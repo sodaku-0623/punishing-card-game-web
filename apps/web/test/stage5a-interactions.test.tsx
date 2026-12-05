@@ -623,8 +623,8 @@ describe('Stage 5A (§5.3) 前端关键交互与互斥回归测试', () => {
         { pp: 2000, keywords: ['速攻'], untilTurn: 3, source: 'ST01-011' },
       ]);
       expect(synced.combatLogs).toEqual([
-        '[出牌] 玩家出场了卡牌，占据卡位 0',
-        '[信号球] 消除 3 张相邻信号球，抽 1 张牌！',
+        '[出牌] 己方 使用了 《露西亚·红莲》至卡位 1',
+        '[信号球] 己方 消除了 3 张信号球，抽 1 张牌',
       ]);
 
       // 4. 随后服务端完成决策并下发无待决策的新 bundle，store 应清空旧 pendingChoice 并追加日志

@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 import { PublicGameState, GameEvent, PendingChoice } from '@zhanshuang/shared';
+import { formatCombatLogEvent } from '@/lib/combat-log';
+import { findCardByNumberOrId } from '@/lib/cards-data';
+
+const MAX_COMBAT_LOGS = 100;
 
 export interface GameStoreState {
   gameState: PublicGameState | null;
@@ -7,6 +11,8 @@ export interface GameStoreState {
   selectedHandCardId: string | null;
   selectedSlotIndex: number | null;
   selectedOrbIds: string[];
+  manualCostSelection: boolean;
+  selectedCostCardIds: string[];
   pendingChoice: PendingChoice | null;
   combatLogs: string[];
   lastError: string | null;
@@ -19,6 +25,9 @@ export interface GameStoreState {
   setSelectedSlotIndex: (slotIndex: number | null) => void;
   toggleOrbSelection: (orbId: string) => void;
   clearOrbSelection: () => void;
+  setManualCostSelection: (enabled: boolean) => void;
+  toggleCostCardSelection: (cardId: string) => void;
+  clearCostCardSelection: () => void;
   setPendingChoice: (choice: PendingChoice | null) => void;
   setLastError: (err: string | null) => void;
   setGameOverResult: (res: { winnerId?: string; isDraw: boolean; reason: string } | null) => void;
@@ -31,6 +40,8 @@ export const useGameStore = create<GameStoreState>((set) => ({
   selectedHandCardId: null,
   selectedSlotIndex: null,
   selectedOrbIds: [],
+  manualCostSelection: false,
+  selectedCostCardIds: [],
   pendingChoice: null,
   combatLogs: [],
   lastError: null,
@@ -39,51 +50,53 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setMyUserId: (id) => set({ myUserId: id }),
 
   updateGameState: (state) =>
-    set({
-      gameState: state,
-      // 同步服务端下发的最新待决策状态（含重连恢复与决策已完成后的清空），避免残留旧弹窗
-      pendingChoice: state.currentPendingChoice ?? null,
-      lastError: null,
+    set((prev) => {
+      // 状态变更后清理不再处于我方费用区或已不可用的预选费用卡
+      const validPreselected = prev.selectedCostCardIds.filter((id) => {
+        const card = state.publicCards?.[id];
+        return Boolean(
+          card &&
+            card.zone === 'COST' &&
+            (!prev.myUserId || card.controllerPlayerId === prev.myUserId) &&
+            (!card.isFaceUp || card.isReady)
+        );
+      });
+      return {
+        gameState: state,
+        // 同步服务端下发的最新待决策状态（含重连恢复与决策已完成后的清空），避免残留旧弹窗
+        pendingChoice: state.currentPendingChoice ?? null,
+        lastError: null,
+        ...(validPreselected.length !== prev.selectedCostCardIds.length
+          ? { selectedCostCardIds: validPreselected }
+          : {}),
+      };
     }),
 
   appendEvents: (events) => {
-    const newLogs: string[] = [];
-    for (const evt of events) {
-      switch (evt.type) {
-        case 'CARD_PLAYED':
-          newLogs.push(`[出牌] 玩家出场了卡牌，占据卡位 ${evt.slotIndex}`);
-          break;
-        case 'CARD_ASCENDED':
-          newLogs.push(`[升变] 角色执行了升变出场，重叠垫层: ${evt.underneathCardIds.length} 张`);
-          break;
-        case 'ATTACK_DECLARED':
-          newLogs.push(`[攻击] 角色宣告对 ${evt.targetType === 'PLAYER' ? '对方玩家' : '对方角色'} 发动进攻`);
-          break;
-        case 'BLOCK_DECLARED':
-          newLogs.push(evt.isBlocked ? `[阻挡] 守方宣告阻挡！` : `[阻挡] 守方放弃阻挡`);
-          break;
-        case 'BATTLE_COMPARED':
-          newLogs.push(
-            `[战斗] PP对决: 攻方 ${evt.attackerPP} vs 守方 ${evt.defenderPP}${
-              evt.destroyedDefenderCardId ? ' -> 守方角色被战斗破坏！' : ' -> 双方角色均未被破坏 (7.6.1.b)'
-            }`
-          );
-          break;
-        case 'EROSION_INCREASED':
-          newLogs.push(`[侵蚀] 玩家 ${evt.playerId} 侵蚀计数上升为 ${evt.newValue}/7 (${evt.reason})`);
-          break;
-        case 'ORBS_ELIMINATED':
-          newLogs.push(`[信号球] 消除 3 张相邻信号球，抽 ${evt.cardDrawnCount} 张牌！`);
-          break;
-        case 'DECK_REFRESHED':
-          newLogs.push(`[牌组更新] 牌组耗尽，墓地洗回牌组并侵蚀+1 (9.2)`);
-          break;
-      }
-    }
-
-    set((prev) => ({
-      combatLogs: [...prev.combatLogs, ...newLogs].slice(-50), // 保留最近50条日志
-    }));
+    if (!events.length) return;
+    set((prev) => {
+      const state = prev.gameState;
+      const cardNameLookup = (idOrNumber: string): string | undefined => {
+        const pub = state?.publicCards?.[idOrNumber];
+        if (pub && pub.cardNumber !== 'HIDDEN_COST' && pub.cardNumber !== 'HIDDEN_ORB') {
+          return findCardByNumberOrId(pub.cardNumber || pub.cardId)?.name;
+        }
+        const hand = state?.myHandCards?.find((c) => c.instanceId === idOrNumber);
+        if (hand) {
+          return findCardByNumberOrId(hand.cardNumber || hand.cardId)?.name;
+        }
+        return findCardByNumberOrId(idOrNumber)?.name;
+      };
+      const newLogs = events.map((evt) =>
+        formatCombatLogEvent(evt, {
+          myUserId: prev.myUserId || null,
+          cardNameLookup,
+        })
+      );
+      return {
+        combatLogs: [...prev.combatLogs, ...newLogs].slice(-MAX_COMBAT_LOGS),
+      };
+    });
   },
 
   setSelectedHandCard: (cardId) =>
@@ -107,6 +120,26 @@ export const useGameStore = create<GameStoreState>((set) => ({
 
   clearOrbSelection: () => set({ selectedOrbIds: [] }),
 
+  setManualCostSelection: (enabled) =>
+    set((prev) => ({
+      manualCostSelection: enabled,
+      selectedCostCardIds: enabled ? prev.selectedCostCardIds : [],
+    })),
+
+  toggleCostCardSelection: (cardId) =>
+    set((prev) => {
+      if (prev.selectedCostCardIds.includes(cardId)) {
+        return {
+          selectedCostCardIds: prev.selectedCostCardIds.filter((id) => id !== cardId),
+        };
+      }
+      return {
+        selectedCostCardIds: [...prev.selectedCostCardIds, cardId],
+      };
+    }),
+
+  clearCostCardSelection: () => set({ selectedCostCardIds: [] }),
+
   setPendingChoice: (choice) => set({ pendingChoice: choice }),
 
   setLastError: (err) => set({ lastError: err }),
@@ -119,6 +152,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       selectedHandCardId: null,
       selectedSlotIndex: null,
       selectedOrbIds: [],
+      selectedCostCardIds: [],
       pendingChoice: null,
       combatLogs: [],
       lastError: null,

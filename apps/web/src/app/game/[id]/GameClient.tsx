@@ -30,6 +30,9 @@ import { AscensionModal } from '@/components/game/AscensionModal';
 import { UnderneathCardsModal } from '@/components/game/UnderneathCardsModal';
 import { TurnFlowView } from '@/components/game/TurnFlowView';
 import { RuleGuideModal } from '@/components/game/RuleGuideModal';
+import { CostPaymentModal } from '@/components/game/CostPaymentModal';
+import { ReportRuleIssueModal } from '@/components/game/ReportRuleIssueModal';
+import { LandscapePromptOverlay } from '@/components/game/LandscapePromptOverlay';
 import { Button, HudBrackets } from '@/components/ui';
 import { findCardByNumberOrId } from '@/lib/cards-data';
 import {
@@ -48,6 +51,9 @@ import {
   isLegalRoleAttackTarget,
   canRoleBlockAttacker,
   getCardEffectiveCost,
+  getCardEffectiveCostInfo,
+  getAssistActionCostAmount,
+  isOpponentBP03080Active,
   type ActivatedAbilityOption,
   type AscensionPlan,
   type AssistPartnerOption,
@@ -58,6 +64,7 @@ import {
   BattlefieldSlot,
   CardInstance,
   CardType,
+  GameAction,
   PlayerState,
 } from '@zhanshuang/shared';
 import {
@@ -78,6 +85,8 @@ import {
   ArrowUpRight,
   BookOpen,
   Play,
+  Coins,
+  Bug,
 } from 'lucide-react';
 
 const EMPTY_STRING_ARRAY: string[] = [];
@@ -116,6 +125,11 @@ export default function GameTabletopPage() {
   const setSelectedHandCard = useGameStore((s) => s.setSelectedHandCard);
   const toggleOrbSelection = useGameStore((s) => s.toggleOrbSelection);
   const clearOrbSelection = useGameStore((s) => s.clearOrbSelection);
+  const manualCostSelection = useGameStore((s) => s.manualCostSelection);
+  const selectedCostCardIds = useGameStore((s) => s.selectedCostCardIds);
+  const setManualCostSelection = useGameStore((s) => s.setManualCostSelection);
+  const toggleCostCardSelection = useGameStore((s) => s.toggleCostCardSelection);
+  const clearCostCardSelection = useGameStore((s) => s.clearCostCardSelection);
   const setPendingChoice = useGameStore((s) => s.setPendingChoice);
 
   // 当前鼠标悬停的卡牌
@@ -128,6 +142,17 @@ export default function GameTabletopPage() {
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   // 是否打开官方规则手册/新手指南弹窗
   const [isRuleGuideModalOpen, setIsRuleGuideModalOpen] = useState(false);
+  // 是否打开「报告规则问题」诊断导出弹窗
+  const [isReportIssueModalOpen, setIsReportIssueModalOpen] = useState(false);
+  // 2.5 手选费用支付待确认状态
+  const [pendingCostPayment, setPendingCostPayment] = useState<{
+    action: GameAction;
+    actionSummary: string;
+    requiredCost: number;
+    hasOptionalDiscount?: boolean;
+    optionalDiscountLabel?: string;
+    afterSuccessCleanup?: 'HAND' | 'FIELD' | 'BOTH' | 'NONE';
+  } | null>(null);
   // 墓地检视弹窗控制（实时从 gameState 派生，避免操作后快照陈旧）
   const [graveyardOwner, setGraveyardOwner] = useState<'MY' | 'OPPONENT' | null>(null);
   // 下方牌检视弹窗宿主卡牌 ID
@@ -179,6 +204,8 @@ export default function GameTabletopPage() {
     setAssistHostCardId(null);
     setContextMenu(null);
     setCostModalState({ isOpen: false, isOpponent: false });
+    setPendingCostPayment(null);
+    setIsReportIssueModalOpen(false);
   }, []);
 
   const {
@@ -418,6 +445,12 @@ export default function GameTabletopPage() {
 
   const isAttackTargeting = selectedAttackerCaps.canAttack;
 
+  // BP03-080 暗费优先规则判定 (我方回合且对方战场存在未失能的 BP03-080)
+  const mustPayHiddenFirst = useMemo(
+    () => (gameState ? isOpponentBP03080Active(gameState, resolvedMyUserId) : false),
+    [gameState, resolvedMyUserId]
+  );
+
   const activePendingChoice = gameState?.currentPendingChoice || pendingChoice;
   const hasBlockingOverlay = useMemo(() => {
     const isMulliganOpen = Boolean(
@@ -435,10 +468,12 @@ export default function GameTabletopPage() {
         underneathHostCardId ||
         graveyardOwner !== null ||
         costModalState.isOpen ||
+        pendingCostPayment ||
         assistHostCardId ||
         isShortcutsModalOpen ||
         isDetailModalOpen ||
         isRuleGuideModalOpen ||
+        isReportIssueModalOpen ||
         contextMenu ||
         gameOverResult
     );
@@ -450,10 +485,12 @@ export default function GameTabletopPage() {
     underneathHostCardId,
     graveyardOwner,
     costModalState.isOpen,
+    pendingCostPayment,
     assistHostCardId,
     isShortcutsModalOpen,
     isDetailModalOpen,
     isRuleGuideModalOpen,
+    isReportIssueModalOpen,
     contextMenu,
     gameOverResult,
   ]);
@@ -514,9 +551,11 @@ export default function GameTabletopPage() {
     selectedAttackerCard,
     isMyTurn,
     timing,
+    usableNonTacticsInstants,
     usableInstantCardIds,
     activePendingChoice,
     ascensionModalState,
+    manualCostSelection,
   });
   latestRef.current = {
     gameState,
@@ -528,9 +567,11 @@ export default function GameTabletopPage() {
     selectedAttackerCard,
     isMyTurn,
     timing,
+    usableNonTacticsInstants,
     usableInstantCardIds,
     activePendingChoice,
     ascensionModalState,
+    manualCostSelection,
   };
 
   useEffect(() => {
@@ -652,10 +693,118 @@ export default function GameTabletopPage() {
     setGraveyardOwner(null);
   }, []);
 
+  const applyPaidCleanup = useCallback(
+    (cleanup?: 'HAND' | 'FIELD' | 'BOTH' | 'NONE') => {
+      if (cleanup === 'HAND' || cleanup === 'BOTH') setSelectedHandCard(null);
+      if (cleanup === 'FIELD' || cleanup === 'BOTH') setSelectedBattlefieldCardId(null);
+    },
+    [setSelectedHandCard]
+  );
+
+  // 2.5 统一费用派发：若开启手选费用且所需费用 > 0，则打开 CostPaymentModal，否则直接派发
+  const submitPaidActionOrPrompt = useCallback(
+    (
+      action: GameAction,
+      meta: {
+        actionSummary: string;
+        requiredCost: number;
+        hasOptionalDiscount?: boolean;
+        optionalDiscountLabel?: string;
+        cleanup?: 'HAND' | 'FIELD' | 'BOTH' | 'NONE';
+      }
+    ) => {
+      const { manualCostSelection: isManual } = latestRef.current;
+      if (isManual && meta.requiredCost > 0) {
+        sfx.playClick();
+        setPendingCostPayment({
+          action,
+          actionSummary: meta.actionSummary,
+          requiredCost: meta.requiredCost,
+          hasOptionalDiscount: meta.hasOptionalDiscount,
+          optionalDiscountLabel: meta.optionalDiscountLabel,
+          afterSuccessCleanup: meta.cleanup ?? 'NONE',
+        });
+        return;
+      }
+      sfx.playCardPlay();
+      sendAction(action);
+      applyPaidCleanup(meta.cleanup);
+    },
+    [sendAction, applyPaidCleanup]
+  );
+
+  // 计算 PLAY_CARD 的手选费用弹窗所需元数据
+  const getPlayCardPaymentMeta = useCallback(
+    (
+      card: CardInstance,
+      actionLabel: string,
+      options?: { isAscension?: boolean; targetAscensionCards?: CardInstance[] }
+    ) => {
+      const { gameState: curState, resolvedMyUserId: curMyId } = latestRef.current;
+      const def = findCardByNumberOrId(card.cardNumber || card.cardId);
+      const name = def?.name || card.cardNumber;
+      if (!curState) {
+        return {
+          actionSummary: `${actionLabel}《${name}》`,
+          requiredCost: def?.cost ?? 0,
+          hasOptionalDiscount: false,
+          optionalDiscountLabel: undefined,
+        };
+      }
+      const info = getCardEffectiveCostInfo(curState, curMyId, card, options);
+      const player = curState.players?.[curMyId];
+      const avail = (player?.availableOpenCostCount ?? 0) + (player?.hiddenCostCount ?? 0);
+      // 若包含可选减费且玩家必须通过减费才够费用，则交由引擎先行发起减费抉择
+      const requiredCost =
+        info.hasOptionalDiscount && avail < info.effectiveCost ? 0 : info.effectiveCost;
+      return {
+        actionSummary: `${actionLabel}《${name}》`,
+        requiredCost,
+        hasOptionalDiscount: info.hasOptionalDiscount,
+        optionalDiscountLabel: info.optionalDiscountLabel,
+      };
+    },
+    []
+  );
+
+  const handleToggleManualCostSelection = useCallback(() => {
+    sfx.playClick();
+    setManualCostSelection(!latestRef.current.manualCostSelection);
+  }, [setManualCostSelection]);
+
+  const handleConfirmCostPayment = useCallback(
+    (costCardInstanceIds: string[]) => {
+      if (!pendingCostPayment) return;
+      const actionWithCost = {
+        ...pendingCostPayment.action,
+        costCardInstanceIds,
+      } as GameAction;
+      sfx.playCardPlay();
+      sendAction(actionWithCost);
+      clearCostCardSelection();
+      applyPaidCleanup(pendingCostPayment.afterSuccessCleanup);
+      setPendingCostPayment(null);
+    },
+    [pendingCostPayment, sendAction, clearCostCardSelection, applyPaidCleanup]
+  );
+
+  const handleAutoPayCostPayment = useCallback(() => {
+    if (!pendingCostPayment) return;
+    sfx.playCardPlay();
+    sendAction(pendingCostPayment.action);
+    clearCostCardSelection();
+    applyPaidCleanup(pendingCostPayment.afterSuccessCleanup);
+    setPendingCostPayment(null);
+  }, [pendingCostPayment, sendAction, clearCostCardSelection, applyPaidCleanup]);
+
+  const handleCloseCostPaymentModal = useCallback(() => {
+    setPendingCostPayment(null);
+  }, []);
+
   // 触发指定战场目标角色的升变：若含多选 / 额外代价 / 受限阻断则打开 AscensionModal 确认，否则直接发送
   const triggerAscensionForTarget = useCallback(
     (card: CardInstance, plan: AscensionPlan, targetCardId: string) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
+      const { gameState: curState, resolvedMyUserId: curMyId } = latestRef.current;
       if (
         plan.allowMultiple ||
         plan.config.extraCost ||
@@ -666,18 +815,23 @@ export default function GameTabletopPage() {
         setAscensionModalState({ card, initialTargetCardId: targetCardId });
         return;
       }
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId: card.instanceId,
+      const targetCard = curState?.publicCards?.[targetCardId];
+      const meta = getPlayCardPaymentMeta(card, '升变登场', {
         isAscension: true,
-        targetAscensionCardId: targetCardId,
+        targetAscensionCards: targetCard ? [targetCard] : undefined,
       });
-      setSelectedHandCard(null);
-      setSelectedBattlefieldCardId(null);
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId: card.instanceId,
+          isAscension: true,
+          targetAscensionCardId: targetCardId,
+        },
+        { ...meta, cleanup: 'BOTH' }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 点击卡位逻辑 (出牌或选目标)
@@ -709,28 +863,30 @@ export default function GameTabletopPage() {
           return;
         }
 
-        sfx.playCardPlay();
-        if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: curMyId,
-            cardInstanceId: curHandId,
-            targetEquipRoleId: existingRoleCard.instanceId,
-            targetSlotIndex: slotIndex,
-          });
-        } else {
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: curMyId,
-            cardInstanceId: curHandId,
-            targetSlotIndex: slotIndex,
-          });
-        }
-        setSelectedHandCard(null);
+        const meta = handCard
+          ? getPlayCardPaymentMeta(handCard, '使用卡牌')
+          : { actionSummary: '使用卡牌', requiredCost: 0 };
+        const action: GameAction =
+          existingRoleCard && def?.cardType === CardType.EQUIPMENT
+            ? {
+                type: 'PLAY_CARD',
+                playerId: curMyId,
+                cardInstanceId: curHandId,
+                targetEquipRoleId: existingRoleCard.instanceId,
+                targetSlotIndex: slotIndex,
+              }
+            : {
+                type: 'PLAY_CARD',
+                playerId: curMyId,
+                cardInstanceId: curHandId,
+                targetSlotIndex: slotIndex,
+              };
+        submitPaidActionOrPrompt(action, { ...meta, cleanup: 'BOTH' });
+        return;
       }
       setSelectedBattlefieldCardId(null);
     },
-    [sendAction, setSelectedHandCard, triggerAscensionForTarget]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt, triggerAscensionForTarget]
   );
 
   // 拖拽卡牌到卡位
@@ -761,26 +917,27 @@ export default function GameTabletopPage() {
         return;
       }
 
-      sfx.playCardPlay();
-      if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
-        sendAction({
-          type: 'PLAY_CARD',
-          playerId: curMyId,
-          cardInstanceId,
-          targetEquipRoleId: existingRoleCard.instanceId,
-          targetSlotIndex: slotIndex,
-        });
-      } else {
-        sendAction({
-          type: 'PLAY_CARD',
-          playerId: curMyId,
-          cardInstanceId,
-          targetSlotIndex: slotIndex,
-        });
-      }
-      setSelectedHandCard(null);
+      const meta = handCard
+        ? getPlayCardPaymentMeta(handCard, '使用卡牌')
+        : { actionSummary: '使用卡牌', requiredCost: 0 };
+      const action: GameAction =
+        existingRoleCard && def?.cardType === CardType.EQUIPMENT
+          ? {
+              type: 'PLAY_CARD',
+              playerId: curMyId,
+              cardInstanceId,
+              targetEquipRoleId: existingRoleCard.instanceId,
+              targetSlotIndex: slotIndex,
+            }
+          : {
+              type: 'PLAY_CARD',
+              playerId: curMyId,
+              cardInstanceId,
+              targetSlotIndex: slotIndex,
+            };
+      submitPaidActionOrPrompt(action, { ...meta, cleanup: 'HAND' });
     },
-    [sendAction, setSelectedHandCard, triggerAscensionForTarget]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt, triggerAscensionForTarget]
   );
 
   // 拖拽攻击目标指定
@@ -854,17 +1011,18 @@ export default function GameTabletopPage() {
           const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
           const ascPlan = handCard ? getAscensionPlan(curState, curMyId, handCard) : null;
 
-          if (isClickedFriendlyRole && def?.cardType === CardType.EQUIPMENT) {
-            sfx.playCardPlay();
-            sendAction({
-              type: 'PLAY_CARD',
-              playerId: curMyId,
-              cardInstanceId: curHandId,
-              targetEquipRoleId: cardId,
-              targetSlotIndex: card.slotIndex,
-            });
-            setSelectedHandCard(null);
-            setSelectedBattlefieldCardId(null);
+          if (isClickedFriendlyRole && def?.cardType === CardType.EQUIPMENT && handCard) {
+            const meta = getPlayCardPaymentMeta(handCard, '使用装备');
+            submitPaidActionOrPrompt(
+              {
+                type: 'PLAY_CARD',
+                playerId: curMyId,
+                cardInstanceId: curHandId,
+                targetEquipRoleId: cardId,
+                targetSlotIndex: card.slotIndex,
+              },
+              { ...meta, cleanup: 'BOTH' }
+            );
           } else if (
             handCard &&
             isClickedFriendlyRole &&
@@ -872,20 +1030,22 @@ export default function GameTabletopPage() {
           ) {
             triggerAscensionForTarget(handCard, ascPlan, cardId);
           } else if (
+            handCard &&
             def?.cardType === CardType.ASSIST &&
             curSlots.some((s) => canPlayAssistOnSlot(s, curState.publicCards) && s.assistCardId === cardId) &&
             card.slotIndex !== undefined
           ) {
             // 8.6.2.e.3 使用新辅助机替换原有辅助机卡位
-            sfx.playCardPlay();
-            sendAction({
-              type: 'PLAY_CARD',
-              playerId: curMyId,
-              cardInstanceId: curHandId,
-              targetSlotIndex: card.slotIndex,
-            });
-            setSelectedHandCard(null);
-            setSelectedBattlefieldCardId(null);
+            const meta = getPlayCardPaymentMeta(handCard, '部署辅助机');
+            submitPaidActionOrPrompt(
+              {
+                type: 'PLAY_CARD',
+                playerId: curMyId,
+                cardInstanceId: curHandId,
+                targetSlotIndex: card.slotIndex,
+              },
+              { ...meta, cleanup: 'BOTH' }
+            );
           } else {
             setSelectedHandCard(null);
             setSelectedBattlefieldCardId((prev) => (prev === cardId ? null : cardId));
@@ -910,23 +1070,38 @@ export default function GameTabletopPage() {
         }
       }
     },
-    [sendAction, setSelectedHandCard, handleEquipItem, triggerAscensionForTarget, triggerAttackAnimation]
+    [sendAction, setSelectedHandCard, handleEquipItem, getPlayCardPaymentMeta, submitPaidActionOrPrompt, triggerAscensionForTarget, triggerAttackAnimation]
   );
 
   // 发动卡牌【起】动能力 (8.1.1.c，支持全区域与精确 abilityIndex)
   const handleActivateAbility = useCallback(
     (cardId: string, abilityIndex = 0) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
-      sfx.playClick();
-      sendAction({
-        type: 'ACTIVATE_ABILITY',
-        playerId: curMyId,
-        sourceCardId: cardId,
-        abilityIndex,
-      });
-      setSelectedBattlefieldCardId(null);
+      const { gameState: curState, myHandCards: curHand, resolvedMyUserId: curMyId } = latestRef.current;
+      const card =
+        curState?.publicCards?.[cardId] ?? curHand.find((c) => c.instanceId === cardId);
+      const opt =
+        curState && card
+          ? getCardActivatedAbilityOptions(curState, curMyId, card).find(
+              (o) => o.abilityIndex === abilityIndex
+            )
+          : undefined;
+      const def = card ? findCardByNumberOrId(card.cardNumber || card.cardId) : undefined;
+      const requiredCost = opt?.costAmount ?? 0;
+      submitPaidActionOrPrompt(
+        {
+          type: 'ACTIVATE_ABILITY',
+          playerId: curMyId,
+          sourceCardId: cardId,
+          abilityIndex,
+        },
+        {
+          actionSummary: `发动【起】动能力：${def?.name || card?.cardNumber || '卡牌'}`,
+          requiredCost,
+          cleanup: 'FIELD',
+        }
+      );
     },
-    [sendAction]
+    [submitPaidActionOrPrompt]
   );
 
   // 非手牌区出牌（墓地升变 / 墓地使用战术 / 露娜下方使用战术）
@@ -939,16 +1114,19 @@ export default function GameTabletopPage() {
         sfx.playClick();
         return;
       }
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId: card.instanceId,
-      });
+      const meta = getPlayCardPaymentMeta(card, action.label);
       setGraveyardOwner(null);
       setUnderneathHostCardId(null);
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId: card.instanceId,
+        },
+        { ...meta, cleanup: 'NONE' }
+      );
     },
-    [sendAction]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 角色发起进攻对手玩家 (7.2)
@@ -970,86 +1148,150 @@ export default function GameTabletopPage() {
   // 发动战术卡
   const handlePlayTactics = useCallback(
     (cardInstanceId: string) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId,
-      });
-      setSelectedHandCard(null);
+      const { myHandCards: curHand, resolvedMyUserId: curMyId } = latestRef.current;
+      const handCard = curHand.find((c) => c.instanceId === cardInstanceId);
+      const meta = handCard
+        ? getPlayCardPaymentMeta(handCard, '使用战术')
+        : { actionSummary: '使用战术', requiredCost: 0 };
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId,
+        },
+        { ...meta, cleanup: 'HAND' }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 使用装备卡
   const handlePlayEquipment = useCallback(
     (cardInstanceId: string) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId,
-      });
-      setSelectedHandCard(null);
+      const { myHandCards: curHand, resolvedMyUserId: curMyId } = latestRef.current;
+      const handCard = curHand.find((c) => c.instanceId === cardInstanceId);
+      const meta = handCard
+        ? getPlayCardPaymentMeta(handCard, '使用装备')
+        : { actionSummary: '使用装备', requiredCost: 0 };
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId,
+        },
+        { ...meta, cleanup: 'HAND' }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 部署辅助机卡 (2.2.2.c.2 / 8.6.2.e.3)
   const handlePlayAssist = useCallback(
     (cardInstanceId: string) => {
-      const { gameState: curState, resolvedMyUserId: curMyId, mySlots: curSlots } = latestRef.current;
+      const {
+        gameState: curState,
+        resolvedMyUserId: curMyId,
+        mySlots: curSlots,
+        myHandCards: curHand,
+      } = latestRef.current;
       if (!curState) return;
       const emptySlot = curSlots.find(isBattlefieldSlotEmpty);
       const replaceSlot = curSlots.find((s) => canPlayAssistOnSlot(s, curState.publicCards));
       const target = emptySlot ?? replaceSlot;
       if (!target) return;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId,
-        targetSlotIndex: target.slotIndex,
-      });
-      setSelectedHandCard(null);
+      const handCard = curHand.find((c) => c.instanceId === cardInstanceId);
+      const meta = handCard
+        ? getPlayCardPaymentMeta(handCard, '部署辅助机')
+        : { actionSummary: '部署辅助机', requiredCost: 0 };
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId,
+          targetSlotIndex: target.slotIndex,
+        },
+        { ...meta, cleanup: 'HAND' }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 8.13.3 自由时点执行协战
   const handlePerformAssist = useCallback(
     (hostRoleCardId: string, partnerCardId: string, orbCardInstanceIds?: string[]) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PERFORM_ASSIST',
-        playerId: curMyId,
-        hostRoleCardId,
-        partnerCardId,
-        orbCardInstanceIds,
-      });
+      const { gameState: curState, myHandCards: curHand, resolvedMyUserId: curMyId } = latestRef.current;
+      const hostRole = curState?.publicCards?.[hostRoleCardId];
+      const partnerCard =
+        curHand.find((c) => c.instanceId === partnerCardId) ?? curState?.publicCards?.[partnerCardId];
+      const requiredCost =
+        curState && hostRole && partnerCard
+          ? getAssistActionCostAmount(curState, hostRole, partnerCard, orbCardInstanceIds) ?? 0
+          : 0;
+      const hostDef = hostRole ? findCardByNumberOrId(hostRole.cardNumber || hostRole.cardId) : undefined;
       setAssistHostCardId(null);
-      setSelectedBattlefieldCardId(null);
+      submitPaidActionOrPrompt(
+        {
+          type: 'PERFORM_ASSIST',
+          playerId: curMyId,
+          hostRoleCardId,
+          partnerCardId,
+          orbCardInstanceIds,
+        },
+        {
+          actionSummary: `执行【协战】：${hostDef?.name || hostRole?.cardNumber || '角色'}`,
+          requiredCost,
+          cleanup: 'FIELD',
+        }
+      );
     },
-    [sendAction]
+    [submitPaidActionOrPrompt]
   );
 
   // 10.8 发动非战术【瞬时】能力
   const handleUseInstant = useCallback(
     (cardInstanceId: string) => {
-      const { resolvedMyUserId: curMyId } = latestRef.current;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'USE_INSTANT',
-        playerId: curMyId,
-        cardInstanceId,
-      });
-      setSelectedHandCard(null);
-      setSelectedBattlefieldCardId(null);
+      const {
+        gameState: curState,
+        myHandCards: curHand,
+        usableNonTacticsInstants: curInstants,
+        resolvedMyUserId: curMyId,
+      } = latestRef.current;
+      const nonTacticsOpt = curInstants.find((o) => o.card.instanceId === cardInstanceId);
+      let actionSummary = '发动【瞬时】';
+      let requiredCost = 0;
+      let hasOptionalDiscount = false;
+      let optionalDiscountLabel: string | undefined;
+      if (nonTacticsOpt) {
+        actionSummary = `发动非战术【瞬时】：${nonTacticsOpt.name}`;
+        requiredCost = nonTacticsOpt.costAmount ?? 0;
+      } else {
+        const card =
+          curHand.find((c) => c.instanceId === cardInstanceId) ??
+          curState?.publicCards?.[cardInstanceId];
+        if (card) {
+          const meta = getPlayCardPaymentMeta(card, '使用瞬时');
+          actionSummary = meta.actionSummary;
+          requiredCost = meta.requiredCost;
+          hasOptionalDiscount = Boolean(meta.hasOptionalDiscount);
+          optionalDiscountLabel = meta.optionalDiscountLabel;
+        }
+      }
+      submitPaidActionOrPrompt(
+        {
+          type: 'USE_INSTANT',
+          playerId: curMyId,
+          cardInstanceId,
+        },
+        {
+          actionSummary,
+          requiredCost,
+          hasOptionalDiscount,
+          optionalDiscountLabel,
+          cleanup: 'BOTH',
+        }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   // 防守方宣告阻挡 (7.3.1.c)
@@ -1093,20 +1335,22 @@ export default function GameTabletopPage() {
         // 寻找第一个完全空闲的卡位
         const emptySlot = curSlots.find(isBattlefieldSlotEmpty);
         if (emptySlot !== undefined) {
-          sfx.playCardPlay();
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: curMyId,
-            cardInstanceId: card.instanceId,
-            targetSlotIndex: emptySlot.slotIndex,
-          });
-          setSelectedHandCard(null);
+          const meta = getPlayCardPaymentMeta(card, '召唤登场');
+          submitPaidActionOrPrompt(
+            {
+              type: 'PLAY_CARD',
+              playerId: curMyId,
+              cardInstanceId: card.instanceId,
+              targetSlotIndex: emptySlot.slotIndex,
+            },
+            { ...meta, cleanup: 'HAND' }
+          );
         }
       }
     },
     [
-      sendAction,
-      setSelectedHandCard,
+      getPlayCardPaymentMeta,
+      submitPaidActionOrPrompt,
       handleUseInstant,
       handlePlayTactics,
       handlePlayEquipment,
@@ -1251,24 +1495,39 @@ export default function GameTabletopPage() {
     (payload: {
       targetAscensionCardId?: string;
       targetAscensionCardIds?: string[];
+      extraAscensionCostCardId?: string;
       targetSlotIndex?: number;
       sacrificedCardIds?: string[];
     }) => {
-      const { ascensionModalState: curModalState, resolvedMyUserId: curMyId } = latestRef.current;
+      const {
+        gameState: curState,
+        ascensionModalState: curModalState,
+        resolvedMyUserId: curMyId,
+      } = latestRef.current;
       if (!curModalState) return;
-      sfx.playCardPlay();
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: curMyId,
-        cardInstanceId: curModalState.card.instanceId,
+      const targetIds =
+        payload.targetAscensionCardIds ??
+        (payload.targetAscensionCardId ? [payload.targetAscensionCardId] : []);
+      const targetCards = targetIds
+        .map((id) => curState?.publicCards?.[id])
+        .filter((c): c is CardInstance => Boolean(c));
+      const meta = getPlayCardPaymentMeta(curModalState.card, '升变登场', {
         isAscension: true,
-        ...payload,
+        targetAscensionCards: targetCards,
       });
       setAscensionModalState(null);
-      setSelectedHandCard(null);
-      setSelectedBattlefieldCardId(null);
+      submitPaidActionOrPrompt(
+        {
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId: curModalState.card.instanceId,
+          isAscension: true,
+          ...payload,
+        },
+        { ...meta, cleanup: 'BOTH' }
+      );
     },
-    [sendAction, setSelectedHandCard]
+    [getPlayCardPaymentMeta, submitPaidActionOrPrompt]
   );
 
   const handleCancelTargeting = useCallback(() => {
@@ -1306,8 +1565,10 @@ export default function GameTabletopPage() {
     setUnderneathHostCardId(null);
     setAscensionModalState(null);
     setCostModalState({ isOpen: false, isOpponent: false });
+    setPendingCostPayment(null);
     setIsShortcutsModalOpen(false);
     setIsRuleGuideModalOpen(false);
+    setIsReportIssueModalOpen(false);
     setIsDetailModalOpen(false);
   }, [setSelectedHandCard, clearOrbSelection]);
 
@@ -1341,6 +1602,15 @@ export default function GameTabletopPage() {
 
   const handleCloseRuleGuideModal = useCallback(() => {
     setIsRuleGuideModalOpen(false);
+  }, []);
+
+  const handleOpenReportIssueModal = useCallback(() => {
+    sfx.playClick();
+    setIsReportIssueModalOpen(true);
+  }, []);
+
+  const handleCloseReportIssueModal = useCallback(() => {
+    setIsReportIssueModalOpen(false);
   }, []);
 
   const handleCloseContextMenu = useCallback(() => {
@@ -1621,6 +1891,24 @@ export default function GameTabletopPage() {
 
             <button
               type="button"
+              onClick={handleToggleManualCostSelection}
+              aria-label="切换手选费用支付"
+              aria-pressed={manualCostSelection}
+              title="开启后，支付费用时可手动指定明费或暗费"
+              className={`p-1.5 px-2 border transition-colors flex items-center gap-1 text-hud cursor-pointer ${
+                manualCostSelection
+                  ? 'border-gold-300/70 bg-gold-300/15 text-gold-300 font-semibold'
+                  : 'border-line hover:border-gold-300/60 text-fg-secondary hover:text-fg bg-ink-950'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">
+                手选费用{selectedCostCardIds.length > 0 ? `(${selectedCostCardIds.length})` : ''}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsRuleGuideModalOpen(true)}
               className="p-1.5 px-2 border border-line hover:border-gold-300/60 text-fg-secondary hover:text-fg bg-ink-950 transition-colors flex items-center gap-1 text-hud cursor-pointer"
               title="官方规则手册 / 新手指南 (快捷键: H)"
@@ -1628,6 +1916,17 @@ export default function GameTabletopPage() {
             >
               <BookOpen className="w-3.5 h-3.5 text-gold-300" />
               <span className="hidden sm:inline text-gold-300 font-semibold">规则手册 [H]</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenReportIssueModal}
+              className="p-1.5 px-2 border border-line hover:border-crimson-500/60 text-fg-secondary hover:text-crimson-400 bg-ink-950 transition-colors flex items-center gap-1 text-hud cursor-pointer"
+              title="报告规则问题并复制公开战局诊断摘要"
+              aria-label="报告规则问题"
+            >
+              <Bug className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">报告规则问题</span>
             </button>
 
             <button
@@ -1855,6 +2154,8 @@ export default function GameTabletopPage() {
                 totalCount={myPlayerState.totalCostCount}
                 hiddenCount={myPlayerState.hiddenCostCount}
                 compact={true}
+                manualCostSelection={manualCostSelection}
+                selectedCostCardIds={selectedCostCardIds}
                 onOpenModal={handleOpenMyCostModal}
               />
             </div>
@@ -2124,6 +2425,32 @@ export default function GameTabletopPage() {
                   )}
                 </div>
               </div>
+
+              {/* 窄屏 HUD 便捷操作区：手选费用与报告规则问题 */}
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line">
+                <button
+                  type="button"
+                  onClick={handleToggleManualCostSelection}
+                  aria-pressed={manualCostSelection}
+                  className={`py-1.5 px-2 border text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    manualCostSelection
+                      ? 'border-gold-300/70 bg-gold-300/15 text-gold-300 font-semibold'
+                      : 'border-line bg-ink-950 text-fg-secondary hover:border-gold-300/60 hover:text-fg'
+                  }`}
+                >
+                  <Coins className="w-3.5 h-3.5" />
+                  <span>{manualCostSelection ? '手选费用：开' : '手选费用：关'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenReportIssueModal}
+                  aria-label="在终端中打开报告规则问题"
+                  className="py-1.5 px-2 border border-line bg-ink-950 text-fg-secondary hover:border-crimson-500/60 hover:text-crimson-400 text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Bug className="w-3.5 h-3.5" />
+                  <span>报告规则问题</span>
+                </button>
+              </div>
             </div>
           </aside>
         </div>
@@ -2377,12 +2704,51 @@ export default function GameTabletopPage() {
             : myPlayerState.hiddenCostCount
         }
         isOpponent={costModalState.isOpponent}
+        manualCostSelection={costModalState.isOpponent ? false : manualCostSelection}
+        selectedCostCardIds={costModalState.isOpponent ? undefined : selectedCostCardIds}
+        mustPayHiddenFirst={costModalState.isOpponent ? false : mustPayHiddenFirst}
+        onToggleManualCostSelection={
+          costModalState.isOpponent ? undefined : handleToggleManualCostSelection
+        }
+        onToggleSelectCostCard={
+          costModalState.isOpponent ? undefined : toggleCostCardSelection
+        }
+        onClearCostSelection={
+          costModalState.isOpponent ? undefined : clearCostCardSelection
+        }
         usableInstantCardIds={costModalState.isOpponent ? undefined : usableInstantCardIds}
         abilityOptionsByCardId={costModalState.isOpponent ? undefined : zoneAbilityMap}
         onUseInstant={costModalState.isOpponent ? undefined : handleUseInstant}
         onActivateAbility={costModalState.isOpponent ? undefined : handleCardActivateAbility}
         onInspectCard={setInspectedCard}
       />
+
+      {/* 6.1 手选费用支付确认弹窗 (2.5 / BP03-080) */}
+      <CostPaymentModal
+        isOpen={Boolean(pendingCostPayment)}
+        actionSummary={pendingCostPayment?.actionSummary || ''}
+        requiredCost={pendingCostPayment?.requiredCost ?? 0}
+        hasOptionalDiscount={pendingCostPayment?.hasOptionalDiscount}
+        optionalDiscountLabel={pendingCostPayment?.optionalDiscountLabel}
+        costCards={myCostCards}
+        initialSelectedIds={selectedCostCardIds}
+        mustPayHiddenFirst={mustPayHiddenFirst}
+        onConfirm={handleConfirmCostPayment}
+        onAutoPay={handleAutoPayCostPayment}
+        onClose={handleCloseCostPaymentModal}
+      />
+
+      {/* 6.2 报告规则问题诊断弹窗 */}
+      <ReportRuleIssueModal
+        isOpen={isReportIssueModalOpen}
+        onClose={handleCloseReportIssueModal}
+        gameState={gameState}
+        inspectedCard={freshInspectedCard}
+        combatLogs={combatLogs}
+      />
+
+      {/* 6.3 移动端竖屏横屏游玩建议浮层 */}
+      <LandscapePromptOverlay />
 
       {/* 6.4 角色/辅助机下方卡牌检视与操作弹窗 */}
       <UnderneathCardsModal

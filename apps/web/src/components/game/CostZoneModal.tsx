@@ -4,7 +4,7 @@ import React from 'react';
 import { CardInstance } from '@zhanshuang/shared';
 import { CardView } from './CardView';
 import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
-import { Coins, Moon, Zap, Eye, CheckCircle2 } from 'lucide-react';
+import { Coins, Moon, Zap, Eye, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Button, Dialog } from '@/components/ui';
 import type { ActivatedAbilityOption } from '@/lib/battle-actions';
 
@@ -16,6 +16,12 @@ interface CostZoneModalProps {
   totalCount: number;
   hiddenCount: number;
   isOpponent?: boolean;
+  manualCostSelection?: boolean;
+  selectedCostCardIds?: string[];
+  mustPayHiddenFirst?: boolean;
+  onToggleManualCostSelection?: () => void;
+  onToggleSelectCostCard?: (cardId: string) => void;
+  onClearCostSelection?: () => void;
   usableInstantCardIds?: Set<string>;
   abilityOptionsByCardId?: Record<string, ActivatedAbilityOption[]>;
   onUseInstant?: (cardInstanceId: string) => void;
@@ -31,6 +37,12 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
   totalCount,
   hiddenCount,
   isOpponent = false,
+  manualCostSelection = false,
+  selectedCostCardIds = [],
+  mustPayHiddenFirst = false,
+  onToggleManualCostSelection,
+  onToggleSelectCostCard,
+  onClearCostSelection,
   usableInstantCardIds,
   abilityOptionsByCardId,
   onUseInstant,
@@ -58,7 +70,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
       }
     >
       <div className="flex flex-col gap-4 select-none">
-        {/* 摘要条 */}
+        {/* 摘要条与手选费用控制 */}
         <div className="flex flex-wrap items-center gap-3 px-3 py-2 bg-ink-950 border border-line text-caption">
           <span className="flex items-center gap-1.5 text-teal-400 font-num tabular-nums font-bold">
             <Coins className="w-3.5 h-3.5 text-gold-300" />
@@ -70,10 +82,54 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
               <Moon className="w-3 h-3" /> 暗费 {hiddenCount} 张
             </span>
           )}
-          <span className="text-fg-muted text-hud ml-auto">
-            规则 3.6 · 费用区卡牌每回合重置为竖直可用
-          </span>
+          {!isOpponent && onToggleManualCostSelection && (
+            <div className="flex items-center gap-2 ml-auto flex-wrap">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={manualCostSelection}
+                onClick={onToggleManualCostSelection}
+                className={`px-2.5 py-1 border text-hud font-semibold cursor-pointer transition-colors ${
+                  manualCostSelection
+                    ? 'border-gold-300 bg-gold-300/20 text-gold-300'
+                    : 'border-line bg-ink-900 text-fg-secondary hover:border-line-strong hover:text-fg'
+                }`}
+              >
+                手选费用支付：{manualCostSelection ? '开启' : '关闭'}
+              </button>
+              {manualCostSelection && selectedCostCardIds.length > 0 && (
+                <>
+                  <span className="text-hud font-num text-gold-300">
+                    已预选 {selectedCostCardIds.length} 张
+                  </span>
+                  {onClearCostSelection && (
+                    <button
+                      type="button"
+                      onClick={onClearCostSelection}
+                      className="text-hud text-teal-400 hover:underline cursor-pointer"
+                    >
+                      清空预选
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {isOpponent && (
+            <span className="text-fg-muted text-hud ml-auto">
+              规则 3.6 · 费用区卡牌每回合重置为竖直可用
+            </span>
+          )}
         </div>
+
+        {!isOpponent && mustPayHiddenFirst && (
+          <div className="px-3 py-2 border border-crimson-500/70 bg-crimson-500/10 text-crimson-400 text-caption flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              对方战场存在《人型生物体：男&amp;女》(BP03-080)：当前回合支付费用时若存在暗费，必须优先支付暗费。
+            </span>
+          </div>
+        )}
 
         {/* 卡牌列表 */}
         {cards.length === 0 ? (
@@ -92,13 +148,19 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
               const isHidden = !card.isFaceUp;
               const def = isHidden ? null : findCardByNumberOrId(card.cardNumber || card.cardId);
               const isReady = card.isReady;
+              const isPayable = isHidden || isReady;
+              const isPreselected = !isOpponent && selectedCostCardIds.includes(card.instanceId);
               const abilityOpts =
                 !isHidden && !isOpponent ? abilityOptionsByCardId?.[card.instanceId] ?? [] : [];
 
               return (
                 <div
                   key={card.instanceId}
-                  className="flex flex-col items-center gap-1.5 p-2 border border-line bg-ink-950 hover:border-teal-400/60 transition-colors group"
+                  className={`flex flex-col items-center gap-1.5 p-2 border transition-colors group ${
+                    isPreselected
+                      ? 'border-gold-300 bg-gold-300/10'
+                      : 'border-line bg-ink-950 hover:border-teal-400/60'
+                  }`}
                 >
                   {/* 状态顶标 */}
                   <div className="flex items-center justify-between w-full text-hud px-0.5">
@@ -144,7 +206,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                     )}
                   </div>
 
-                  {/* 底部名称 */}
+                  {/* 底部名称与操作 */}
                   <div className="text-center w-full truncate">
                     {isHidden ? (
                       <span className="text-caption text-steel-300 font-medium">
@@ -158,39 +220,54 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                         <div className="text-hud text-fg-muted font-num">
                           {formatCardType(def?.cardType, def?.isInstant)} · 原费 {def?.cost ?? 0}
                         </div>
-                        {!isOpponent && onUseInstant && usableInstantCardIds?.has(card.instanceId) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onUseInstant(card.instanceId);
-                              onClose();
-                            }}
-                            className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Zap className="w-3 h-3 fill-current" />
-                            <span>发动【瞬时】</span>
-                          </button>
-                        )}
-                        {!isOpponent &&
-                          onActivateAbility &&
-                          abilityOpts.map((opt) => (
-                            <button
-                              key={`cost-act-${card.instanceId}-${opt.abilityIndex}`}
-                              type="button"
-                              disabled={opt.disabled}
-                              title={opt.disabled ? opt.reason : opt.label}
-                              onClick={() => {
-                                onActivateAbility(card, opt.abilityIndex);
-                                onClose();
-                              }}
-                              className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              <Zap className="w-3 h-3 fill-current" />
-                              <span>发动【起】</span>
-                            </button>
-                          ))}
                       </>
                     )}
+                    {!isOpponent && manualCostSelection && isPayable && onToggleSelectCostCard && (
+                      <button
+                        type="button"
+                        aria-pressed={isPreselected}
+                        onClick={() => onToggleSelectCostCard(card.instanceId)}
+                        className={`mt-1.5 w-full px-2 py-1 border text-hud font-semibold cursor-pointer transition-colors ${
+                          isPreselected
+                            ? 'border-gold-300 bg-gold-300 text-ink-950'
+                            : 'border-line bg-ink-900 text-fg-secondary hover:border-gold-300/60 hover:text-gold-300'
+                        }`}
+                      >
+                        {isPreselected ? '已预选支付' : '预选用于支付'}
+                      </button>
+                    )}
+                    {!isHidden && !isOpponent && onUseInstant && usableInstantCardIds?.has(card.instanceId) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUseInstant(card.instanceId);
+                          onClose();
+                        }}
+                        className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Zap className="w-3 h-3 fill-current" />
+                        <span>发动【瞬时】</span>
+                      </button>
+                    )}
+                    {!isHidden &&
+                      !isOpponent &&
+                      onActivateAbility &&
+                      abilityOpts.map((opt) => (
+                        <button
+                          key={`cost-act-${card.instanceId}-${opt.abilityIndex}`}
+                          type="button"
+                          disabled={opt.disabled}
+                          title={opt.disabled ? opt.reason : opt.label}
+                          onClick={() => {
+                            onActivateAbility(card, opt.abilityIndex);
+                            onClose();
+                          }}
+                          className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Zap className="w-3 h-3 fill-current" />
+                          <span>发动【起】</span>
+                        </button>
+                      ))}
                   </div>
                 </div>
               );

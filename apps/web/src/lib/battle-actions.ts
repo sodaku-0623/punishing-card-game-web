@@ -26,6 +26,7 @@ export interface NonTacticsInstantOption {
   name: string;
   sourceLabel: string;
   costLabel: string;
+  costAmount?: number;
 }
 
 export interface AssistPartnerOption {
@@ -56,6 +57,7 @@ export interface ActivatedAbilityOption {
   abilityIndex: number;
   label: string;
   zone: ActivatedAbilityZone;
+  costAmount?: number;
   grantedByEquipmentId?: string;
   hostCardId?: string;
   disabled?: boolean;
@@ -398,6 +400,7 @@ export function getUsableNonTacticsInstants(
             name: def?.name || card.cardNumber,
             sourceLabel: '明费区',
             costLabel: '回牌组底',
+            costAmount: 0,
           });
         }
       }
@@ -421,6 +424,7 @@ export function getUsableNonTacticsInstants(
               name: def?.name || uCard.cardNumber,
               sourceLabel: '露娜下方',
               costLabel: `${cost}费`,
+              costAmount: cost,
             });
           }
         } else if (uCard.cardNumber === 'BP04-007') {
@@ -431,6 +435,7 @@ export function getUsableNonTacticsInstants(
               name: def?.name || uCard.cardNumber,
               sourceLabel: '露娜下方',
               costLabel: '2费',
+              costAmount: 2,
             });
           }
         }
@@ -450,6 +455,7 @@ export function getUsableNonTacticsInstants(
           name: def?.name || card.cardNumber,
           sourceLabel: '手牌',
           costLabel: '消2相邻球',
+          costAmount: 0,
         });
       }
     }
@@ -512,10 +518,20 @@ export function getAssistPartnerCandidates(
   const partnerLine = rulesText.match(/【协战搭档】[：:\s]*([^\n]+)/)?.[1] || '';
   const costLine = rulesText.match(/【(?:协战代价|协战费用)】[：:\s]*([^\n]+)/)?.[1] || '';
 
+  const attachedEquipIds = [
+    hostRoleCard.attachedEquipmentId,
+    ...(hostRoleCard.extraAttachedEquipmentIds ?? []),
+  ].filter((id): id is string => Boolean(id));
+  const hasSt06010Equip = attachedEquipIds.some((eqId) => {
+    const eq = gameState.publicCards?.[eqId];
+    return eq?.cardNumber === 'ST06-010' && !hasLostInherentAbilities(eq, gameState.turnNumber);
+  });
+
   const allowHand = costLine.includes('手牌');
   const allowField = costLine.includes('战场');
   const allowGraveyard =
     costLine.includes('墓地') ||
+    hasSt06010Equip ||
     ['BP04-023', 'BP04-024', 'BP04-025'].includes(hostRoleCard.cardNumber);
 
   const requiredTraits: string[] = [];
@@ -622,20 +638,26 @@ const NON_BATTLEFIELD_ONLY_ACTIVATE_CARDS = new Set<string>([
 ]);
 
 /** 手牌【起】精确映射 */
-const HAND_ACTIVATE_LABELS: Record<string, { label: string; usageKey?: (card: CardInstance, name: string) => string }> = {
-  'BP03-002': { label: '手牌【起】【5费】直接【浮空】' },
-  'BP04-052': { label: '手牌【起】丢弃自身：检索《神寂启示录》出场或抽1' },
+const HAND_ACTIVATE_LABELS: Record<
+  string,
+  { label: string; costAmount?: number; usageKey?: (card: CardInstance, name: string) => string }
+> = {
+  'BP03-002': { label: '手牌【起】【5费】直接【浮空】', costAmount: 5 },
+  'BP04-052': { label: '手牌【起】丢弃自身：检索《神寂启示录》出场或抽1', costAmount: 0 },
   'BP04-053': {
     label: '手牌【起】丢弃自身：破坏<神寂启示录>/<=3<遗忘者>，赋予【速攻】',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:hand_sac_rush`,
   },
   'BP04-054': {
     label: '手牌【起】丢弃自身：自伤1使1张角色【充能+1】',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:hand_self_damage_charge`,
   },
-  'BP04-071': { label: '手牌【起】【2费】直接【浮空】' },
+  'BP04-071': { label: '手牌【起】【2费】直接【浮空】', costAmount: 2 },
   'BP04-077': {
     label: '手牌【起】置入<九龙商会>下方：宿主获得【贯通】',
+    // 条件可变代价 (0 或 2 费，在指定宿主后由引擎步内支付)，留 undefined
     usageKey: () => 'player:BP04-077:act:tuck',
   },
   'BP04-078': {
@@ -646,63 +668,78 @@ const HAND_ACTIVATE_LABELS: Record<string, { label: string; usageKey?: (card: Ca
     label: '手牌【起】置入<九龙商会>下方：宿主获得【充能+1】',
     usageKey: () => 'player:BP04-079:act:tuck',
   },
-  'PR-023': { label: '手牌【起】丢弃自身：可丢弃<万事>/<神寂启示录>冰冻对方<=3费角色' },
+  'PR-023': { label: '手牌【起】丢弃自身：可丢弃<万事>/<神寂启示录>冰冻对方<=3费角色', costAmount: 0 },
   'PR-024': {
     label: '手牌【起】丢弃自身：公开牌组顶4张，1张入墓其余置底',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:hand_mill_top4`,
   },
-  'PR-025': { label: '手牌【起】丢弃自身：可丢弃<21号>/<神寂启示录>使角色 PP+2000' },
-  'PR-036': { label: '手牌【起】丢弃自身：可丢弃<莉莉丝>/<神寂启示录>回合末抽2' },
-  'PR-047': { label: '手牌【起】丢弃自身：检索《冈格尼尔》或重排信号球区' },
+  'PR-025': { label: '手牌【起】丢弃自身：可丢弃<21号>/<神寂启示录>使角色 PP+2000', costAmount: 0 },
+  'PR-036': { label: '手牌【起】丢弃自身：可丢弃<莉莉丝>/<神寂启示录>回合末抽2', costAmount: 0 },
+  'PR-047': { label: '手牌【起】丢弃自身：检索《冈格尼尔》或重排信号球区', costAmount: 0 },
 };
 
 /** 墓地【起】精确映射 */
-const GRAVEYARD_ACTIVATE_LABELS: Record<string, { label: string; usageKey?: (card: CardInstance, name: string) => string }> = {
+const GRAVEYARD_ACTIVATE_LABELS: Record<
+  string,
+  { label: string; costAmount?: number; usageKey?: (card: CardInstance, name: string) => string }
+> = {
   'BP04-050': {
     label: '墓地【起】置底墓地《血契者》/<=6《瘟疫骑士》，该牌回手',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:gy_to_hand`,
   },
   'BP04-051': {
     label: '墓地【起】置底墓地《血契者》/<=5《饥荒骑士》，该牌回手',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:gy_to_hand`,
   },
-  'BP04-053': { label: '墓地【起】【4费】置底墓地<神寂启示录>角色，该牌出场' },
-  'BP04-054': { label: '墓地【起】【4费】置底墓地<神寂启示录>角色，该牌出场' },
-  'PR-023': { label: '墓地【起】【3费】置底墓地<神寂启示录>角色，该牌出场' },
-  'PR-036': { label: '墓地【起】【3费】置底墓地<神寂启示录>角色，该牌出场' },
+  'BP04-053': { label: '墓地【起】【4费】置底墓地<神寂启示录>角色，该牌出场', costAmount: 4 },
+  'BP04-054': { label: '墓地【起】【4费】置底墓地<神寂启示录>角色，该牌出场', costAmount: 4 },
+  'PR-023': { label: '墓地【起】【3费】置底墓地<神寂启示录>角色，该牌出场', costAmount: 3 },
+  'PR-036': { label: '墓地【起】【3费】置底墓地<神寂启示录>角色，该牌出场', costAmount: 3 },
   'PR-039': {
     label: '墓地【起】置底墓地3张<神寂启示录>并送墓战场2张，该牌出场',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:gy_revive_gabriel`,
   },
 };
 
 /** 明费区【起】精确映射（须 `isFaceUp === true`） */
-const COST_ACTIVATE_LABELS: Record<string, string> = {
-  'BP03-045': '明费【起】【5费】《艾拉·万华》>=7张时换人出场',
-  'BP03-046': '明费【起】【5费】《艾拉·万华》>=7张时换人出场',
-  'BP03-047': '明费【起】回牌组底并消2任意球，对方<=3费角色横置入费',
-  'BP03-050': '明费【起】回牌组底，己方《艾拉·万华》PP+2000(可消2球获【速攻】)',
+const COST_ACTIVATE_LABELS: Record<string, { label: string; costAmount: number }> = {
+  'BP03-045': { label: '明费【起】【5费】《艾拉·万华》>=7张时换人出场', costAmount: 5 },
+  'BP03-046': { label: '明费【起】【5费】《艾拉·万华》>=7张时换人出场', costAmount: 5 },
+  'BP03-047': { label: '明费【起】回牌组底并消2任意球，对方<=3费角色横置入费', costAmount: 0 },
+  'BP03-050': { label: '明费【起】回牌组底，己方《艾拉·万华》PP+2000(可消2球获【速攻】)', costAmount: 0 },
 };
 
 /** 信号球区【起】精确映射（须 `isFaceUp === true`） */
-const SIGNAL_ORB_ACTIVATE_LABELS: Record<string, { label: string; usageKey?: (card: CardInstance, name: string) => string }> = {
+const SIGNAL_ORB_ACTIVATE_LABELS: Record<
+  string,
+  { label: string; costAmount: number; usageKey?: (card: CardInstance, name: string) => string }
+> = {
   'BP04-061': {
     label: '信号球【起】【蓝色信号球】将该牌加入手牌',
+    costAmount: 0,
     usageKey: (_c, name) => `player:${name}:act:self`,
   },
 };
 
 /** 角色下方【起】精确映射 */
-const UNDERNEATH_ACTIVATE_LABELS: Record<string, string> = {
-  'BP04-077': '下方【起】【红球+2费】从<九龙商会>下方出场',
-  'BP04-078': '下方【起】【黄球+1费】从<九龙商会>下方出场',
-  'BP04-079': '下方【起】【蓝球】从<九龙商会>下方出场',
+const UNDERNEATH_ACTIVATE_LABELS: Record<string, { label: string; costAmount: number }> = {
+  'BP04-077': { label: '下方【起】【红球+2费】从<九龙商会>下方出场', costAmount: 2 },
+  'BP04-078': { label: '下方【起】【黄球+1费】从<九龙商会>下方出场', costAmount: 1 },
+  'BP04-079': { label: '下方【起】【蓝球】从<九龙商会>下方出场', costAmount: 0 },
 };
 
 /** 兼具非战场与战场【起】的卡牌在战场的精确条目（`abilityIndex: 0`） */
-const BATTLEFIELD_ACTIVATE_OVERRIDES: Record<string, { label: string; usageKey: (card: CardInstance) => string }> = {
+const BATTLEFIELD_ACTIVATE_OVERRIDES: Record<
+  string,
+  { label: string; costAmount?: number; usageKey: (card: CardInstance) => string }
+> = {
   'BP04-071': {
     label: '【起】【回合1】送墓其他《丽芙·极昼》，获【速攻】PP+2000',
+    costAmount: 0,
     usageKey: (c) => `${c.instanceId}:sac_liv_rush`,
   },
   'BP04-077': {
@@ -721,6 +758,23 @@ const BATTLEFIELD_ACTIVATE_OVERRIDES: Record<string, { label: string; usageKey: 
 
 const OWN_ACTIVATE_LINE_RE = /^(?:[晖暮](?:（[^）]+）)?|·\s*\d+张及以上\s*)?(?:【起】|起动)/;
 
+function parseFixedBattlefieldActivateCost(rulesText: string): number | undefined {
+  const lines = rulesText
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => OWN_ACTIVATE_LINE_RE.test(l));
+  if (lines.length === 0) return undefined;
+  const line = lines[0]!;
+  // 只取冒号前的代价部分解析固定费用，避免把「费用为3及以下的角色」误判为代价
+  const colonIdx = line.search(/[：:]/);
+  const costSegment = colonIdx >= 0 ? line.slice(0, colonIdx) : line;
+  if (/X\s*费|改为支付/.test(line)) return undefined;
+  const match = costSegment.match(/(?:\[费用(\d+)\]|【(\d+)费】)/);
+  if (match) {
+    return parseInt(match[1] || match[2] || '0', 10);
+  }
+  return 0;
+}
 function extractConciseActivateLabel(cardNumber: string, rulesText: string): string {
   if (cardNumber === 'BP01-040') {
     return '【起】墓地《帕瓦》置下方 / 【游戏1】消2黄球伤1';
@@ -834,6 +888,7 @@ export function getCardActivatedAbilityOptions(
         abilityIndex: 0,
         label: entry.label,
         zone: 'HAND',
+        ...(entry.costAmount !== undefined ? { costAmount: entry.costAmount } : {}),
         ...(used ? { disabled: true, reason: '该能力本回合已发动过' } : {}),
       },
     ];
@@ -849,6 +904,7 @@ export function getCardActivatedAbilityOptions(
         abilityIndex: 0,
         label: entry.label,
         zone: 'GRAVEYARD',
+        ...(entry.costAmount !== undefined ? { costAmount: entry.costAmount } : {}),
         ...(used ? { disabled: true, reason: '该能力本回合已发动过' } : {}),
       },
     ];
@@ -856,14 +912,15 @@ export function getCardActivatedAbilityOptions(
 
   if (zone === 'COST') {
     if (!card.isFaceUp) return [];
-    const label = COST_ACTIVATE_LABELS[card.cardNumber];
-    if (!label) return [];
+    const entry = COST_ACTIVATE_LABELS[card.cardNumber];
+    if (!entry) return [];
     return [
       {
         sourceCardId: card.instanceId,
         abilityIndex: 0,
-        label,
+        label: entry.label,
         zone: 'COST',
+        costAmount: entry.costAmount,
       },
     ];
   }
@@ -879,14 +936,15 @@ export function getCardActivatedAbilityOptions(
         abilityIndex: 0,
         label: entry.label,
         zone: 'SIGNAL_ORB',
+        costAmount: entry.costAmount,
         ...(used ? { disabled: true, reason: '该能力本回合已发动过' } : {}),
       },
     ];
   }
 
   if (zone === 'UNDERNEATH') {
-    const label = UNDERNEATH_ACTIVATE_LABELS[card.cardNumber];
-    if (!label) return [];
+    const entry = UNDERNEATH_ACTIVATE_LABELS[card.cardNumber];
+    if (!entry) return [];
     if (resolvedHost && resolvedHost.controllerPlayerId !== myUserId) return [];
     const hostNotJiulong = resolvedHost ? !getCardExpandedTraits(resolvedHost).has('九龙商会') : false;
     const noEmptySlot = !mySlots.some(isBattlefieldSlotEmpty);
@@ -899,8 +957,9 @@ export function getCardActivatedAbilityOptions(
       {
         sourceCardId: card.instanceId,
         abilityIndex: 0,
-        label,
+        label: entry.label,
         zone: 'UNDERNEATH',
+        costAmount: entry.costAmount,
         ...(resolvedHost ? { hostCardId: resolvedHost.instanceId } : {}),
         ...(reason ? { disabled: true, reason } : {}),
       },
@@ -925,6 +984,7 @@ export function getCardActivatedAbilityOptions(
         abilityIndex: 0,
         label: '晖【起】信号球最下方回手',
         zone: 'BATTLEFIELD',
+        costAmount: 0,
         ...(tappedReason || radUsed
           ? { disabled: true, reason: tappedReason ?? '该能力本回合已发动过' }
           : {}),
@@ -934,6 +994,7 @@ export function getCardActivatedAbilityOptions(
         abilityIndex: 1,
         label: '暮【起】手牌《比安卡·晖暮》置球底并抽1',
         zone: 'BATTLEFIELD',
+        costAmount: 0,
         ...(tappedReason || duskUsed
           ? { disabled: true, reason: tappedReason ?? '该能力本回合已发动过' }
           : {}),
@@ -947,6 +1008,7 @@ export function getCardActivatedAbilityOptions(
       abilityIndex: 0,
       label: ov.label,
       zone: 'BATTLEFIELD',
+      ...(ov.costAmount !== undefined ? { costAmount: ov.costAmount } : {}),
       ...(used ? { disabled: true, reason: '该能力本回合已发动过' } : {}),
     });
   } else if (
@@ -961,11 +1023,13 @@ export function getCardActivatedAbilityOptions(
       .split('\n')
       .some((line) => OWN_ACTIVATE_LINE_RE.test(line.trim()) && line.includes('【回合1】'));
     const used = isOnce && isUsageExhausted(card.instanceId);
+    const parsedCost = parseFixedBattlefieldActivateCost(def.rulesText);
     results.push({
       sourceCardId: card.instanceId,
       abilityIndex: 0,
       label: extractConciseActivateLabel(card.cardNumber, def.rulesText),
       zone: 'BATTLEFIELD',
+      ...(parsedCost !== undefined ? { costAmount: parsedCost } : {}),
       ...(used ? { disabled: true, reason: '该能力本回合已发动过' } : {}),
     });
   }
@@ -996,6 +1060,7 @@ export function getCardActivatedAbilityOptions(
           abilityIndex: hostOwnCount + grantedIdx,
           label: '【夜煌—小太刀】选择1张信号球视为【蓝色信号球】',
           zone: 'BATTLEFIELD',
+          costAmount: 0,
           grantedByEquipmentId: eq.instanceId,
           ...(used ? { disabled: true, reason: '该装备赋予能力本回合已发动过' } : {}),
         });
@@ -2360,4 +2425,191 @@ export function isHandCardLegalToPlay(
   // 3b. 升变出场判定
   const ascPlan = getAscensionPlan(gameState, myUserId, card);
   return Boolean(ascPlan && ascPlan.canAscend);
+}
+
+// ==================== 2.5 手选费用支付与 BP03-080 校验 ====================
+
+const ASSIST_ZONE_MAP: Record<string, CardInstance['zone']> = {
+  手牌: 'HAND',
+  战场: 'BATTLEFIELD',
+  墓地: 'GRAVEYARD',
+  牌组: 'DECK',
+};
+
+/**
+ * 解析指定协战宿主与搭档在当前选择下需要支付的费用数值（0 / 固定正数 / 无法确定时 undefined）
+ */
+export function getAssistActionCostAmount(
+  gameState: PublicGameState,
+  hostRole: CardInstance,
+  partnerCard: CardInstance,
+  orbCardInstanceIds?: string[]
+): number | undefined {
+  if (orbCardInstanceIds && orbCardInstanceIds.length > 0) return 0;
+  const hostDef = findCardByNumberOrId(hostRole.cardNumber || hostRole.cardId);
+  const rulesText = hostDef?.rulesText || '';
+  const costLine = rulesText.match(/【(?:协战代价|协战费用)】[：:\s]*([^\n]+)/)?.[1] || '';
+
+  for (const rawClause of costLine.split('/').map((s) => s.trim()).filter(Boolean)) {
+    const zoneMatch = rawClause.match(/^(战场|手牌|墓地|牌组)[【\[]([^】\]]+)[】\]]/);
+    if (!zoneMatch) continue;
+    const zone = ASSIST_ZONE_MAP[zoneMatch[1]!];
+    if (zone !== partnerCard.zone) continue;
+    const inner = zoneMatch[2]!.trim();
+    const feeMatch = inner.match(/(?:费用\s*(\d+)|(\d+)\s*费)/);
+    if (feeMatch) {
+      return parseInt(feeMatch[1] ?? feeMatch[2]!, 10);
+    }
+    if (inner.includes('信号球')) return 0;
+  }
+
+  // ST06-010 阿斯特莉亚：装备给《亚里莎·回音》时允许从墓地支付 2 费协战
+  if (partnerCard.zone === 'GRAVEYARD') {
+    const eqIds = [
+      hostRole.attachedEquipmentId,
+      ...(hostRole.extraAttachedEquipmentIds ?? []),
+    ].filter((id): id is string => Boolean(id));
+    const hasSt06010 = eqIds.some((id) => {
+      const eq = gameState.publicCards?.[id];
+      return eq?.cardNumber === 'ST06-010' && !hasLostInherentAbilities(eq, gameState.turnNumber);
+    });
+    if (hasSt06010) return 2;
+    if (['BP04-023', 'BP04-024', 'BP04-025'].includes(hostRole.cardNumber)) return 0;
+  }
+
+  return undefined;
+}
+
+/**
+ * 检查对方战场是否存在未失能的《人型生物体：男&女》(BP03-080)，且当前处于我方回合（需优先支付暗费）
+ */
+export function isOpponentBP03080Active(
+  gameState: PublicGameState,
+  myUserId: string
+): boolean {
+  if (gameState.activePlayerId !== myUserId) return false;
+  const oppId = getOpponentPlayerId(gameState, myUserId);
+  if (!oppId) return false;
+  const publicCards = gameState.publicCards || {};
+  for (const slot of gameState.battlefields?.[oppId] || []) {
+    const occ = getSlotOccupancy(slot, publicCards);
+    const card = occ.kind === 'ROLE' ? occ.card : undefined;
+    if (
+      card &&
+      normalizeCoreCardNumber(card.cardNumber) === 'BP03-080' &&
+      !hasLostInherentAbilities(card, gameState.turnNumber)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface ManualCostValidationResult {
+  valid: boolean;
+  reason?: string;
+  availableHiddenCount: number;
+  selectedHiddenCount: number;
+  selectedOpenCount: number;
+  minHiddenRequired: number;
+}
+
+/**
+ * 校验玩家手选支付的费用区卡牌集合是否合法（对齐引擎 `engine.ts` `payCost` 与 `BP03-080` 暗费优先约束）
+ */
+export function validateManualCostSelection(
+  costCards: CardInstance[],
+  requiredCost: number,
+  selectedIds: string[],
+  mustPayHiddenFirst: boolean
+): ManualCostValidationResult {
+  const availableHiddenCount = costCards.filter((c) => !c.isFaceUp).length;
+  const minHiddenRequired = mustPayHiddenFirst
+    ? Math.min(Math.max(0, requiredCost), availableHiddenCount)
+    : 0;
+
+  if (requiredCost <= 0) {
+    return {
+      valid: selectedIds.length === 0,
+      availableHiddenCount,
+      selectedHiddenCount: 0,
+      selectedOpenCount: 0,
+      minHiddenRequired: 0,
+    };
+  }
+
+  const cardById = new Map(costCards.map((c) => [c.instanceId, c]));
+  const uniqueIds = Array.from(new Set(selectedIds));
+  const chosenCards: CardInstance[] = [];
+  for (const id of uniqueIds) {
+    const card = cardById.get(id);
+    if (!card) {
+      return {
+        valid: false,
+        reason: '所选费用卡不在当前费用区',
+        availableHiddenCount,
+        selectedHiddenCount: 0,
+        selectedOpenCount: 0,
+        minHiddenRequired,
+      };
+    }
+    if (card.isFaceUp && !card.isReady) {
+      return {
+        valid: false,
+        reason: '已横置的明费无法再次用于支付费用',
+        availableHiddenCount,
+        selectedHiddenCount: 0,
+        selectedOpenCount: 0,
+        minHiddenRequired,
+      };
+    }
+    chosenCards.push(card);
+  }
+
+  const selectedHiddenCount = chosenCards.filter((c) => !c.isFaceUp).length;
+  const selectedOpenCount = chosenCards.filter((c) => c.isFaceUp).length;
+
+  if (uniqueIds.length !== selectedIds.length) {
+    return {
+      valid: false,
+      reason: '不能重复选择同一张费用卡',
+      availableHiddenCount,
+      selectedHiddenCount,
+      selectedOpenCount,
+      minHiddenRequired,
+    };
+  }
+
+  if (chosenCards.length !== requiredCost) {
+    return {
+      valid: false,
+      reason:
+        chosenCards.length < requiredCost
+          ? `还需再选择 ${requiredCost - chosenCards.length} 张费用卡`
+          : `最多只能选择 ${requiredCost} 张费用卡`,
+      availableHiddenCount,
+      selectedHiddenCount,
+      selectedOpenCount,
+      minHiddenRequired,
+    };
+  }
+
+  if (mustPayHiddenFirst && selectedHiddenCount < minHiddenRequired) {
+    return {
+      valid: false,
+      reason: `对方《人型生物体：男&女》(BP03-080) 生效中：必须优先支付至少 ${minHiddenRequired} 张暗费`,
+      availableHiddenCount,
+      selectedHiddenCount,
+      selectedOpenCount,
+      minHiddenRequired,
+    };
+  }
+
+  return {
+    valid: true,
+    availableHiddenCount,
+    selectedHiddenCount,
+    selectedOpenCount,
+    minHiddenRequired,
+  };
 }

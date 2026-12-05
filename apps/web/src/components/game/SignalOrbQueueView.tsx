@@ -30,6 +30,29 @@ interface SignalOrbQueueViewProps {
 
 const ORB_HOTKEYS = ['Q', 'W', 'E', 'R', 'T', 'Y'] as const;
 
+export type OrbClickDecision =
+  | { kind: 'TOGGLE_SELECT'; orbId: string }
+  | { kind: 'INSPECT'; card: CardInstance }
+  | { kind: 'NONE' };
+
+/**
+ * 决定信号球点击行为：
+ * 对战己方且提供 `onToggleSelectOrb` 且可消除时切换选球；其余只读/不可消除场景若正面且存在实卡则回退检视详情。
+ */
+export function resolveOrbClickDecision(
+  orb: Pick<OrbDisplayInfo, 'instanceId' | 'isEliminatable' | 'isFaceUp'>,
+  rawOrb: CardInstance | undefined,
+  options: { isOpponent: boolean; canToggleSelect: boolean }
+): OrbClickDecision {
+  if (!options.isOpponent && orb.isEliminatable && options.canToggleSelect) {
+    return { kind: 'TOGGLE_SELECT', orbId: orb.instanceId };
+  }
+  if (orb.isFaceUp && rawOrb) {
+    return { kind: 'INSPECT', card: rawOrb };
+  }
+  return { kind: 'NONE' };
+}
+
 export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(({
   orbs,
   selectedOrbIds,
@@ -124,14 +147,15 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
   }
 
   function handleOrbClick(orb: OrbDisplayInfo) {
-    const rawOrb = orbs[orb.index];
-    if (isOpponent || !orb.isEliminatable) {
-      if (orb.isFaceUp && rawOrb) {
-        onInspectCard?.(rawOrb);
-      }
-      return;
+    const decision = resolveOrbClickDecision(orb, orbs[orb.index], {
+      isOpponent,
+      canToggleSelect: Boolean(onToggleSelectOrb),
+    });
+    if (decision.kind === 'TOGGLE_SELECT') {
+      onToggleSelectOrb?.(decision.orbId);
+    } else if (decision.kind === 'INSPECT') {
+      onInspectCard?.(decision.card);
     }
-    onToggleSelectOrb?.(orb.instanceId);
   }
 
   if (compact) {
@@ -145,27 +169,42 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
           </span>
           <div className="flex items-center gap-1.5 text-hud font-num tabular-nums">
             <span
-              className={`px-1 flex items-center gap-1 ${
-                counts.red >= 3 ? 'text-orb-red font-bold' : 'text-fg-muted'
+              aria-label={`红球 ${counts.red} 个`}
+              title={`红球 (R)：${counts.red}`}
+              className={`px-1 flex items-center gap-1 border ${
+                counts.red >= 3
+                  ? 'border-orb-red/70 bg-orb-red/15 text-orb-red font-bold'
+                  : 'border-line bg-ink-950 text-fg-muted'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-orb-red" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-orb-red shrink-0" />
+              <span aria-hidden="true" className="font-display font-bold text-orb-red">R</span>
               <span>{counts.red}</span>
             </span>
             <span
-              className={`px-1 flex items-center gap-1 ${
-                counts.blue >= 3 ? 'text-orb-blue font-bold' : 'text-fg-muted'
+              aria-label={`蓝球 ${counts.blue} 个`}
+              title={`蓝球 (B)：${counts.blue}`}
+              className={`px-1 flex items-center gap-1 border ${
+                counts.blue >= 3
+                  ? 'border-orb-blue/70 bg-orb-blue/15 text-orb-blue font-bold'
+                  : 'border-line bg-ink-950 text-fg-muted'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-orb-blue" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 bg-orb-blue shrink-0" />
+              <span aria-hidden="true" className="font-display font-bold text-orb-blue">B</span>
               <span>{counts.blue}</span>
             </span>
             <span
-              className={`px-1 flex items-center gap-1 ${
-                counts.yellow >= 3 ? 'text-orb-yellow font-bold' : 'text-fg-muted'
+              aria-label={`黄球 ${counts.yellow} 个`}
+              title={`黄球 (Y)：${counts.yellow}`}
+              className={`px-1 flex items-center gap-1 border ${
+                counts.yellow >= 3
+                  ? 'border-orb-yellow/70 bg-orb-yellow/15 text-orb-yellow font-bold'
+                  : 'border-line bg-ink-950 text-fg-muted'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-orb-yellow" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-orb-yellow shrink-0" />
+              <span aria-hidden="true" className="font-display font-bold text-orb-yellow">Y</span>
               <span>{counts.yellow}</span>
             </span>
           </div>
@@ -182,7 +221,8 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
               const isPartOfAvailableTriple =
                 availableTriple?.orbIds.includes(orb.instanceId);
               const buttonDisabled =
-                (!onInspectCard || !orb.isFaceUp) && (isOpponent || !orb.isEliminatable);
+                (!onInspectCard || !orb.isFaceUp) &&
+                (isOpponent || !orb.isEliminatable || !onToggleSelectOrb);
 
               return (
                 <div
@@ -352,7 +392,8 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
             const isPartOfAvailableTriple =
               availableTriple?.orbIds.includes(orb.instanceId);
             const buttonDisabled =
-              (!onInspectCard || !orb.isFaceUp) && (isOpponent || !orb.isEliminatable);
+              (!onInspectCard || !orb.isFaceUp) &&
+              (isOpponent || !orb.isEliminatable || !onToggleSelectOrb);
 
             return (
               <div

@@ -592,6 +592,43 @@ export class GameEngine {
   private lastPayCostHiddenCount = 0;
 
   /**
+   * 检查对方战场是否存在未失能的《人型生物体：男&女》(BP03-080)，我方回合须优先支付暗费
+   */
+  private mustPayHiddenCostFirst(playerId: string): boolean {
+    if (this.state.activePlayerId !== playerId) return false;
+    const oppId = this.getOpponentId(playerId);
+    return this.fieldMgr.getSlots(oppId).some((s) => {
+      const rid = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
+      const rc = rid ? this.state.cards[rid] : undefined;
+      return Boolean(
+        rc &&
+          rc.cardNumber === 'BP03-080' &&
+          !this.continuousEffects.hasLostInherentAbilities(rc.instanceId)
+      );
+    });
+  }
+
+  /**
+   * 按可选减费后的实付费用截取手选费用卡牌 ID；受 BP03-080 约束时先将暗费按原序置于前方再截取
+   */
+  private sliceSelectedCostIdsForFinalCost(
+    playerId: string,
+    finalCost: number,
+    rawIds?: string[]
+  ): string[] | undefined {
+    if (!rawIds || finalCost <= 0) return undefined;
+    if (rawIds.length <= finalCost) return rawIds;
+    const isOwnedHiddenCost = (id: string) => {
+      const c = this.state.cards[id];
+      return Boolean(c && c.controllerPlayerId === playerId && c.zone === 'COST' && !c.isFaceUp);
+    };
+    const ordered = this.mustPayHiddenCostFirst(playerId)
+      ? [...rawIds.filter(isOwnedHiddenCost), ...rawIds.filter((id) => !isOwnedHiddenCost(id))]
+      : rawIds;
+    return ordered.slice(0, finalCost);
+  }
+
+  /**
    * 通用扣除费用逻辑 (3.6.5.a；2.5 支持玩家自选；含 BP03-080 对方回合必须优先支付暗费)
    */
   payCost(playerId: string, costToPay: number, selectedCostCardIds?: string[]): boolean {
@@ -603,18 +640,7 @@ export class GameEngine {
     }
 
     const costZoneCards = this.zoneMgr.getCardsInZone(playerId, 'COST');
-    const oppId = this.getOpponentId(playerId);
-    const mustPayHiddenFirst =
-      this.state.activePlayerId === playerId &&
-      this.fieldMgr.getSlots(oppId).some((s) => {
-        const rid = getSlotRoleId(this.state, s, this.continuousEffects, this.cardDb);
-        const rc = rid ? this.state.cards[rid] : undefined;
-        return Boolean(
-          rc &&
-            rc.cardNumber === 'BP03-080' &&
-            !this.continuousEffects.hasLostInherentAbilities(rc.instanceId)
-        );
-      });
+    const mustPayHiddenFirst = this.mustPayHiddenCostFirst(playerId);
 
     if (selectedCostCardIds !== undefined) {
       if (selectedCostCardIds.length !== costToPay || new Set(selectedCostCardIds).size !== costToPay) {
@@ -2282,12 +2308,11 @@ export class GameEngine {
               : Math.max(0, meta.baseCostToPay - meta.sacrificedCostValue);
         }
       }
-      const selectedCostIds =
-        meta.costCardInstanceIds && finalCost > 0
-          ? meta.costCardInstanceIds.length >= finalCost
-            ? meta.costCardInstanceIds.slice(0, finalCost)
-            : meta.costCardInstanceIds
-          : undefined;
+      const selectedCostIds = this.sliceSelectedCostIdsForFinalCost(
+        action.playerId,
+        finalCost,
+        meta.costCardInstanceIds
+      );
       if (!this.payCost(action.playerId, finalCost, selectedCostIds)) {
         const avail = player.availableOpenCostCount + player.hiddenCostCount;
         return { success: false, error: `费用不足，需要 ${finalCost} 费，当前可用 ${avail}` };
@@ -2356,12 +2381,11 @@ export class GameEngine {
         }
       }
       const finalCost = Math.max(0, meta.baseCostToPay - discardedCount * meta.discountPerCard);
-      const selectedCostIds =
-        meta.costCardInstanceIds && finalCost > 0
-          ? meta.costCardInstanceIds.length >= finalCost
-            ? meta.costCardInstanceIds.slice(0, finalCost)
-            : meta.costCardInstanceIds
-          : undefined;
+      const selectedCostIds = this.sliceSelectedCostIdsForFinalCost(
+        action.playerId,
+        finalCost,
+        meta.costCardInstanceIds
+      );
       if (!this.payCost(action.playerId, finalCost, selectedCostIds)) {
         const avail = player.availableOpenCostCount + player.hiddenCostCount;
         return { success: false, error: `费用不足，需要 ${finalCost} 费，当前可用 ${avail}` };

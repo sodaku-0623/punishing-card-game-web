@@ -625,6 +625,34 @@ export class RoomDO extends DurableObject<Env> {
         }
       }
 
+      const parseSeatDeck = (seatIndex: number): ResolvedDeck | null => {
+        const rawDeck = seat(seatIndex)?.deckJson;
+        if (!rawDeck) return null;
+        try {
+          return JSON.parse(rawDeck) as ResolvedDeck;
+        } catch {
+          return null;
+        }
+      };
+      const deck1 = parseSeatDeck(0);
+      const deck2 = parseSeatDeck(1);
+      const replayPlayers = [
+        {
+          userId: seat(0)?.userId ?? playerIds[0],
+          deckId: seat(0)?.deckId ?? '',
+          seatOrder: 0,
+          ...(deck1?.cardNumbers ? { deckCardNumbers: deck1.cardNumbers } : {}),
+          ...(deck1?.imageUrls ? { deckCardImageUrls: deck1.imageUrls } : {}),
+        },
+        {
+          userId: seat(1)?.userId ?? playerIds[1],
+          deckId: seat(1)?.deckId ?? '',
+          seatOrder: 1,
+          ...(deck2?.cardNumbers ? { deckCardNumbers: deck2.cardNumbers } : {}),
+          ...(deck2?.imageUrls ? { deckCardImageUrls: deck2.imageUrls } : {}),
+        },
+      ];
+
       await initializeDatabase(this.env.DB, this.env.ADMIN_PASSWORD);
       await this.env.DB.prepare(
         `INSERT OR REPLACE INTO matches (id, room_id, rng_seed, player1_id, player2_id, player1_deck_id, player2_deck_id,
@@ -645,7 +673,7 @@ export class RoomDO extends DurableObject<Env> {
           state.turnNumber,
           session.startedAt,
           Date.now(),
-          JSON.stringify({ actions, events })
+          JSON.stringify({ players: replayPlayers, actions, events })
         )
         .run();
     } catch (err) {

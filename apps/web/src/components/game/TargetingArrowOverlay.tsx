@@ -225,9 +225,9 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = React
           </filter>
 
           <linearGradient id="pgr-laser-gradient" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#ED1212" stopOpacity="0.45" />
-            <stop offset="55%" stopColor="#FF4D4D" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="1" />
+            <stop offset="0%" stopColor="var(--color-crimson-500)" stopOpacity="0.45" />
+            <stop offset="55%" stopColor="var(--color-crimson-400)" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="var(--color-fg)" stopOpacity="1" />
           </linearGradient>
         </defs>
 
@@ -235,7 +235,7 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = React
         <path
           d={pathD}
           fill="none"
-          stroke={isLocked ? '#ED1212' : '#FF4D4D'}
+          stroke={isLocked ? 'var(--color-crimson-500)' : 'var(--color-crimson-400)'}
           strokeWidth={isLocked ? 7 : 5}
           strokeOpacity={isLocked ? 0.55 : 0.3}
           strokeLinecap="square"
@@ -259,20 +259,20 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = React
           y={startY - 5}
           width="10"
           height="10"
-          fill="#ED1212"
+          fill="var(--color-crimson-500)"
           fillOpacity="0.35"
-          stroke="#FFFFFF"
+          stroke="var(--color-fg)"
           strokeWidth="1.5"
           transform={`rotate(45 ${startX} ${startY})`}
         />
-        <circle cx={startX} cy={startY} r="2.5" fill="#FFFFFF" />
+        <circle cx={startX} cy={startY} r="2.5" fill="var(--color-fg)" />
 
         {/* 终点尖锐箭头 */}
         <g transform={`translate(${endX}, ${endY}) rotate(${angleDeg})`}>
           <path
             d="M -18 -9 L 0 0 L -18 9 L -12 0 Z"
-            fill={isLocked ? '#FFFFFF' : '#ED1212'}
-            stroke="#ED1212"
+            fill={isLocked ? 'var(--color-fg)' : 'var(--color-crimson-500)'}
+            stroke="var(--color-crimson-500)"
             strokeWidth="1.5"
             filter="url(#pgr-glow-crimson)"
           />
