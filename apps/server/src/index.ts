@@ -108,11 +108,37 @@ const port = Number(process.env.PORT) || 4000;
 const host = process.env.HOST || '0.0.0.0';
 
 async function bootstrap() {
-  const { fastify } = await createServerApp({
+  const { fastify, io, storageDriver } = await createServerApp({
     corsOrigin: process.env.CORS_ORIGIN || '*',
   });
 
+  let shuttingDown = false;
+  const gracefulShutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`\n🛑 收到 ${signal} 信号，正在安全关闭服务器并释放存储连接...`);
+    try {
+      io.close();
+      await fastify.close();
+      console.log('✅ 服务器已安全关闭。');
+      process.exit(0);
+    } catch (err) {
+      console.error('关闭服务器时发生异常:', err);
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGINT', () => {
+    void gracefulShutdown('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    void gracefulShutdown('SIGTERM');
+  });
+
   await fastify.listen({ port, host });
+  console.log(
+    `💾 当前存储驱动: ${storageDriver} (${storageDriver === 'prisma' ? 'PostgreSQL / Prisma 持久化' : '内存存储'})`
+  );
   console.log(`🚀 《战双帕弥什 卡牌对战》权威游戏服务器运行在 http://${host}:${port}`);
 }
 

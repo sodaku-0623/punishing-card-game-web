@@ -11,17 +11,19 @@ import {
   IGameRepository,
   ICardRepository,
   IUserRepository,
-  MemoryRoomRepository,
   MemoryDeckRepository,
-  MemoryGameRepository,
-  MemoryCardRepository,
-  MemoryUserRepository,
   OFFICIAL_SEED_CARDS,
   CardCreateInput,
   Role,
 } from '@zhanshuang/database';
 import { RoomManager } from './services/room-manager.js';
 import { GameSessionManager } from './services/game-session-manager.js';
+import {
+  createRepositoriesFromEnv,
+  ActiveStorageDriver,
+  StorageDriver,
+  PrismaClientLike,
+} from './services/storage.js';
 import { setupSocketGateway, MAX_SOCKET_BUFFER_BYTES } from './socket/gateway.js';
 import {
   validateDeck,
@@ -381,23 +383,29 @@ function validateCardUpdateInput(
   };
 }
 
+export interface CreateServerAppOptions {
+  roomRepo?: IRoomRepository;
+  cardRepo?: ICardRepository;
+  deckRepo?: IDeckRepository;
+  gameRepo?: IGameRepository;
+  userRepo?: IUserRepository;
+  storageDriver?: StorageDriver;
+  databaseUrl?: string;
+  prismaClientFactory?: (databaseUrl: string) => Promise<PrismaClientLike> | PrismaClientLike;
+  corsOrigin?: string;
+  jwtSecret?: string;
+}
+
 export interface AppComponents {
   fastify: FastifyInstance;
   io: SocketIOServer<ClientToServerEvents, ServerToClientEvents>;
   roomMgr: RoomManager;
   gameSessionMgr: GameSessionManager;
   userRepo: IUserRepository;
+  storageDriver: ActiveStorageDriver;
 }
 
-export async function createServerApp(options?: {
-  roomRepo?: IRoomRepository;
-  cardRepo?: ICardRepository;
-  deckRepo?: IDeckRepository;
-  gameRepo?: IGameRepository;
-  userRepo?: IUserRepository;
-  corsOrigin?: string;
-  jwtSecret?: string;
-}): Promise<AppComponents> {
+export async function createServerApp(options?: CreateServerAppOptions): Promise<AppComponents> {
   const fastify = Fastify({ logger: false, bodyLimit: 256 * 1024 });
 
   fastify.setErrorHandler((err, _req, reply) => {
@@ -471,46 +479,85 @@ export async function createServerApp(options?: {
     return { status: 'ok', service: 'zhanshuang-server', timestamp: Date.now() };
   });
 
-  const cardRepo = options?.cardRepo ?? new MemoryCardRepository();
-  if (!options?.cardRepo) {
-    await cardRepo.batchImport(OFFICIAL_SEED_CARDS);
+  const allReposProvided = Boolean(
+    options?.cardRepo &&
+      options?.deckRepo &&
+      options?.roomRepo &&
+      options?.gameRepo &&
+      options?.userRepo
+  );
+  const storage = allReposProvided
+    ? null
+    : await createRepositoriesFromEnv({
+        storageDriver: options?.storageDriver,
+        databaseUrl: options?.databaseUrl,
+        prismaClientFactory: options?.prismaClientFactory,
+      });
+
+  const storageDriver: ActiveStorageDriver = storage?.driver ?? 'memory';
+  if (storage) {
+    fastify.addHook('onClose', async () => {
+      await storage.disconnect();
+    });
   }
 
-  const roomRepo = options?.roomRepo ?? new MemoryRoomRepository();
-  const deckRepo = options?.deckRepo ?? new MemoryDeckRepository(cardRepo);
-  const gameRepo = options?.gameRepo ?? new MemoryGameRepository();
-  const userRepo = options?.userRepo ?? new MemoryUserRepository();
+  let cardRepo: ICardRepository;
+  let roomRepo: IRoomRepository;
+  let deckRepo: IDeckRepository;
+  let gameRepo: IGameRepository;
+  let userRepo: IUserRepository;
 
-  // 预置默认管理员账号 (admin，密码见 ADMIN_PASSWORD) 与默认玩家账号
-  const defaultAdmin = await userRepo.findByUsername('admin');
-  if (!defaultAdmin) {
-    await userRepo.create('admin', await hashPassword(resolveDefaultAdminPassword()), '总指挥·管理员', Role.ADMIN);
-  }
-  // 演示玩家账号仅在非生产环境预置
-  const defaultPlayer = process.env.NODE_ENV === 'production' ? true : await userRepo.findByUsername('player1');
-  if (!defaultPlayer) {
-    await userRepo.create('player1', await hashPassword('123456'), '灰鸦指挥官·爱丽丝', Role.USER);
-  }
+  try {
+    cardRepo = options?.cardRepo ?? storage!.cardRepo;
+    if (!options?.cardRepo) {
+      await cardRepo.batchImport(OFFICIAL_SEED_CARDS);
+    }
 
-  // 统一从 @zhanshuang/game-rules 的 OFFICIAL_STARTER_DECKS 种入官方预组卡组
-  const allCards = await cardRepo.findMany({ take: 10000 });
-  const cardMap: Record<string, string> = {};
-  for (const c of allCards.cards) {
-    cardMap[c.cardNumber] = c.id;
-  }
+    roomRepo = options?.roomRepo ?? storage!.roomRepo;
+    deckRepo =
+      options?.deckRepo ??
+      (options?.cardRepo && storageDriver === 'memory'
+        ? new MemoryDeckRepository(cardRepo)
+        : storage!.deckRepo);
+    gameRepo = options?.gameRepo ?? storage!.gameRepo;
+    userRepo = options?.userRepo ?? storage!.userRepo;
 
-  for (const starter of OFFICIAL_STARTER_DECKS) {
-    const existing = await deckRepo.findById(starter.id);
-    const deck = existing ?? (await deckRepo.create('system', starter.name, starter.description, starter.id));
-    const seedCards = starter.cards
-      .map((c) => {
-        const resolvedCardId = cardMap[c.cardNumber];
-        return resolvedCardId
-          ? { cardId: resolvedCardId, count: c.count, imageUrl: c.imageUrl }
-          : null;
-      })
-      .filter((c): c is { cardId: string; count: number; imageUrl: string } => c !== null);
-    await deckRepo.setCards(deck.id, seedCards, true);
+    // 预置默认管理员账号 (admin，密码见 ADMIN_PASSWORD) 与默认玩家账号
+    const defaultAdmin = await userRepo.findByUsername('admin');
+    if (!defaultAdmin) {
+      await userRepo.create('admin', await hashPassword(resolveDefaultAdminPassword()), '总指挥·管理员', Role.ADMIN);
+    }
+    // 演示玩家账号仅在非生产环境预置
+    const defaultPlayer = process.env.NODE_ENV === 'production' ? true : await userRepo.findByUsername('player1');
+    if (!defaultPlayer) {
+      await userRepo.create('player1', await hashPassword('123456'), '灰鸦指挥官·爱丽丝', Role.USER);
+    }
+
+    // 统一从 @zhanshuang/game-rules 的 OFFICIAL_STARTER_DECKS 种入官方预组卡组
+    const allCards = await cardRepo.findMany({ take: 10000 });
+    const cardMap: Record<string, string> = {};
+    for (const c of allCards.cards) {
+      cardMap[c.cardNumber] = c.id;
+    }
+
+    for (const starter of OFFICIAL_STARTER_DECKS) {
+      const existing = await deckRepo.findById(starter.id);
+      const deck = existing ?? (await deckRepo.create('system', starter.name, starter.description, starter.id));
+      const seedCards = starter.cards
+        .map((c) => {
+          const resolvedCardId = cardMap[c.cardNumber];
+          return resolvedCardId
+            ? { cardId: resolvedCardId, count: c.count, imageUrl: c.imageUrl }
+            : null;
+        })
+        .filter((c): c is { cardId: string; count: number; imageUrl: string } => c !== null);
+      await deckRepo.setCards(deck.id, seedCards, true);
+    }
+  } catch (err) {
+    if (storage) {
+      await storage.disconnect().catch(() => {});
+    }
+    throw err;
   }
 
   const roomMgr = new RoomManager(roomRepo, deckRepo, cardRepo);
@@ -1240,5 +1287,5 @@ export async function createServerApp(options?: {
     isRegisteredUserId: async (id) => !!(await userRepo.findById(id)),
   });
 
-  return { fastify, io, roomMgr, gameSessionMgr, userRepo };
+  return { fastify, io, roomMgr, gameSessionMgr, userRepo, storageDriver };
 }

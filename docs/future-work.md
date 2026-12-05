@@ -1,6 +1,6 @@
 # 后续工作 (Future Work)
 
-> 更新于 2026-12-05（Stage 0 ~ Stage 5B 已完成），基于 [2026-11 全项目深度审计报告](review/2026-11-full-audit.md) 整合重构，承接 [规则引擎内核审查报告](review/2026-10-engine-review.md) 与 [综合审查报告](review/2026-10-comprehensive-review.md)。
+> 更新于 2026-12-05（Stage 0 ~ Stage 5B 与 Stage 5C-1 已完成），基于 [2026-11 全项目深度审计报告](review/2026-11-full-audit.md) 整合重构，承接 [规则引擎内核审查报告](review/2026-10-engine-review.md) 与 [综合审查报告](review/2026-10-comprehensive-review.md)。
 > 规则条款编号均指向 [规则整理](rules/rule-specification.md)。
 
 ---
@@ -48,13 +48,14 @@
 | Stage 5A-1：规则条款与全量 71 条官方 Q&A 真打覆盖、脱敏与 SBA 9.5.3/9.5.4 加固、旧测试清理 | #54 |
 | Stage 5A-2：全 490 卡池模糊测试升级、确定性回放回归、`game-store`/热键交互单测与 Windows `workerd` E2E 修复 | Stage 5A-2 |
 | Stage 5B-1：拆分 `GameClient` 架构、修复重渲染与 `AuthProvider`/`RoomClient` 状态缺陷 | #56 |
-| Stage 5B-2：`costCardInstanceIds` 自选费用 UI、双后端回放 `deckCardNumbers` 与真实 `ReplayClient`、「报告规则问题」入口、`combatLogs` 全 26 事件补全及视觉/无障碍收尾 | Stage 5B-2 |
+| Stage 5B-2：`costCardInstanceIds` 自选费用 UI、双后端回放 `deckCardNumbers` 与真实 `ReplayClient`、「报告规则问题」入口、`combatLogs` 全 26 事件补全及视觉/无障碍收尾 | #57 |
+| Stage 5C-1：Node 版 Prisma/PostgreSQL 持久化接入（`schema.prisma` 异画/快照/去阻断外键、`Prisma*Repository` 补齐、`STORAGE_DRIVER` 切换与默认内存零回归） | Stage 5C-1 |
 
 ### 1.2 当前真实成熟度
 
 - **规则引擎内核与脱敏**：官方全表 **490/490 张卡**（`ST01~ST06`、`BP01~BP04`、`PR`）均已完成声明式注册与分包精准度清零（Stage 4B~4E），DSL 解释器完成模块化拆分并启用构建期交叉校验；持续效果层 8.9、触发器 8.5/8.7、置换 8.10、SBA 9.5、可挂起阶段机/战斗、全链路脱敏与 10ms CPU 性能缓存均已闭环；规则条款与全部 **71/71 官方 Q&A** 已完成实打用例化，并建立全 490 卡池模糊测试（含 12 类探针深层回滚与事件/己方背面球脱敏）与确定性回放回归基线。
-- **双后端与验证基线**：Node (`apps/server`) 与 Cloudflare (`apps/worker`) 的游客 JWT、强鉴权、IP/WS 限流、包体上限、协议一致性、DO 状态恢复及回放完整卡组序列 `deckCardNumbers` 均已就位；CI 已覆盖 `build` / `typecheck` / `lint` / `test` / `build:cf-static`，Windows 本地 `apps/worker` 已迁移至 `unstable_startWorker` 稳定跑通全部 E2E 用例。Node 版后端当前仍使用 `Memory*Repository`，PostgreSQL/Prisma 持久化待在后续阶段接入。
-- **前端交互与视觉收尾**：协战、非战术瞬时、辅助机/单独装备、全区域【起】、特殊升变、单张 3 球三消、弹窗防死锁、`GameClient.tsx` 架构拆分与重渲染治理、`costCardInstanceIds` 手选费用点选与 `BP03-080` 暗费优先校验、真实 `GameEngine` 逐帧回放器 `ReplayClient`、「报告规则问题」脱敏诊断导出、`combatLogs` 全 26 种事件格式化、裸色/阴影清零、竖屏横屏提示、`orb-*` 校色及色弱标记、`no-restricted-syntax` ESLint 与静态门禁单测均已就位；剩余工作集中在 **Stage 5C**（Node Prisma 接入、部署脚本/Docker 卫生与远端残留分支清理），以及发布前的 **第六节双端真机联机验收**。
+- **双后端与验证基线**：Node (`apps/server`) 与 Cloudflare (`apps/worker`) 的游客 JWT、强鉴权、IP/WS 限流、包体上限、协议一致性、DO 状态恢复及回放完整卡组序列 `deckCardNumbers` 均已就位；CI 已覆盖 `build` / `typecheck` / `lint` / `test` / `build:cf-static`，Windows 本地 `apps/worker` 已迁移至 `unstable_startWorker` 稳定跑通全部 E2E 用例。Node 版后端已支持经 `STORAGE_DRIVER=prisma` 接入 PostgreSQL/Prisma 持久化并保留默认内存零回归。
+- **前端交互与视觉收尾**：协战、非战术瞬时、辅助机/单独装备、全区域【起】、特殊升变、单张 3 球三消、弹窗防死锁、`GameClient.tsx` 架构拆分与重渲染治理、`costCardInstanceIds` 手选费用点选与 `BP03-080` 暗费优先校验、真实 `GameEngine` 逐帧回放器 `ReplayClient`、「报告规则问题」脱敏诊断导出、`combatLogs` 全 26 种事件格式化、裸色/阴影清零、竖屏横屏提示、`orb-*` 校色及色弱标记、`no-restricted-syntax` ESLint 与静态门禁单测均已就位；剩余工作集中在 **Stage 5C-2**（部署脚本/Docker 卫生与远端残留分支清理），以及发布前的 **第六节双端真机联机验收**。
 
 ---
 
@@ -150,7 +151,7 @@
 
 - [x] **持续效果层与 490 卡查找性能优化（守住 CF Worker 10ms CPU 红线）**：已在 Stage 3C 通过帧缓存/同行动版本号缓存、`cardNumber` 及 `canPlayerIgnoreAttributeForPlay` 等索引、仅在存在光环时扫描费用区、`fastDeepClone` 快照备份与 `ZoneManager` 作用域缓存完成优化。
 - [x] **服务端资源保护（Stage 3C 已完成限流与内存淘汰部分）**：CF `RoomDO.syncLobby` 仅在公开摘要变更（或 30 分钟续租窗口）时写 D1；限制 WS（RoomDO 64 KB / EchoDO 16 KB / Node Socket.IO 128 KB）与 HTTP（全局 256 KB、`POST /api/admin/cards/batch` 单独 2 MB）单包体上限；Node `Memory*Repository` 已增加可配置 FIFO 淘汰上限（保护活跃对局、活跃房间、系统预组与管理员）。
-- [ ] **Node 版持久化接入**：补齐 Prisma 接口（`PrismaRoomRepository.create` / `PrismaDeckRepository.setCards` 异画）并接入 PostgreSQL 持久化（当前仍固定使用 `Memory*Repository`）。
+- [x] **Node 版持久化接入**（Stage 5C-1 已完成）：更新 `schema.prisma`（`DeckCard` `(deckId, cardId, imageUrl)` 异画支持、`GamePlayer` 50 卡回放快照、移除阻断游客/系统预组/历史记录的外键约束）并补齐 `Prisma*Repository` 全部缺口（`PrismaRoomRepository.create` `customId` / 批量用户格式化 / `READY` 状态流转、`PrismaDeckRepository.setCards` 异画聚合、`PrismaCardRepository.batchImport` 幂等、`PrismaGameRepository` 快照与过滤）；修正 `GameSessionManager` 持久化解析后规范 `deckId`；新增 `apps/server/src/services/storage.ts` 经 `STORAGE_DRIVER`（默认 `memory` / `prisma` / `auto`）安全切换持久化并在 `SIGINT`/`SIGTERM`/Fastify `onClose` 优雅断开连接。
 - [x] **前端架构拆分与重渲染治理**（Stage 5B-1 已完成，PR #56）：拆分 `GameClient.tsx`（`useGameSocket`、`useGameHotkeys`、`HandTrayView` 触控拖拽下沉并做 rAF 节流）；补齐 `useMemo`/`useCallback` 恢复 `React.memo`；修复 `AuthProvider` 刷新清空状态及 `RoomClient` 漏 `user` 依赖；修复 `TargetingArrowOverlay` 无效重排与 `useLongPress` 定时器泄漏。
 
 ### 5.2 前端增值功能与视觉收尾
@@ -198,5 +199,5 @@
 5. **Stage 4（全表 490 卡精度清零与原语重构）— 已完成（PR #47~#53）**：完成第四节基础设施拆分、缺失原语补齐及 `ST01~BP01`、`BP02`、`BP03`、`BP04`、`PR` 分包精准度收尾。
 6. **Stage 5（验证补全、工程收尾与仓库卫生）**：
    - **Stage 5A（5A-1 已完成 PR #54，5A-2 当前 PR 收尾后暂停）**：完成 §5.3 全量规则条款与 71/71 官方 Q&A 真打覆盖、旧测试虚标清理、全 490 卡池 Fuzz 与确定性回放回归、`game-store`/热键交互单测及 Windows 本地 `workerd` E2E 修复。
-   - **Stage 5B（5B-1 已完成 PR #56，5B-2 已完成）**：完成 §5.1 前端架构拆分与重渲染治理，以及 §5.2 前端增值功能（`costCardInstanceIds` UI、双后端回放 `deckCardNumbers` 与真实 `ReplayClient`、「报告规则问题」入口、`combatLogs` 全 26 事件补全）与视觉/无障碍收尾。
-   - **Stage 5C（待推进）**：完成 §5.1 Node 版 Prisma/PostgreSQL 持久化接入、§5.4 部署脚本/Docker/远端分支与未跟踪文档清理、规则同步流程记录，并在对外发布前执行 **第六节双端真机联机验收**。
+   - **Stage 5B（5B-1 已完成 PR #56，5B-2 已完成 PR #57）**：完成 §5.1 前端架构拆分与重渲染治理，以及 §5.2 前端增值功能（`costCardInstanceIds` UI、双后端回放 `deckCardNumbers` 与真实 `ReplayClient`、「报告规则问题」入口、`combatLogs` 全 26 事件补全）与视觉/无障碍收尾。
+   - **Stage 5C（Stage 5C-1 已完成，5C-2 待推进）**：Stage 5C-1 已完成 §5.1 Node 版 Prisma/PostgreSQL 持久化接入（默认保留内存模式零回归）；Stage 5C-2 待推进 §5.4 部署脚本/Docker/远端分支与未跟踪文档清理、规则同步流程记录，并在对外发布前执行 **第六节双端真机联机验收**。
