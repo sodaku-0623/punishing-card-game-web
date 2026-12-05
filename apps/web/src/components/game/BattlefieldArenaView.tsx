@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { getTimingStatus } from '@/lib/timing';
 import {
+  BattlefieldSlot,
   PublicGameState,
   CardInstance,
   CardType,
@@ -24,8 +25,12 @@ import {
   getAttackerCapabilities,
   isLegalRoleAttackTarget,
   canRoleBlockAttacker,
+  ActivatedAbilityOption,
   NonTacticsInstantOption,
 } from '@/lib/battle-actions';
+
+const EMPTY_SLOTS: BattlefieldSlot[] = [];
+const EMPTY_ABILITY_OPTIONS: ActivatedAbilityOption[] = [];
 
 export interface AttackAnimInfo {
   attackerCardId: string;
@@ -120,10 +125,46 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
 }) => {
   const timing = getTimingStatus(gameState, resolvedMyUserId);
   const mySlots = useMemo(
-    () => gameState.battlefields?.[resolvedMyUserId] || [],
+    () => gameState.battlefields?.[resolvedMyUserId] || EMPTY_SLOTS,
     [gameState.battlefields, resolvedMyUserId]
   );
-  const opponentSlots = gameState.battlefields?.[opponentUserId] || [];
+  const opponentSlots = useMemo(
+    () => gameState.battlefields?.[opponentUserId] || EMPTY_SLOTS,
+    [gameState.battlefields, opponentUserId]
+  );
+
+  // 为每个己方卡位缓存【起】动能力列表引用，避免切换选中或播放动画时击穿 BattlefieldSlotView 的 memo
+  const mySlotActivateOptions = useMemo(
+    () =>
+      mySlots.slice(0, 5).map((slot) => {
+        const occupancy = getSlotOccupancy(slot, gameState.publicCards);
+        const slotCard = occupancy.card;
+        if (
+          (occupancy.kind === 'ROLE' ||
+            occupancy.kind === 'ASSIST' ||
+            occupancy.kind === 'STANDALONE_EQUIPMENT') &&
+          slotCard
+        ) {
+          const opts = getCardActivatedAbilityOptions(
+            gameState,
+            resolvedMyUserId,
+            slotCard,
+            'BATTLEFIELD'
+          );
+          return opts.length > 0 ? opts : EMPTY_ABILITY_OPTIONS;
+        }
+        return EMPTY_ABILITY_OPTIONS;
+      }),
+    [gameState, resolvedMyUserId, mySlots]
+  );
+
+  const handleOpenOpponentGraveyard = useCallback(() => {
+    onOpenGraveyard(opponentGraveyardCards, '敌方墓地');
+  }, [onOpenGraveyard, opponentGraveyardCards]);
+
+  const handleOpenMyGraveyard = useCallback(() => {
+    onOpenGraveyard(myGraveyardCards, '我方墓地');
+  }, [onOpenGraveyard, myGraveyardCards]);
   const selectedHandCard = selectedHandCardId
     ? gameState.myHandCards?.find((c) => c.instanceId === selectedHandCardId)
     : undefined;
@@ -261,7 +302,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
               isSelected={selectedBattlefieldCardId === slotCard?.instanceId}
               isLegalAttackTarget={isLegalAttackTarget}
               isAttacking={isAttacking}
-              attackDirection={attackAnim?.direction}
+              attackDirection={isAttacking ? attackAnim?.direction : undefined}
               isHit={isHit}
               onRoleClick={onRoleClick}
               onRoleDoubleClick={onRoleDoubleClick}
@@ -385,13 +426,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
         );
         const isEquipTargetable = isSelectedStandaloneEquip && occupancy.kind === 'ROLE';
 
-        const activateOptions =
-          (occupancy.kind === 'ROLE' ||
-            occupancy.kind === 'ASSIST' ||
-            occupancy.kind === 'STANDALONE_EQUIPMENT') &&
-          slotCard
-            ? getCardActivatedAbilityOptions(gameState, resolvedMyUserId, slotCard, 'BATTLEFIELD')
-            : [];
+        const activateOptions = mySlotActivateOptions[index] || EMPTY_ABILITY_OPTIONS;
         const hasAbility = activateOptions.length > 0;
         const canActivateAbility = activateOptions.some((o) => !o.disabled);
         const canEquipStandalone =
@@ -456,7 +491,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
               canPerformAssist={canPerformAssist}
               hasAbility={hasAbility}
               isAttacking={isAttacking}
-              attackDirection={attackAnim?.direction}
+              attackDirection={isAttacking ? attackAnim?.direction : undefined}
               isHit={isHit}
               onSlotClick={onSlotClick}
               onRoleClick={onRoleClick}
@@ -512,7 +547,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           cards={opponentGraveyardCards}
           label="敌方墓地"
           isOpponent={true}
-          onClick={() => onOpenGraveyard(opponentGraveyardCards, '敌方墓地')}
+          onClick={handleOpenOpponentGraveyard}
           onCardHover={onRoleHover}
         />
       </div>
@@ -563,7 +598,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           cards={myGraveyardCards}
           label="我方墓地"
           isOpponent={false}
-          onClick={() => onOpenGraveyard(myGraveyardCards, '我方墓地')}
+          onClick={handleOpenMyGraveyard}
           onCardHover={onRoleHover}
         />
       </div>
