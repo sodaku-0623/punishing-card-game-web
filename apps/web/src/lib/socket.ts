@@ -105,6 +105,9 @@ export class NativeWebSocketClient {
   }
 
   emit(event: string, ...args: any[]): this {
+    if (this.isManuallyClosed) {
+      return this;
+    }
     const payload = args.length === 1 ? args[0] : args;
     const msg = JSON.stringify({ event, payload });
 
@@ -122,6 +125,7 @@ export class NativeWebSocketClient {
         this.sendQueue.push(msg);
       }
     } else {
+      if (this.isManuallyClosed) return this;
       this.sendQueue.push(msg);
       if (!this.ws || this.ws.readyState === (typeof WebSocket !== 'undefined' ? WebSocket.CLOSED : 3)) {
         this.connect();

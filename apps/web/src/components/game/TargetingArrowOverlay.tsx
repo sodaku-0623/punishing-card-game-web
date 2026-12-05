@@ -5,7 +5,6 @@ import { HudBrackets } from '@/components/ui';
 
 interface TargetingArrowOverlayProps {
   attackerCardId: string | null;
-  onTargetSelected?: (targetCardId?: string, targetType?: 'PLAYER' | 'CHARACTER') => void;
   onCancel?: () => void;
 }
 
@@ -20,7 +19,24 @@ interface HoveredTarget {
   center: Point;
 }
 
-export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = ({
+function isSamePoint(a: Point | null, b: Point | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+}
+
+function isSameHoveredTarget(a: HoveredTarget | null, b: HoveredTarget | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.type === b.type &&
+    a.cardId === b.cardId &&
+    Math.abs(a.center.x - b.center.x) < 0.5 &&
+    Math.abs(a.center.y - b.center.y) < 0.5
+  );
+}
+
+export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = React.memo(({
   attackerCardId,
   onCancel,
 }) => {
@@ -28,11 +44,21 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = ({
   const [mousePos, setMousePos] = useState<Point | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState<HoveredTarget | null>(null);
   const rafRef = useRef<number | null>(null);
+  const measureRafRef = useRef<number | null>(null);
   const pendingCoordsRef = useRef<Point | null>(null);
+  const attackerCenterRef = useRef<Point | null>(null);
+  const lastMousePosRef = useRef<Point | null>(null);
+  const lastHoveredTargetRef = useRef<HoveredTarget | null>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   // 监听全局鼠标移动 (使用 requestAnimationFrame 节流) 并检测合法攻击目标
   useEffect(() => {
     if (!attackerCardId) {
+      attackerCenterRef.current = null;
+      lastMousePosRef.current = null;
+      lastHoveredTargetRef.current = null;
+      pendingCoordsRef.current = null;
       setAttackerCenter(null);
       setMousePos(null);
       setHoveredTarget(null);
@@ -49,49 +75,69 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = ({
       };
     };
 
-    setAttackerCenter(measureAttacker());
+    const updateAttackerCenter = () => {
+      const next = measureAttacker();
+      if (!isSamePoint(attackerCenterRef.current, next)) {
+        attackerCenterRef.current = next;
+        setAttackerCenter(next);
+      }
+    };
+
+    // 仅在 attackerCardId 变更或窗口尺寸/滚动变化时测量攻击者坐标，避免每帧触发布局回流
+    updateAttackerCenter();
+
+    const handleViewportChange = () => {
+      if (measureRafRef.current !== null) return;
+      measureRafRef.current = window.requestAnimationFrame(() => {
+        measureRafRef.current = null;
+        updateAttackerCenter();
+      });
+    };
 
     const flushFrame = () => {
       rafRef.current = null;
       const coords = pendingCoordsRef.current;
       if (!coords) return;
 
-      setMousePos(coords);
-      setAttackerCenter(measureAttacker());
-
-      const targetElement = document.elementFromPoint(coords.x, coords.y);
-      if (!targetElement) {
-        setHoveredTarget(null);
-        return;
+      if (!isSamePoint(lastMousePosRef.current, coords)) {
+        lastMousePosRef.current = coords;
+        setMousePos(coords);
       }
 
-      // 1. 检查是否悬停在敌方角色卡上
-      const oppRoleEl = targetElement.closest('[data-opponent-role-id]');
-      if (oppRoleEl) {
-        const cardId = oppRoleEl.getAttribute('data-opponent-role-id');
-        if (cardId) {
-          const rect = oppRoleEl.getBoundingClientRect();
-          setHoveredTarget({
-            type: 'CHARACTER',
-            cardId,
-            center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-          });
-          return;
+      let nextTarget: HoveredTarget | null = null;
+      const targetElement = document.elementFromPoint(coords.x, coords.y);
+      if (targetElement) {
+        // 1. 检查是否悬停在敌方角色卡上
+        const oppRoleEl = targetElement.closest('[data-opponent-role-id]');
+        if (oppRoleEl) {
+          const cardId = oppRoleEl.getAttribute('data-opponent-role-id');
+          if (cardId) {
+            const rect = oppRoleEl.getBoundingClientRect();
+            nextTarget = {
+              type: 'CHARACTER',
+              cardId,
+              center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+            };
+          }
+        }
+
+        // 2. 检查是否悬停在敌方领袖/侵蚀区 (对手玩家)
+        if (!nextTarget) {
+          const oppPlayerEl = targetElement.closest('[data-opponent-player-target]');
+          if (oppPlayerEl) {
+            const rect = oppPlayerEl.getBoundingClientRect();
+            nextTarget = {
+              type: 'PLAYER',
+              center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+            };
+          }
         }
       }
 
-      // 2. 检查是否悬停在敌方领袖/侵蚀区 (对手玩家)
-      const oppPlayerEl = targetElement.closest('[data-opponent-player-target]');
-      if (oppPlayerEl) {
-        const rect = oppPlayerEl.getBoundingClientRect();
-        setHoveredTarget({
-          type: 'PLAYER',
-          center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-        });
-        return;
+      if (!isSameHoveredTarget(lastHoveredTargetRef.current, nextTarget)) {
+        lastHoveredTargetRef.current = nextTarget;
+        setHoveredTarget(nextTarget);
       }
-
-      setHoveredTarget(null);
     };
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -104,30 +150,38 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = ({
     // 右键取消指示线
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
-      onCancel?.();
+      onCancelRef.current?.();
     };
 
     // Esc 键快速取消
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onCancel?.();
+        onCancelRef.current?.();
       }
     };
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('contextmenu', handleContextMenu);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleViewportChange, { passive: true });
+    window.addEventListener('scroll', handleViewportChange, { passive: true, capture: true });
 
     return () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      if (measureRafRef.current !== null) {
+        window.cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = null;
+      }
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('contextmenu', handleContextMenu);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('scroll', handleViewportChange, { capture: true });
     };
-  }, [attackerCardId, onCancel]);
+  }, [attackerCardId]);
 
   if (!attackerCardId || !attackerCenter || !mousePos) {
     return null;
@@ -244,4 +298,6 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = ({
       )}
     </div>
   );
-};
+});
+
+TargetingArrowOverlay.displayName = 'TargetingArrowOverlay';

@@ -6,7 +6,9 @@ import { useRouteId } from '@/lib/route-id';
 import { getTimingStatus } from '@/lib/timing';
 import { useGameStore } from '@/stores/game-store';
 import { useAuth } from '@/lib/auth-context';
-import { getSocket, getSocketUserId, getSocketUsername } from '@/lib/socket';
+import { getSocketUserId } from '@/lib/socket';
+import { useGameSocket } from '@/hooks/useGameSocket';
+import { useGameHotkeys, type UseGameHotkeysContext } from '@/hooks/useGameHotkeys';
 import { ErosionBar } from '@/components/game/ErosionBar';
 import { BattlefieldArenaView, AttackAnimInfo } from '@/components/game/BattlefieldArenaView';
 import { TargetingArrowOverlay } from '@/components/game/TargetingArrowOverlay';
@@ -14,7 +16,7 @@ import { PhaseBannerView } from '@/components/game/PhaseBannerView';
 import { CostZoneView } from '@/components/game/CostZoneView';
 import { CostZoneModal } from '@/components/game/CostZoneModal';
 import { SignalOrbQueueView } from '@/components/game/SignalOrbQueueView';
-import { CardView } from '@/components/game/CardView';
+import { HandTrayView } from '@/components/game/HandTrayView';
 import { CardDetailPanel } from '@/components/game/CardDetailPanel';
 import { CardDetailModal } from '@/components/game/CardDetailModal';
 import { CardContextMenu } from '@/components/game/CardContextMenu';
@@ -29,8 +31,7 @@ import { UnderneathCardsModal } from '@/components/game/UnderneathCardsModal';
 import { TurnFlowView } from '@/components/game/TurnFlowView';
 import { RuleGuideModal } from '@/components/game/RuleGuideModal';
 import { Button, HudBrackets } from '@/components/ui';
-import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
-import { dispatchGameHotkey } from '@/lib/game-hotkeys';
+import { findCardByNumberOrId } from '@/lib/cards-data';
 import {
   isBattlefieldSlotEmpty,
   getSlotOccupancy,
@@ -46,18 +47,18 @@ import {
   getAttackerCapabilities,
   isLegalRoleAttackTarget,
   canRoleBlockAttacker,
-  getCardEffectiveCostInfo,
   getCardEffectiveCost,
-  isHandCardLegalToPlay,
+  type ActivatedAbilityOption,
   type AscensionPlan,
+  type AssistPartnerOption,
   type NonHandPlayAction,
 } from '@/lib/battle-actions';
 import { sfx } from '@/lib/audio';
 import {
+  BattlefieldSlot,
   CardInstance,
-  GameAction,
   CardType,
-  PendingChoice,
+  PlayerState,
 } from '@zhanshuang/shared';
 import {
   Swords,
@@ -66,10 +67,8 @@ import {
   LogOut,
   AlertCircle,
   Trophy,
-  Shield,
   Layers,
   Zap,
-  Info,
   Volume2,
   VolumeX,
   Keyboard as KeyboardIcon,
@@ -78,39 +77,47 @@ import {
   PanelRightOpen,
   ArrowUpRight,
   BookOpen,
-  Cpu,
   Play,
 } from 'lucide-react';
+
+const EMPTY_STRING_ARRAY: string[] = [];
+const EMPTY_CARD_ARRAY: CardInstance[] = [];
+const EMPTY_SLOT_ARRAY: BattlefieldSlot[] = [];
+const EMPTY_ABILITY_OPTIONS: ActivatedAbilityOption[] = [];
+const EMPTY_ASSIST_CANDIDATES: AssistPartnerOption[] = [];
+
+const DEFAULT_PLAYER_STATE: Pick<
+  PlayerState,
+  'erosionCount' | 'availableOpenCostCount' | 'totalCostCount' | 'hiddenCostCount'
+> & { hasMulliganed?: boolean } = {
+  erosionCount: 0,
+  availableOpenCostCount: 2,
+  totalCostCount: 2,
+  hiddenCostCount: 0,
+};
 
 export default function GameTabletopPage() {
   const router = useRouter();
   // 真实对局 ID (已解码；静态导出部署时从地址栏读取，见 src/lib/route-id.tsx)
   const gameId = useRouteId();
   const { user, isLoading: authLoading = false } = useAuth();
+  const userId = user?.id ?? null;
+  const userDisplayName = user?.nickname || user?.username || null;
 
-  const {
-    gameState,
-    myUserId,
-    selectedHandCardId,
-    selectedSlotIndex,
-    selectedOrbIds,
-    pendingChoice,
-    combatLogs,
-    lastError,
-    gameOverResult,
-    setMyUserId,
-    updateGameState,
-    appendEvents,
-    setSelectedHandCard,
-    setSelectedSlotIndex,
-    toggleOrbSelection,
-    clearOrbSelection,
-    setPendingChoice,
-    setLastError,
-    setGameOverResult,
-  } = useGameStore();
+  const gameState = useGameStore((s) => s.gameState);
+  const myUserId = useGameStore((s) => s.myUserId);
+  const selectedHandCardId = useGameStore((s) => s.selectedHandCardId);
+  const selectedOrbIds = useGameStore((s) => s.selectedOrbIds);
+  const pendingChoice = useGameStore((s) => s.pendingChoice);
+  const combatLogs = useGameStore((s) => s.combatLogs);
+  const lastError = useGameStore((s) => s.lastError);
+  const gameOverResult = useGameStore((s) => s.gameOverResult);
+  const setMyUserId = useGameStore((s) => s.setMyUserId);
+  const setSelectedHandCard = useGameStore((s) => s.setSelectedHandCard);
+  const toggleOrbSelection = useGameStore((s) => s.toggleOrbSelection);
+  const clearOrbSelection = useGameStore((s) => s.clearOrbSelection);
+  const setPendingChoice = useGameStore((s) => s.setPendingChoice);
 
-  const [socketConnected, setSocketConnected] = useState(false);
   // 当前鼠标悬停的卡牌
   const [hoveredCard, setHoveredCard] = useState<CardInstance | null>(null);
   // 当前固定选中的卡牌
@@ -131,8 +138,6 @@ export default function GameTabletopPage() {
     initialTargetCardId?: string | null;
     initialSlotIndex?: number | null;
   } | null>(null);
-  // 对手掉线或失去连接状态
-  const [isOpponentDisconnected, setIsOpponentDisconnected] = useState(false);
   // 当前战场选中的角色/独立装备卡 (点击后展开操作按钮或目标高亮)
   const [selectedBattlefieldCardId, setSelectedBattlefieldCardId] = useState<string | null>(null);
   // 8.13 协战弹窗宿主角色 ID
@@ -154,28 +159,41 @@ export default function GameTabletopPage() {
     isOpponent: false,
   });
 
-  const openCostModal = useCallback((isOpponent: boolean) => {
-    sfx.playClick();
-    setCostModalState({ isOpen: true, isOpponent });
-  }, []);
-
-  // 移动端手牌触控拖拽放置状态与坐标
-  const [touchDragInfo, setTouchDragInfo] = useState<{
-    cardId: string;
-    x: number;
-    y: number;
-    isDragging: boolean;
-  } | null>(null);
-  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
-
   // 音效静音状态
   const [isMuted, setIsMuted] = useState(false);
 
   // 攻击冲锋与碰撞闪光动画状态 (YGOPro 风格)
   const [attackAnim, setAttackAnim] = useState<AttackAnimInfo | null>(null);
-  const attackAnimTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const attackClashTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const attackAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attackClashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCombatKeyRef = useRef<string | null>(null);
+
+  const resetLocalUiState = useCallback(() => {
+    setSelectedBattlefieldCardId(null);
+    setHoveredCard(null);
+    setInspectedCard(null);
+    setIsDetailModalOpen(false);
+    setGraveyardOwner(null);
+    setUnderneathHostCardId(null);
+    setAscensionModalState(null);
+    setAssistHostCardId(null);
+    setContextMenu(null);
+    setCostModalState({ isOpen: false, isOpponent: false });
+  }, []);
+
+  const {
+    socketConnected,
+    isOpponentDisconnected,
+    handleExitGame,
+    sendAction,
+    sendChoice,
+  } = useGameSocket({
+    gameId,
+    userId,
+    userDisplayName,
+    authLoading,
+    onSessionReset: resetLocalUiState,
+  });
 
   const triggerAttackAnimation = useCallback(
     (
@@ -226,112 +244,16 @@ export default function GameTabletopPage() {
     });
   }, []);
 
-  // 初始化 Socket 连接并同步重连状态
-  useEffect(() => {
-    if (authLoading) return;
-    useGameStore.getState().reset();
-    setIsOpponentDisconnected(false);
-    setSelectedBattlefieldCardId(null);
-    setHoveredCard(null);
-    setInspectedCard(null);
-    setIsDetailModalOpen(false);
-    setGraveyardOwner(null);
-    setUnderneathHostCardId(null);
-    setAscensionModalState(null);
-    setContextMenu(null);
-
-    const authId = user?.id || getSocketUserId();
-    const authName = user?.nickname || user?.username || getSocketUsername();
-    const socket = getSocket(authId, authName);
-
-    setMyUserId(authId);
-
-    let errorTimer: ReturnType<typeof setTimeout> | null = null;
-    const handleConnect = () => {
-      setSocketConnected(true);
-      socket.emit('game:reconnect', { gameId });
-    };
-    const handleDisconnect = () => setSocketConnected(false);
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
-
-    socket.on('game:sync_state', (state) => {
-      updateGameState(state);
-      setIsOpponentDisconnected(false);
-    });
-
-    socket.on('game:choice_required', (choice: PendingChoice) => {
-      setPendingChoice(choice);
-      sfx.playPhaseChange();
-    });
-
-    socket.on('game:events', (events) => {
-      appendEvents(events);
-    });
-
-    socket.on('game:player_disconnected', (payload) => {
-      if (payload.userId !== authId) {
-        setIsOpponentDisconnected(true);
-      }
-    });
-
-    socket.on('game:player_reconnected', (payload) => {
-      if (payload.userId !== authId) {
-        setIsOpponentDisconnected(false);
-      }
-    });
-
-    socket.on('game:error', (err) => {
-      setLastError(err.message || err.code);
-      sfx.playClick();
-      if (errorTimer) clearTimeout(errorTimer);
-      errorTimer = setTimeout(() => setLastError(null), 4000);
-    });
-
-    socket.on('game:ended', (result) => {
-      setGameOverResult(result);
-      if (result.winnerId === authId) {
-        sfx.playCardPlay();
-      } else {
-        sfx.playClick();
-      }
-    });
-
-    if (socket.connected) {
-      handleConnect();
-    }
-
-    return () => {
-      useGameStore.getState().reset();
-      if (errorTimer) clearTimeout(errorTimer);
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-      socket.off('game:sync_state');
-      socket.off('game:choice_required');
-      socket.off('game:events');
-      socket.off('game:player_disconnected');
-      socket.off('game:player_reconnected');
-      socket.off('game:error');
-      socket.off('game:ended');
-    };
-  }, [gameId, user, authLoading, setMyUserId, updateGameState, setPendingChoice, appendEvents, setLastError, setGameOverResult]);
-
-  const handleExitGame = (isSurrender = false) => {
-    const authId = user?.id || getSocketUserId();
-    const authName = user?.nickname || user?.username || getSocketUsername();
-    const socket = getSocket(authId, authName);
-    socket.emit('game:leave', { gameId, isSurrender });
-    if (gameState?.roomId) {
-      socket.emit('room:leave', { roomId: gameState.roomId });
-    }
-    useGameStore.getState().reset();
-    router.push('/rooms');
-  };
-
-  // 稳定解析玩家角色与阵营
-  const effectiveUserId = user?.id || getSocketUserId();
-  const playerIds = useMemo(() => (gameState ? Object.keys(gameState.players) : []), [gameState]);
-  const myHandCards = useMemo(() => gameState?.myHandCards || [], [gameState]);
+  // 稳定解析玩家角色与阵营（全部派生计算与回调均置于早期 return 之前，严格遵守 Hooks 规则）
+  const effectiveUserId = userId || getSocketUserId();
+  const playerIds = useMemo(
+    () => (gameState ? Object.keys(gameState.players) : EMPTY_STRING_ARRAY),
+    [gameState]
+  );
+  const myHandCards = useMemo(
+    () => gameState?.myHandCards || EMPTY_CARD_ARRAY,
+    [gameState?.myHandCards]
+  );
   const deducedFromHand = myHandCards.length > 0 ? myHandCards[0].controllerPlayerId : undefined;
 
   const resolvedMyUserId = useMemo(() => {
@@ -349,6 +271,65 @@ export default function GameTabletopPage() {
   }, [gameState, playerIds, resolvedMyUserId, effectiveUserId]);
 
   const isMyTurn = gameState ? gameState.activePlayerId === resolvedMyUserId : false;
+
+  const myPlayerState = useMemo(
+    () => gameState?.players?.[resolvedMyUserId] || DEFAULT_PLAYER_STATE,
+    [gameState?.players, resolvedMyUserId]
+  );
+  const opponentPlayerState = useMemo(
+    () => gameState?.players?.[opponentUserId] || DEFAULT_PLAYER_STATE,
+    [gameState?.players, opponentUserId]
+  );
+
+  const mySlots = useMemo(
+    () => gameState?.battlefields?.[resolvedMyUserId] || EMPTY_SLOT_ARRAY,
+    [gameState?.battlefields, resolvedMyUserId]
+  );
+  const opponentSlots = useMemo(
+    () => gameState?.battlefields?.[opponentUserId] || EMPTY_SLOT_ARRAY,
+    [gameState?.battlefields, opponentUserId]
+  );
+
+  // 单次遍历 publicCards 派生双方费用区、信号球区与墓地列表
+  const {
+    myCostCards,
+    opponentCostCards,
+    myOrbs,
+    opponentOrbs,
+    myGraveyardCards,
+    opponentGraveyardCards,
+  } = useMemo(() => {
+    const myCost: CardInstance[] = [];
+    const oppCost: CardInstance[] = [];
+    const myOrbList: CardInstance[] = [];
+    const oppOrbList: CardInstance[] = [];
+    const myGy: CardInstance[] = [];
+    const oppGy: CardInstance[] = [];
+    const publicCards = gameState?.publicCards;
+    if (publicCards) {
+      for (const card of Object.values(publicCards)) {
+        const owner = card.controllerPlayerId;
+        if (owner === resolvedMyUserId) {
+          if (card.zone === 'COST') myCost.push(card);
+          else if (card.zone === 'SIGNAL_ORB') myOrbList.push(card);
+          else if (card.zone === 'GRAVEYARD') myGy.push(card);
+        } else if (opponentUserId && owner === opponentUserId) {
+          if (card.zone === 'COST') oppCost.push(card);
+          else if (card.zone === 'SIGNAL_ORB') oppOrbList.push(card);
+          else if (card.zone === 'GRAVEYARD') oppGy.push(card);
+        }
+      }
+    }
+    return {
+      myCostCards: myCost,
+      opponentCostCards: oppCost,
+      myOrbs: myOrbList,
+      opponentOrbs: oppOrbList,
+      myGraveyardCards: myGy,
+      opponentGraveyardCards: oppGy,
+    };
+  }, [gameState?.publicCards, resolvedMyUserId, opponentUserId]);
+
   // 当前时机下己方可执行的操作 (瞬时轮流 / 阻挡宣言 / 主要阶段行动)
   const timing = useMemo(
     () => (gameState ? getTimingStatus(gameState, resolvedMyUserId) : null),
@@ -375,53 +356,57 @@ export default function GameTabletopPage() {
   const graveyardNonHandActions = useMemo(() => {
     const map: Record<string, NonHandPlayAction> = {};
     if (!gameState) return map;
-    for (const card of Object.values(gameState.publicCards || {})) {
-      if (card.controllerPlayerId === resolvedMyUserId && card.zone === 'GRAVEYARD') {
-        const act = getNonHandPlayAction(gameState, resolvedMyUserId, card);
-        if (act) map[card.instanceId] = act;
-      }
+    for (const card of myGraveyardCards) {
+      const act = getNonHandPlayAction(gameState, resolvedMyUserId, card);
+      if (act) map[card.instanceId] = act;
     }
     return map;
-  }, [gameState, resolvedMyUserId]);
+  }, [gameState, resolvedMyUserId, myGraveyardCards]);
 
   // 当前打开的升变弹窗的实时升变计划
   const activeAscensionPlan = useMemo(() => {
     if (!gameState || !ascensionModalState) return null;
     const freshCard =
-      gameState.myHandCards?.find((c) => c.instanceId === ascensionModalState.card.instanceId) ??
+      myHandCards.find((c) => c.instanceId === ascensionModalState.card.instanceId) ??
       gameState.publicCards?.[ascensionModalState.card.instanceId] ??
       ascensionModalState.card;
     return getAscensionPlan(gameState, resolvedMyUserId, freshCard);
-  }, [gameState, resolvedMyUserId, ascensionModalState]);
+  }, [gameState, myHandCards, resolvedMyUserId, ascensionModalState]);
+
+  const selectedHandCard = useMemo(
+    () =>
+      selectedHandCardId
+        ? myHandCards.find((c) => c.instanceId === selectedHandCardId)
+        : undefined,
+    [myHandCards, selectedHandCardId]
+  );
 
   // 当前选中手牌的升变计划与手牌【起】列表
   const selectedHandAscensionPlan = useMemo(() => {
-    if (!gameState || !selectedHandCardId) return null;
-    const handCard = myHandCards.find((c) => c.instanceId === selectedHandCardId);
-    return handCard ? getAscensionPlan(gameState, resolvedMyUserId, handCard) : null;
-  }, [gameState, resolvedMyUserId, selectedHandCardId, myHandCards]);
+    if (!gameState || !selectedHandCard) return null;
+    return getAscensionPlan(gameState, resolvedMyUserId, selectedHandCard);
+  }, [gameState, resolvedMyUserId, selectedHandCard]);
 
   const selectedHandActivateOptions = useMemo(() => {
-    if (!gameState || !selectedHandCardId) return [];
-    const handCard = myHandCards.find((c) => c.instanceId === selectedHandCardId);
-    return handCard ? getCardActivatedAbilityOptions(gameState, resolvedMyUserId, handCard, 'HAND') : [];
-  }, [gameState, resolvedMyUserId, selectedHandCardId, myHandCards]);
+    if (!gameState || !selectedHandCard) return EMPTY_ABILITY_OPTIONS;
+    const opts = getCardActivatedAbilityOptions(gameState, resolvedMyUserId, selectedHandCard, 'HAND');
+    return opts.length > 0 ? opts : EMPTY_ABILITY_OPTIONS;
+  }, [gameState, resolvedMyUserId, selectedHandCard]);
 
   // 攻击者能力与合法目标状态 (7.2.1，兼容 PR-041 变身角色与【突进】/【速攻】)
   const selectedAttackerCard = useMemo(() => {
     if (!selectedBattlefieldCardId || !gameState || !isMyTurn || gameState.phase !== 'MAIN_PHASE') {
       return undefined;
     }
-    const myFieldSlots = gameState.battlefields?.[resolvedMyUserId] || [];
     if (
-      !myFieldSlots.some((s) =>
+      !mySlots.some((s) =>
         isSlotEffectiveRoleCard(s, gameState.publicCards, selectedBattlefieldCardId)
       )
     ) {
       return undefined;
     }
     return gameState.publicCards?.[selectedBattlefieldCardId];
-  }, [selectedBattlefieldCardId, gameState, isMyTurn, resolvedMyUserId]);
+  }, [selectedBattlefieldCardId, gameState, isMyTurn, mySlots]);
 
   const selectedAttackerCaps = useMemo(
     () =>
@@ -473,6 +458,81 @@ export default function GameTabletopPage() {
     gameOverResult,
   ]);
 
+  // 当前浮动卡牌预览以 hoveredCard 优先，其次为 inspectedCard，并实时从最新状态直接查表派生
+  const activePreviewCard = hoveredCard || inspectedCard;
+  const freshInspectedCard = useMemo(() => {
+    if (!inspectedCard || !gameState) return inspectedCard;
+    return (
+      gameState.publicCards?.[inspectedCard.instanceId] ??
+      myHandCards.find((c) => c.instanceId === inspectedCard.instanceId) ??
+      inspectedCard
+    );
+  }, [inspectedCard, gameState, myHandCards]);
+
+  const freshDetailCard = useMemo(() => {
+    const base = inspectedCard || activePreviewCard;
+    if (!base || !gameState) return base;
+    return (
+      gameState.publicCards?.[base.instanceId] ??
+      myHandCards.find((c) => c.instanceId === base.instanceId) ??
+      base
+    );
+  }, [inspectedCard, activePreviewCard, gameState, myHandCards]);
+
+  const underneathHost = useMemo(
+    () =>
+      underneathHostCardId && gameState
+        ? gameState.publicCards?.[underneathHostCardId] ?? null
+        : null,
+    [underneathHostCardId, gameState]
+  );
+
+  const assistHost = useMemo(
+    () =>
+      assistHostCardId && gameState
+        ? gameState.publicCards?.[assistHostCardId] ?? null
+        : null,
+    [assistHostCardId, gameState]
+  );
+
+  const assistCandidates = useMemo(
+    () =>
+      assistHost && gameState
+        ? getAssistPartnerCandidates(gameState, resolvedMyUserId, assistHost)
+        : EMPTY_ASSIST_CANDIDATES,
+    [assistHost, gameState, resolvedMyUserId]
+  );
+
+  // 通过 Ref 保存高频变动状态，使传递给 React.memo 子组件的回调引用保持稳定
+  const latestRef = useRef({
+    gameState,
+    resolvedMyUserId,
+    mySlots,
+    myHandCards,
+    selectedHandCardId,
+    selectedBattlefieldCardId,
+    selectedAttackerCard,
+    isMyTurn,
+    timing,
+    usableInstantCardIds,
+    activePendingChoice,
+    ascensionModalState,
+  });
+  latestRef.current = {
+    gameState,
+    resolvedMyUserId,
+    mySlots,
+    myHandCards,
+    selectedHandCardId,
+    selectedBattlefieldCardId,
+    selectedAttackerCard,
+    isMyTurn,
+    timing,
+    usableInstantCardIds,
+    activePendingChoice,
+    ascensionModalState,
+  };
+
   useEffect(() => {
     if (resolvedMyUserId && myUserId !== resolvedMyUserId) {
       setMyUserId(resolvedMyUserId);
@@ -517,129 +577,817 @@ export default function GameTabletopPage() {
     };
   }, []);
 
-  // 发送操作到服务器
-  const sendAction = useCallback(
-    (action: GameAction) => {
-      const socket = getSocket();
-      socket.emit('game:action', { gameId, action });
-    },
-    [gameId]
-  );
+  const openCostModal = useCallback((isOpponent: boolean) => {
+    sfx.playClick();
+    setCostModalState({ isOpen: true, isOpponent });
+  }, []);
+
+  const handleOpenMyCostModal = useCallback(() => {
+    openCostModal(false);
+  }, [openCostModal]);
+
+  const handleOpenOpponentCostModal = useCallback(() => {
+    openCostModal(true);
+  }, [openCostModal]);
+
+  const handleCloseCostModal = useCallback(() => {
+    setCostModalState({ isOpen: false, isOpponent: false });
+  }, []);
 
   // 时点让渡 / 阶段推进 / 放弃阻挡
   const handlePassTiming = useCallback(() => {
-    if (!gameState || !timing?.canPass) return;
+    const { gameState: curState, timing: curTiming, resolvedMyUserId: curMyId } = latestRef.current;
+    if (!curState || !curTiming?.canPass) return;
     sfx.playPhaseChange();
-    if (timing.canDeclareBlock) {
+    if (curTiming.canDeclareBlock) {
       // 7.3.1.c 放弃阻挡
       sendAction({
         type: 'DECLARE_BLOCK',
-        playerId: resolvedMyUserId,
+        playerId: curMyId,
         blockerCardId: undefined,
       });
     } else {
       // 不使用【瞬时】(7.3.1.b / 6.5.1.a) 或结束主要阶段 (6.4.1.c)
       sendAction({
         type: 'PASS_ACTION_TIMING',
-        playerId: resolvedMyUserId,
+        playerId: curMyId,
       });
     }
-  }, [gameState, timing, resolvedMyUserId, sendAction]);
+  }, [sendAction]);
 
   // 充能为明费 (6.3.1.c)
   const handleChargeCostFromHand = useCallback(
     (cardId?: string) => {
-      const targetCardId = cardId || selectedHandCardId;
+      const { selectedHandCardId: curHandId, resolvedMyUserId: curMyId } = latestRef.current;
+      const targetCardId = cardId || curHandId;
       sfx.playCardPlay();
       sendAction({
         type: 'CHARGE_COST_FROM_HAND',
-        playerId: resolvedMyUserId,
+        playerId: curMyId,
         cardInstanceId: targetCardId ?? undefined,
       });
       setSelectedHandCard(null);
     },
-    [selectedHandCardId, resolvedMyUserId, sendAction, setSelectedHandCard]
+    [sendAction, setSelectedHandCard]
   );
 
-  // 键盘快捷键监听 (Space/Enter, Esc, F/Tab, 1~7, ?, M)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const hasDomOverlay =
-        typeof document !== 'undefined' &&
-        Boolean(document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]'));
-      const curOrbs = gameState?.publicCards
-        ? Object.values(gameState.publicCards).filter(
-            (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'SIGNAL_ORB'
-          )
-        : [];
+  // 长按任意卡牌检视大图
+  const handleCardLongPress = useCallback((card: CardInstance) => {
+    if (!card) return;
+    setInspectedCard(card);
+    setIsDetailModalOpen(true);
+  }, []);
 
-      dispatchGameHotkey(e, {
-        hasBlockingOverlay,
-        hasDomOverlay,
-        hasInspectableCard: Boolean(hoveredCard || inspectedCard),
-        myHandCards,
-        myOrbs: curOrbs,
-        selectedOrbIds,
-        onPassTiming: handlePassTiming,
-        onClearSelectionsAndModals: () => {
-          setSelectedHandCard(null);
-          setSelectedBattlefieldCardId(null);
-          setHoveredCard(null);
-          setInspectedCard(null);
-          clearOrbSelection();
-          setContextMenu(null);
-          setAssistHostCardId(null);
-          setGraveyardOwner(null);
-          setUnderneathHostCardId(null);
-          setAscensionModalState(null);
-          setCostModalState({ isOpen: false, isOpponent: false });
-          setIsShortcutsModalOpen(false);
-          setIsRuleGuideModalOpen(false);
-          setIsDetailModalOpen(false);
-        },
-        onToggleHud: () => setIsHudOpen((prev) => !prev),
-        onToggleDetailModal: () => setIsDetailModalOpen((prev) => !prev),
-        onToggleRuleGuideModal: () => setIsRuleGuideModalOpen((prev) => !prev),
-        onToggleShortcutsModal: () => setIsShortcutsModalOpen((prev) => !prev),
-        onToggleSound: toggleSound,
-        onSelectHandCard: (card) => {
-          setSelectedHandCard(card.instanceId);
-          setInspectedCard(card);
-          sfx.playClick();
-        },
-        onToggleOrbSelection: (orbId) => {
-          toggleOrbSelection(orbId);
-          sfx.playClick();
-        },
-        onEliminateOrbs: (sortedIds) => {
-          sfx.playOrbTriple();
-          sendAction({
-            type: 'ELIMINATE_3_ORBS',
-            playerId: resolvedMyUserId,
-            orbCardInstanceIds: sortedIds,
-          });
-          clearOrbSelection();
-        },
+  // 打开墓地弹窗（记录所属方，从最新 gameState 实时派生列表）
+  const openGraveyardModal = useCallback((_cards: CardInstance[], title: string) => {
+    setGraveyardOwner(title.includes('敌方') ? 'OPPONENT' : 'MY');
+  }, []);
+
+  const handleCloseGraveyard = useCallback(() => {
+    setGraveyardOwner(null);
+  }, []);
+
+  const handleSelectGraveyardCard = useCallback((card: CardInstance) => {
+    setInspectedCard(card);
+    setGraveyardOwner(null);
+  }, []);
+
+  // 触发指定战场目标角色的升变：若含多选 / 额外代价 / 受限阻断则打开 AscensionModal 确认，否则直接发送
+  const triggerAscensionForTarget = useCallback(
+    (card: CardInstance, plan: AscensionPlan, targetCardId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      if (
+        plan.allowMultiple ||
+        plan.config.extraCost ||
+        plan.extraCostCandidates.length > 0 ||
+        !plan.canAscend
+      ) {
+        sfx.playClick();
+        setAscensionModalState({ card, initialTargetCardId: targetCardId });
+        return;
+      }
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId: card.instanceId,
+        isAscension: true,
+        targetAscensionCardId: targetCardId,
       });
-    };
+      setSelectedHandCard(null);
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    hasBlockingOverlay,
-    handlePassTiming,
-    hoveredCard,
-    inspectedCard,
-    myHandCards,
-    gameState,
-    resolvedMyUserId,
-    selectedOrbIds,
-    sendAction,
-    setSelectedHandCard,
-    toggleOrbSelection,
-    clearOrbSelection,
-    toggleSound,
-  ]);
+  // 点击卡位逻辑 (出牌或选目标)
+  const handleSlotClick = useCallback(
+    (slotIndex: number) => {
+      const {
+        gameState: curState,
+        resolvedMyUserId: curMyId,
+        mySlots: curSlots,
+        myHandCards: curHand,
+        selectedHandCardId: curHandId,
+      } = latestRef.current;
+      if (curState && curHandId) {
+        const handCard = curHand.find((c) => c.instanceId === curHandId);
+        const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
+        const targetSlot = curSlots.find((s) => s.slotIndex === slotIndex);
+        const occ = targetSlot ? getSlotOccupancy(targetSlot, curState.publicCards) : undefined;
+        const existingRoleCard = occ?.kind === 'ROLE' ? occ.card : undefined;
+        const ascPlan = handCard ? getAscensionPlan(curState, curMyId, handCard) : null;
+
+        if (
+          handCard &&
+          existingRoleCard &&
+          ascPlan?.targets.some(
+            (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === existingRoleCard.instanceId
+          )
+        ) {
+          triggerAscensionForTarget(handCard, ascPlan, existingRoleCard.instanceId);
+          return;
+        }
+
+        sfx.playCardPlay();
+        if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
+          sendAction({
+            type: 'PLAY_CARD',
+            playerId: curMyId,
+            cardInstanceId: curHandId,
+            targetEquipRoleId: existingRoleCard.instanceId,
+            targetSlotIndex: slotIndex,
+          });
+        } else {
+          sendAction({
+            type: 'PLAY_CARD',
+            playerId: curMyId,
+            cardInstanceId: curHandId,
+            targetSlotIndex: slotIndex,
+          });
+        }
+        setSelectedHandCard(null);
+      }
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, setSelectedHandCard, triggerAscensionForTarget]
+  );
+
+  // 拖拽卡牌到卡位
+  const handleDropCardToSlot = useCallback(
+    (slotIndex: number, cardInstanceId: string) => {
+      const {
+        gameState: curState,
+        resolvedMyUserId: curMyId,
+        mySlots: curSlots,
+        myHandCards: curHand,
+      } = latestRef.current;
+      if (!curState) return;
+      const handCard = curHand.find((c) => c.instanceId === cardInstanceId);
+      const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
+      const targetSlot = curSlots.find((s) => s.slotIndex === slotIndex);
+      const occ = targetSlot ? getSlotOccupancy(targetSlot, curState.publicCards) : undefined;
+      const existingRoleCard = occ?.kind === 'ROLE' ? occ.card : undefined;
+      const ascPlan = handCard ? getAscensionPlan(curState, curMyId, handCard) : null;
+
+      if (
+        handCard &&
+        existingRoleCard &&
+        ascPlan?.targets.some(
+          (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === existingRoleCard.instanceId
+        )
+      ) {
+        triggerAscensionForTarget(handCard, ascPlan, existingRoleCard.instanceId);
+        return;
+      }
+
+      sfx.playCardPlay();
+      if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
+        sendAction({
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId,
+          targetEquipRoleId: existingRoleCard.instanceId,
+          targetSlotIndex: slotIndex,
+        });
+      } else {
+        sendAction({
+          type: 'PLAY_CARD',
+          playerId: curMyId,
+          cardInstanceId,
+          targetSlotIndex: slotIndex,
+        });
+      }
+      setSelectedHandCard(null);
+    },
+    [sendAction, setSelectedHandCard, triggerAscensionForTarget]
+  );
+
+  // 拖拽攻击目标指定
+  const handleDropAttackTarget = useCallback(
+    (targetCardId: string, attackerCardId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      triggerAttackAnimation(attackerCardId, targetCardId, 'CHARACTER', 'UP');
+      sendAction({
+        type: 'DECLARE_ATTACK',
+        playerId: curMyId,
+        attackerCardId,
+        targetType: 'CHARACTER',
+        targetCardId,
+      });
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, triggerAttackAnimation]
+  );
+
+  // 6.4.1.b.4 将战场单独占位装备装备给己方角色
+  const handleEquipItem = useCallback(
+    (equipmentCardId: string, targetRoleCardId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'EQUIP_ITEM',
+        playerId: curMyId,
+        equipmentCardId,
+        targetRoleCardId,
+      });
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction]
+  );
+
+  // 点击角色/辅助机/独立装备卡逻辑
+  const handleRoleClick = useCallback(
+    (cardId: string) => {
+      const {
+        gameState: curState,
+        resolvedMyUserId: curMyId,
+        mySlots: curSlots,
+        myHandCards: curHand,
+        selectedHandCardId: curHandId,
+        selectedBattlefieldCardId: curFieldId,
+        selectedAttackerCard: curAttacker,
+        isMyTurn: curIsMyTurn,
+      } = latestRef.current;
+      if (!curState) return;
+      const card = curState.publicCards[cardId];
+      if (!card) return;
+
+      setInspectedCard(card);
+      sfx.playClick();
+
+      if (card.controllerPlayerId === curMyId) {
+        // 若当前已选中我方战场单独占位装备，再点击我方角色卡 -> 触发 EQUIP_ITEM (6.4.1.b.4)
+        const isSelectedStandaloneEquip = Boolean(
+          curFieldId && curSlots.some((s) => s.standaloneEquipmentId === curFieldId)
+        );
+        const isClickedFriendlyRole = curSlots.some((s) =>
+          isSlotEffectiveRoleCard(s, curState.publicCards, cardId)
+        );
+        if (isSelectedStandaloneEquip && isClickedFriendlyRole && curFieldId) {
+          handleEquipItem(curFieldId, cardId);
+          return;
+        }
+
+        if (curHandId) {
+          const handCard = curHand.find((c) => c.instanceId === curHandId);
+          const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
+          const ascPlan = handCard ? getAscensionPlan(curState, curMyId, handCard) : null;
+
+          if (isClickedFriendlyRole && def?.cardType === CardType.EQUIPMENT) {
+            sfx.playCardPlay();
+            sendAction({
+              type: 'PLAY_CARD',
+              playerId: curMyId,
+              cardInstanceId: curHandId,
+              targetEquipRoleId: cardId,
+              targetSlotIndex: card.slotIndex,
+            });
+            setSelectedHandCard(null);
+            setSelectedBattlefieldCardId(null);
+          } else if (
+            handCard &&
+            isClickedFriendlyRole &&
+            ascPlan?.targets.some((t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === cardId)
+          ) {
+            triggerAscensionForTarget(handCard, ascPlan, cardId);
+          } else if (
+            def?.cardType === CardType.ASSIST &&
+            curSlots.some((s) => canPlayAssistOnSlot(s, curState.publicCards) && s.assistCardId === cardId) &&
+            card.slotIndex !== undefined
+          ) {
+            // 8.6.2.e.3 使用新辅助机替换原有辅助机卡位
+            sfx.playCardPlay();
+            sendAction({
+              type: 'PLAY_CARD',
+              playerId: curMyId,
+              cardInstanceId: curHandId,
+              targetSlotIndex: card.slotIndex,
+            });
+            setSelectedHandCard(null);
+            setSelectedBattlefieldCardId(null);
+          } else {
+            setSelectedHandCard(null);
+            setSelectedBattlefieldCardId((prev) => (prev === cardId ? null : cardId));
+          }
+        } else {
+          setSelectedBattlefieldCardId((prev) => (prev === cardId ? null : cardId));
+        }
+      } else {
+        // 点击对手角色卡：宣告攻击（严格校验攻击者能力、敌方横竖直状态与嘲讽约束）
+        if (curIsMyTurn && curState.phase === 'MAIN_PHASE' && curAttacker) {
+          if (isLegalRoleAttackTarget(curState, curMyId, curAttacker, card)) {
+            triggerAttackAnimation(curAttacker.instanceId, cardId, 'CHARACTER', 'UP');
+            sendAction({
+              type: 'DECLARE_ATTACK',
+              playerId: curMyId,
+              attackerCardId: curAttacker.instanceId,
+              targetType: 'CHARACTER',
+              targetCardId: cardId,
+            });
+            setSelectedBattlefieldCardId(null);
+          }
+        }
+      }
+    },
+    [sendAction, setSelectedHandCard, handleEquipItem, triggerAscensionForTarget, triggerAttackAnimation]
+  );
+
+  // 发动卡牌【起】动能力 (8.1.1.c，支持全区域与精确 abilityIndex)
+  const handleActivateAbility = useCallback(
+    (cardId: string, abilityIndex = 0) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playClick();
+      sendAction({
+        type: 'ACTIVATE_ABILITY',
+        playerId: curMyId,
+        sourceCardId: cardId,
+        abilityIndex,
+      });
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction]
+  );
+
+  // 非手牌区出牌（墓地升变 / 墓地使用战术 / 露娜下方使用战术）
+  const handleNonHandPlay = useCallback(
+    (card: CardInstance, action: NonHandPlayAction) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      if (action.kind === 'ASCEND_FROM_GRAVEYARD') {
+        setGraveyardOwner(null);
+        setAscensionModalState({ card });
+        sfx.playClick();
+        return;
+      }
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId: card.instanceId,
+      });
+      setGraveyardOwner(null);
+      setUnderneathHostCardId(null);
+    },
+    [sendAction]
+  );
+
+  // 角色发起进攻对手玩家 (7.2)
+  const handleAttackClick = useCallback(
+    (cardId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      triggerAttackAnimation(cardId, undefined, 'PLAYER', 'UP');
+      sendAction({
+        type: 'DECLARE_ATTACK',
+        playerId: curMyId,
+        attackerCardId: cardId,
+        targetType: 'PLAYER',
+      });
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, triggerAttackAnimation]
+  );
+
+  // 发动战术卡
+  const handlePlayTactics = useCallback(
+    (cardInstanceId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId,
+      });
+      setSelectedHandCard(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
+
+  // 使用装备卡
+  const handlePlayEquipment = useCallback(
+    (cardInstanceId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId,
+      });
+      setSelectedHandCard(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
+
+  // 部署辅助机卡 (2.2.2.c.2 / 8.6.2.e.3)
+  const handlePlayAssist = useCallback(
+    (cardInstanceId: string) => {
+      const { gameState: curState, resolvedMyUserId: curMyId, mySlots: curSlots } = latestRef.current;
+      if (!curState) return;
+      const emptySlot = curSlots.find(isBattlefieldSlotEmpty);
+      const replaceSlot = curSlots.find((s) => canPlayAssistOnSlot(s, curState.publicCards));
+      const target = emptySlot ?? replaceSlot;
+      if (!target) return;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId,
+        targetSlotIndex: target.slotIndex,
+      });
+      setSelectedHandCard(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
+
+  // 8.13.3 自由时点执行协战
+  const handlePerformAssist = useCallback(
+    (hostRoleCardId: string, partnerCardId: string, orbCardInstanceIds?: string[]) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PERFORM_ASSIST',
+        playerId: curMyId,
+        hostRoleCardId,
+        partnerCardId,
+        orbCardInstanceIds,
+      });
+      setAssistHostCardId(null);
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction]
+  );
+
+  // 10.8 发动非战术【瞬时】能力
+  const handleUseInstant = useCallback(
+    (cardInstanceId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'USE_INSTANT',
+        playerId: curMyId,
+        cardInstanceId,
+      });
+      setSelectedHandCard(null);
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
+
+  // 防守方宣告阻挡 (7.3.1.c)
+  const handleBlockClick = useCallback(
+    (blockerCardId: string) => {
+      const { resolvedMyUserId: curMyId } = latestRef.current;
+      sfx.playClick();
+      sendAction({
+        type: 'DECLARE_BLOCK',
+        playerId: curMyId,
+        blockerCardId,
+      });
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction]
+  );
+
+  // 双击手牌快速出牌/使用
+  const handleHandCardDoubleClick = useCallback(
+    (card: CardInstance) => {
+      const {
+        resolvedMyUserId: curMyId,
+        mySlots: curSlots,
+        usableInstantCardIds: curInstantIds,
+      } = latestRef.current;
+      const def = findCardByNumberOrId(card.cardNumber || card.cardId);
+      if (!def) return;
+
+      if (curInstantIds.has(card.instanceId)) {
+        handleUseInstant(card.instanceId);
+        return;
+      }
+
+      if (def.cardType === CardType.TACTICS) {
+        handlePlayTactics(card.instanceId);
+      } else if (def.cardType === CardType.EQUIPMENT) {
+        handlePlayEquipment(card.instanceId);
+      } else if (def.cardType === CardType.ASSIST) {
+        handlePlayAssist(card.instanceId);
+      } else if (def.cardType === CardType.ROLE) {
+        // 寻找第一个完全空闲的卡位
+        const emptySlot = curSlots.find(isBattlefieldSlotEmpty);
+        if (emptySlot !== undefined) {
+          sfx.playCardPlay();
+          sendAction({
+            type: 'PLAY_CARD',
+            playerId: curMyId,
+            cardInstanceId: card.instanceId,
+            targetSlotIndex: emptySlot.slotIndex,
+          });
+          setSelectedHandCard(null);
+        }
+      }
+    },
+    [
+      sendAction,
+      setSelectedHandCard,
+      handleUseInstant,
+      handlePlayTactics,
+      handlePlayEquipment,
+      handlePlayAssist,
+    ]
+  );
+
+  // 双击战场角色快速宣告攻击（仅可攻击玩家时执行，防止出场【突进】误发起直攻玩家）
+  const handleBattlefieldRoleDoubleClick = useCallback(
+    (cardId: string) => {
+      const { gameState: curState, resolvedMyUserId: curMyId, mySlots: curSlots } = latestRef.current;
+      if (!curState) return;
+      if (!curSlots.some((s) => isSlotEffectiveRoleCard(s, curState.publicCards, cardId))) return;
+      const card = curState.publicCards[cardId];
+      if (card && getAttackerCapabilities(curState, curMyId, card).canAttackPlayer) {
+        handleAttackClick(cardId);
+      }
+    },
+    [handleAttackClick]
+  );
+
+  // 右键呼出操作上下文菜单
+  const handleOpenContextMenu = useCallback((e: React.MouseEvent, card: CardInstance) => {
+    e.preventDefault();
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      card,
+    });
+    setInspectedCard(card);
+    sfx.playClick();
+  }, []);
+
+  // 确认效果处理窗口的决策选项
+  const handleChoiceConfirm = useCallback(
+    (selectedIds: string[]) => {
+      const { activePendingChoice: curChoice } = latestRef.current;
+      if (!curChoice) return;
+      sfx.playClick();
+      sendChoice(curChoice.id, selectedIds);
+      setPendingChoice(null);
+    },
+    [sendChoice, setPendingChoice]
+  );
+
+  // 取消或跳过效果处理
+  const handleChoiceCancel = useCallback(() => {
+    const { activePendingChoice: curChoice } = latestRef.current;
+    if (!curChoice) return;
+    sfx.playClick();
+    sendChoice(curChoice.id, []);
+    setPendingChoice(null);
+  }, [sendChoice, setPendingChoice]);
+
+  // 稳定回调集合，保证 React.memo 子组件不因内联箭头函数重渲染
+  const handleInspectCard = useCallback((card: CardInstance) => {
+    setInspectedCard(card);
+    sfx.playClick();
+  }, []);
+
+  const handleInspectAndOpenModal = useCallback((card: CardInstance) => {
+    setInspectedCard(card);
+    setIsDetailModalOpen(true);
+  }, []);
+
+  const handleOpenUnderneath = useCallback((hostCard: CardInstance) => {
+    setUnderneathHostCardId(hostCard.instanceId);
+  }, []);
+
+  const handleCloseUnderneathModal = useCallback(() => {
+    setUnderneathHostCardId(null);
+  }, []);
+
+  const handleEquipStartClick = useCallback((equipId: string) => {
+    setSelectedBattlefieldCardId(equipId);
+  }, []);
+
+  const handlePerformAssistClick = useCallback((hostId: string) => {
+    setAssistHostCardId(hostId);
+  }, []);
+
+  const handleCloseAssistModal = useCallback(() => {
+    setAssistHostCardId(null);
+  }, []);
+
+  const handleDropEquipToRole = useCallback(
+    (targetRoleId: string, equipId: string) => {
+      handleEquipItem(equipId, targetRoleId);
+    },
+    [handleEquipItem]
+  );
+
+  const handleCardActivateAbility = useCallback(
+    (card: CardInstance, abilityIndex = 0) => {
+      handleActivateAbility(card.instanceId, abilityIndex);
+    },
+    [handleActivateAbility]
+  );
+
+  const handleOrbContextMenu = useCallback(
+    (card: CardInstance, e: React.MouseEvent) => {
+      handleOpenContextMenu(e, card);
+    },
+    [handleOpenContextMenu]
+  );
+
+  const handleEliminateOrbs = useCallback(
+    (orbIds: string[]) => {
+      sfx.playOrbTriple();
+      sendAction({
+        type: 'ELIMINATE_3_ORBS',
+        playerId: latestRef.current.resolvedMyUserId,
+        orbCardInstanceIds: orbIds,
+      });
+      clearOrbSelection();
+    },
+    [sendAction, clearOrbSelection]
+  );
+
+  const handleSelectHandCard = useCallback(
+    (card: CardInstance) => {
+      setSelectedHandCard(card.instanceId);
+      setInspectedCard(card);
+      sfx.playClick();
+    },
+    [setSelectedHandCard]
+  );
+
+  const handleClearSelectedHandCard = useCallback(() => {
+    setSelectedHandCard(null);
+  }, [setSelectedHandCard]);
+
+  const handleOpenAscensionModal = useCallback((card: CardInstance) => {
+    setAscensionModalState({ card });
+  }, []);
+
+  const handleCloseAscensionModal = useCallback(() => {
+    setAscensionModalState(null);
+  }, []);
+
+  const handleAscensionConfirm = useCallback(
+    (payload: {
+      targetAscensionCardId?: string;
+      targetAscensionCardIds?: string[];
+      targetSlotIndex?: number;
+      sacrificedCardIds?: string[];
+    }) => {
+      const { ascensionModalState: curModalState, resolvedMyUserId: curMyId } = latestRef.current;
+      if (!curModalState) return;
+      sfx.playCardPlay();
+      sendAction({
+        type: 'PLAY_CARD',
+        playerId: curMyId,
+        cardInstanceId: curModalState.card.instanceId,
+        isAscension: true,
+        ...payload,
+      });
+      setAscensionModalState(null);
+      setSelectedHandCard(null);
+      setSelectedBattlefieldCardId(null);
+    },
+    [sendAction, setSelectedHandCard]
+  );
+
+  const handleCancelTargeting = useCallback(() => {
+    setSelectedBattlefieldCardId(null);
+  }, []);
+
+  const handleMulliganConfirm = useCallback(
+    (cardInstanceIdsToBottom: string[]) => {
+      sendAction({
+        type: 'RESOLVE_MULLIGAN',
+        playerId: latestRef.current.resolvedMyUserId,
+        cardInstanceIdsToBottom,
+      });
+    },
+    [sendAction]
+  );
+
+  const handleToggleOrbSelection = useCallback(
+    (orbId: string) => {
+      toggleOrbSelection(orbId);
+      sfx.playClick();
+    },
+    [toggleOrbSelection]
+  );
+
+  const handleClearSelectionsAndModals = useCallback(() => {
+    setSelectedHandCard(null);
+    setSelectedBattlefieldCardId(null);
+    setHoveredCard(null);
+    setInspectedCard(null);
+    clearOrbSelection();
+    setContextMenu(null);
+    setAssistHostCardId(null);
+    setGraveyardOwner(null);
+    setUnderneathHostCardId(null);
+    setAscensionModalState(null);
+    setCostModalState({ isOpen: false, isOpponent: false });
+    setIsShortcutsModalOpen(false);
+    setIsRuleGuideModalOpen(false);
+    setIsDetailModalOpen(false);
+  }, [setSelectedHandCard, clearOrbSelection]);
+
+  const handleToggleHud = useCallback(() => {
+    setIsHudOpen((prev) => !prev);
+  }, []);
+
+  const handleToggleDetailModal = useCallback(() => {
+    setIsDetailModalOpen((prev) => !prev);
+  }, []);
+
+  const handleToggleRuleGuideModal = useCallback(() => {
+    setIsRuleGuideModalOpen((prev) => !prev);
+  }, []);
+
+  const handleToggleShortcutsModal = useCallback(() => {
+    setIsShortcutsModalOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseDetailModal = useCallback(() => {
+    setIsDetailModalOpen(false);
+  }, []);
+
+  const handleOpenDetailModal = useCallback(() => {
+    setIsDetailModalOpen(true);
+  }, []);
+
+  const handleCloseShortcutsModal = useCallback(() => {
+    setIsShortcutsModalOpen(false);
+  }, []);
+
+  const handleCloseRuleGuideModal = useCallback(() => {
+    setIsRuleGuideModalOpen(false);
+  }, []);
+
+  const handleCloseContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  // 全局键盘快捷键监听 (Space/Enter, Esc, F/Tab, 1~7, Q~Y, X, H, ?, M)
+  const hotkeyContext = useMemo<UseGameHotkeysContext>(
+    () => ({
+      hasBlockingOverlay: !gameState || hasBlockingOverlay,
+      hasInspectableCard: Boolean(hoveredCard || inspectedCard),
+      myHandCards,
+      myOrbs,
+      selectedOrbIds,
+      onPassTiming: handlePassTiming,
+      onClearSelectionsAndModals: handleClearSelectionsAndModals,
+      onToggleHud: handleToggleHud,
+      onToggleDetailModal: handleToggleDetailModal,
+      onToggleRuleGuideModal: handleToggleRuleGuideModal,
+      onToggleShortcutsModal: handleToggleShortcutsModal,
+      onToggleSound: toggleSound,
+      onSelectHandCard: handleSelectHandCard,
+      onToggleOrbSelection: handleToggleOrbSelection,
+      onEliminateOrbs: handleEliminateOrbs,
+    }),
+    [
+      gameState,
+      hasBlockingOverlay,
+      hoveredCard,
+      inspectedCard,
+      myHandCards,
+      myOrbs,
+      selectedOrbIds,
+      handlePassTiming,
+      handleClearSelectionsAndModals,
+      handleToggleHud,
+      handleToggleDetailModal,
+      handleToggleRuleGuideModal,
+      handleToggleShortcutsModal,
+      toggleSound,
+      handleSelectHandCard,
+      handleToggleOrbSelection,
+      handleEliminateOrbs,
+    ]
+  );
+
+  useGameHotkeys(hotkeyContext);
 
   if (!gameState) {
     return (
@@ -685,501 +1433,6 @@ export default function GameTabletopPage() {
     );
   }
 
-  const myPlayerState = gameState.players?.[resolvedMyUserId] || {
-    erosionCount: 0,
-    availableOpenCostCount: 2,
-    totalCostCount: 2,
-    hiddenCostCount: 0,
-  };
-  const opponentPlayerState = gameState.players?.[opponentUserId] || {
-    erosionCount: 0,
-    availableOpenCostCount: 2,
-    totalCostCount: 2,
-    hiddenCostCount: 0,
-  };
-
-  const mySlots = gameState.battlefields?.[resolvedMyUserId] || [];
-  const opponentSlots = gameState.battlefields?.[opponentUserId] || [];
-
-  const allCards = gameState.publicCards ? Object.values(gameState.publicCards) : [];
-
-  const myCostCards = allCards.filter(
-    (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'COST'
-  );
-  const opponentCostCards = allCards.filter(
-    (c) => c.controllerPlayerId === opponentUserId && c.zone === 'COST'
-  );
-
-  const myOrbs = allCards.filter(
-    (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'SIGNAL_ORB'
-  );
-  const opponentOrbs = allCards.filter(
-    (c) => c.controllerPlayerId === opponentUserId && c.zone === 'SIGNAL_ORB'
-  );
-
-  const myGraveyardCards = allCards.filter(
-    (c) => c.controllerPlayerId === resolvedMyUserId && c.zone === 'GRAVEYARD'
-  );
-  const opponentGraveyardCards = allCards.filter(
-    (c) => c.controllerPlayerId === opponentUserId && c.zone === 'GRAVEYARD'
-  );
-
-  // 长按任意卡牌检视大图
-  const handleCardLongPress = (card: any) => {
-    if (!card) return;
-    setInspectedCard(card);
-    setIsDetailModalOpen(true);
-  };
-
-  // 打开墓地弹窗（记录所属方，从最新 gameState 实时派生列表）
-  const openGraveyardModal = (_cards: CardInstance[], title: string) => {
-    setGraveyardOwner(title.includes('敌方') ? 'OPPONENT' : 'MY');
-  };
-
-  // 触发指定战场目标角色的升变：若含多选 / 额外代价 / 受限阻断则打开 AscensionModal 确认，否则直接发送
-  const triggerAscensionForTarget = (
-    card: CardInstance,
-    plan: AscensionPlan,
-    targetCardId: string
-  ) => {
-    if (
-      plan.allowMultiple ||
-      plan.config.extraCost ||
-      plan.extraCostCandidates.length > 0 ||
-      !plan.canAscend
-    ) {
-      sfx.playClick();
-      setAscensionModalState({ card, initialTargetCardId: targetCardId });
-      return;
-    }
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PLAY_CARD',
-      playerId: resolvedMyUserId,
-      cardInstanceId: card.instanceId,
-      isAscension: true,
-      targetAscensionCardId: targetCardId,
-    });
-    setSelectedHandCard(null);
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 点击卡位逻辑 (出牌或选目标)
-  const handleSlotClick = (slotIndex: number) => {
-    if (selectedHandCardId) {
-      const handCard = myHandCards.find((c) => c.instanceId === selectedHandCardId);
-      const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
-      const targetSlot = mySlots.find((s) => s.slotIndex === slotIndex);
-      const occ = targetSlot ? getSlotOccupancy(targetSlot, gameState.publicCards) : undefined;
-      const existingRoleCard = occ?.kind === 'ROLE' ? occ.card : undefined;
-      const ascPlan = handCard ? getAscensionPlan(gameState, resolvedMyUserId, handCard) : null;
-
-      if (
-        handCard &&
-        existingRoleCard &&
-        ascPlan?.targets.some(
-          (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === existingRoleCard.instanceId
-        )
-      ) {
-        triggerAscensionForTarget(handCard, ascPlan, existingRoleCard.instanceId);
-        return;
-      }
-
-      sfx.playCardPlay();
-      if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
-        sendAction({
-          type: 'PLAY_CARD',
-          playerId: resolvedMyUserId,
-          cardInstanceId: selectedHandCardId,
-          targetEquipRoleId: existingRoleCard.instanceId,
-          targetSlotIndex: slotIndex,
-        });
-      } else {
-        sendAction({
-          type: 'PLAY_CARD',
-          playerId: resolvedMyUserId,
-          cardInstanceId: selectedHandCardId,
-          targetSlotIndex: slotIndex,
-        });
-      }
-      setSelectedHandCard(null);
-    }
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 拖拽卡牌到卡位
-  const handleDropCardToSlot = (slotIndex: number, cardInstanceId: string) => {
-    const handCard = myHandCards.find((c) => c.instanceId === cardInstanceId);
-    const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
-    const targetSlot = mySlots.find((s) => s.slotIndex === slotIndex);
-    const occ = targetSlot ? getSlotOccupancy(targetSlot, gameState.publicCards) : undefined;
-    const existingRoleCard = occ?.kind === 'ROLE' ? occ.card : undefined;
-    const ascPlan = handCard ? getAscensionPlan(gameState, resolvedMyUserId, handCard) : null;
-
-    if (
-      handCard &&
-      existingRoleCard &&
-      ascPlan?.targets.some(
-        (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === existingRoleCard.instanceId
-      )
-    ) {
-      triggerAscensionForTarget(handCard, ascPlan, existingRoleCard.instanceId);
-      return;
-    }
-
-    sfx.playCardPlay();
-    if (existingRoleCard && def?.cardType === CardType.EQUIPMENT) {
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: resolvedMyUserId,
-        cardInstanceId,
-        targetEquipRoleId: existingRoleCard.instanceId,
-        targetSlotIndex: slotIndex,
-      });
-    } else {
-      sendAction({
-        type: 'PLAY_CARD',
-        playerId: resolvedMyUserId,
-        cardInstanceId,
-        targetSlotIndex: slotIndex,
-      });
-    }
-    setSelectedHandCard(null);
-  };
-
-  // 拖拽攻击目标指定
-  const handleDropAttackTarget = (targetCardId: string, attackerCardId: string) => {
-    triggerAttackAnimation(attackerCardId, targetCardId, 'CHARACTER', 'UP');
-    sendAction({
-      type: 'DECLARE_ATTACK',
-      playerId: resolvedMyUserId,
-      attackerCardId,
-      targetType: 'CHARACTER',
-      targetCardId,
-    });
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 点击角色/辅助机/独立装备卡逻辑
-  const handleRoleClick = (cardId: string) => {
-    if (!gameState) return;
-    const card = gameState.publicCards[cardId];
-    if (!card) return;
-
-    setInspectedCard(card);
-    sfx.playClick();
-
-    if (card.controllerPlayerId === resolvedMyUserId) {
-      // 若当前已选中我方战场单独占位装备，再点击我方角色卡 -> 触发 EQUIP_ITEM (6.4.1.b.4)
-      const isSelectedStandaloneEquip = Boolean(
-        selectedBattlefieldCardId &&
-          mySlots.some((s) => s.standaloneEquipmentId === selectedBattlefieldCardId)
-      );
-      const isClickedFriendlyRole = mySlots.some((s) =>
-        isSlotEffectiveRoleCard(s, gameState.publicCards, cardId)
-      );
-      if (isSelectedStandaloneEquip && isClickedFriendlyRole && selectedBattlefieldCardId) {
-        handleEquipItem(selectedBattlefieldCardId, cardId);
-        return;
-      }
-
-      if (selectedHandCardId) {
-        const handCard = myHandCards.find((c) => c.instanceId === selectedHandCardId);
-        const def = handCard ? findCardByNumberOrId(handCard.cardNumber || handCard.cardId) : null;
-        const ascPlan = handCard ? getAscensionPlan(gameState, resolvedMyUserId, handCard) : null;
-
-        if (isClickedFriendlyRole && def?.cardType === CardType.EQUIPMENT) {
-          sfx.playCardPlay();
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: resolvedMyUserId,
-            cardInstanceId: selectedHandCardId,
-            targetEquipRoleId: cardId,
-            targetSlotIndex: card.slotIndex,
-          });
-          setSelectedHandCard(null);
-          setSelectedBattlefieldCardId(null);
-        } else if (
-          handCard &&
-          isClickedFriendlyRole &&
-          ascPlan?.targets.some((t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === cardId)
-        ) {
-          triggerAscensionForTarget(handCard, ascPlan, cardId);
-        } else if (
-          def?.cardType === CardType.ASSIST &&
-          mySlots.some((s) => canPlayAssistOnSlot(s, gameState.publicCards) && s.assistCardId === cardId) &&
-          card.slotIndex !== undefined
-        ) {
-          // 8.6.2.e.3 使用新辅助机替换原有辅助机卡位
-          sfx.playCardPlay();
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: resolvedMyUserId,
-            cardInstanceId: selectedHandCardId,
-            targetSlotIndex: card.slotIndex,
-          });
-          setSelectedHandCard(null);
-          setSelectedBattlefieldCardId(null);
-        } else {
-          setSelectedHandCard(null);
-          setSelectedBattlefieldCardId((prev) => (prev === cardId ? null : cardId));
-        }
-      } else {
-        setSelectedBattlefieldCardId((prev) => (prev === cardId ? null : cardId));
-      }
-    } else {
-      // 点击对手角色卡：宣告攻击（严格校验攻击者能力、敌方横竖直状态与嘲讽约束）
-      if (isMyTurn && gameState.phase === 'MAIN_PHASE' && selectedAttackerCard) {
-        if (isLegalRoleAttackTarget(gameState, resolvedMyUserId, selectedAttackerCard, card)) {
-          triggerAttackAnimation(selectedAttackerCard.instanceId, cardId, 'CHARACTER', 'UP');
-          sendAction({
-            type: 'DECLARE_ATTACK',
-            playerId: resolvedMyUserId,
-            attackerCardId: selectedAttackerCard.instanceId,
-            targetType: 'CHARACTER',
-            targetCardId: cardId,
-          });
-          setSelectedBattlefieldCardId(null);
-        }
-      }
-    }
-  };
-
-  // 发动卡牌【起】动能力 (8.1.1.c，支持全区域与精确 abilityIndex)
-  const handleActivateAbility = (cardId: string, abilityIndex = 0) => {
-    sfx.playClick();
-    sendAction({
-      type: 'ACTIVATE_ABILITY',
-      playerId: resolvedMyUserId,
-      sourceCardId: cardId,
-      abilityIndex,
-    });
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 非手牌区出牌（墓地升变 / 墓地使用战术 / 露娜下方使用战术）
-  const handleNonHandPlay = (card: CardInstance, action: NonHandPlayAction) => {
-    if (action.kind === 'ASCEND_FROM_GRAVEYARD') {
-      setGraveyardOwner(null);
-      setAscensionModalState({ card });
-      sfx.playClick();
-      return;
-    }
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PLAY_CARD',
-      playerId: resolvedMyUserId,
-      cardInstanceId: card.instanceId,
-    });
-    setGraveyardOwner(null);
-    setUnderneathHostCardId(null);
-  };
-
-  // 角色发起进攻对手玩家 (7.2)
-  const handleAttackClick = (cardId: string) => {
-    triggerAttackAnimation(cardId, undefined, 'PLAYER', 'UP');
-    sendAction({
-      type: 'DECLARE_ATTACK',
-      playerId: resolvedMyUserId,
-      attackerCardId: cardId,
-      targetType: 'PLAYER',
-    });
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 发动战术卡
-  const handlePlayTactics = (cardInstanceId: string) => {
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PLAY_CARD',
-      playerId: resolvedMyUserId,
-      cardInstanceId,
-    });
-    setSelectedHandCard(null);
-  };
-
-  // 使用装备卡
-  const handlePlayEquipment = (cardInstanceId: string) => {
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PLAY_CARD',
-      playerId: resolvedMyUserId,
-      cardInstanceId,
-    });
-    setSelectedHandCard(null);
-  };
-
-  // 部署辅助机卡 (2.2.2.c.2 / 8.6.2.e.3)
-  const handlePlayAssist = (cardInstanceId: string) => {
-    const emptySlot = mySlots.find(isBattlefieldSlotEmpty);
-    const replaceSlot = mySlots.find((s) => canPlayAssistOnSlot(s, gameState.publicCards));
-    const target = emptySlot ?? replaceSlot;
-    if (!target) return;
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PLAY_CARD',
-      playerId: resolvedMyUserId,
-      cardInstanceId,
-      targetSlotIndex: target.slotIndex,
-    });
-    setSelectedHandCard(null);
-  };
-
-  // 6.4.1.b.4 将战场单独占位装备装备给己方角色
-  const handleEquipItem = (equipmentCardId: string, targetRoleCardId: string) => {
-    sfx.playCardPlay();
-    sendAction({
-      type: 'EQUIP_ITEM',
-      playerId: resolvedMyUserId,
-      equipmentCardId,
-      targetRoleCardId,
-    });
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 8.13.3 自由时点执行协战
-  const handlePerformAssist = (
-    hostRoleCardId: string,
-    partnerCardId: string,
-    orbCardInstanceIds?: string[]
-  ) => {
-    sfx.playCardPlay();
-    sendAction({
-      type: 'PERFORM_ASSIST',
-      playerId: resolvedMyUserId,
-      hostRoleCardId,
-      partnerCardId,
-      orbCardInstanceIds,
-    });
-    setAssistHostCardId(null);
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 10.8 发动非战术【瞬时】能力
-  const handleUseInstant = (cardInstanceId: string) => {
-    sfx.playCardPlay();
-    sendAction({
-      type: 'USE_INSTANT',
-      playerId: resolvedMyUserId,
-      cardInstanceId,
-    });
-    setSelectedHandCard(null);
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 防守方宣告阻挡 (7.3.1.c)
-  const handleBlockClick = (blockerCardId: string) => {
-    sfx.playClick();
-    sendAction({
-      type: 'DECLARE_BLOCK',
-      playerId: resolvedMyUserId,
-      blockerCardId,
-    });
-    setSelectedBattlefieldCardId(null);
-  };
-
-  // 双击手牌快速出牌/使用
-  const handleHandCardDoubleClick = (card: CardInstance) => {
-    const def = findCardByNumberOrId(card.cardNumber || card.cardId);
-    if (!def) return;
-
-    if (usableInstantCardIds.has(card.instanceId)) {
-      handleUseInstant(card.instanceId);
-      return;
-    }
-
-    if (def.cardType === CardType.TACTICS) {
-      handlePlayTactics(card.instanceId);
-    } else if (def.cardType === CardType.EQUIPMENT) {
-      handlePlayEquipment(card.instanceId);
-    } else if (def.cardType === CardType.ASSIST) {
-      handlePlayAssist(card.instanceId);
-    } else if (def.cardType === CardType.ROLE) {
-      // 寻找第一个完全空闲的卡位
-      const emptySlot = mySlots.find(isBattlefieldSlotEmpty);
-      if (emptySlot !== undefined) {
-        sfx.playCardPlay();
-        sendAction({
-          type: 'PLAY_CARD',
-          playerId: resolvedMyUserId,
-          cardInstanceId: card.instanceId,
-          targetSlotIndex: emptySlot.slotIndex,
-        });
-        setSelectedHandCard(null);
-      }
-    }
-  };
-
-  // 双击战场角色快速宣告攻击（仅可攻击玩家时执行，防止出场【突进】误发起直攻玩家）
-  const handleBattlefieldRoleDoubleClick = (cardId: string) => {
-    if (!mySlots.some((s) => isSlotEffectiveRoleCard(s, gameState.publicCards, cardId))) return;
-    const card = gameState.publicCards[cardId];
-    if (card && getAttackerCapabilities(gameState, resolvedMyUserId, card).canAttackPlayer) {
-      handleAttackClick(cardId);
-    }
-  };
-
-  // 右键呼出操作上下文菜单
-  const handleOpenContextMenu = (e: React.MouseEvent, card: CardInstance) => {
-    e.preventDefault();
-    setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      card,
-    });
-    setInspectedCard(card);
-    sfx.playClick();
-  };
-
-  // 确认效果处理窗口的决策选项
-  const handleChoiceConfirm = (selectedIds: string[]) => {
-    if (!activePendingChoice) return;
-    const socket = getSocket();
-    sfx.playClick();
-    socket.emit('game:choice', {
-      gameId,
-      pendingChoiceId: activePendingChoice.id,
-      selectedIds,
-    });
-    setPendingChoice(null);
-  };
-
-  // 取消或跳过效果处理
-  const handleChoiceCancel = () => {
-    if (!activePendingChoice) return;
-    const socket = getSocket();
-    sfx.playClick();
-    socket.emit('game:choice', {
-      gameId,
-      pendingChoiceId: activePendingChoice.id,
-      selectedIds: [],
-    });
-    setPendingChoice(null);
-  };
-
-  const selectedHandCard = myHandCards.find((c) => c.instanceId === selectedHandCardId);
-  const selectedHandCardDef = selectedHandCard
-    ? findCardByNumberOrId(selectedHandCard.cardNumber || selectedHandCard.cardId)
-    : null;
-
-  // 当前浮动卡牌预览以 hoveredCard 优先，其次为 inspectedCard，并实时从最新状态派生
-  const activePreviewCard = hoveredCard || inspectedCard;
-  const freshInspectedCard = inspectedCard
-    ? gameState.publicCards?.[inspectedCard.instanceId] ??
-      myHandCards.find((c) => c.instanceId === inspectedCard.instanceId) ??
-      inspectedCard
-    : null;
-  const freshDetailCard = (() => {
-    const base = inspectedCard || activePreviewCard;
-    if (!base) return null;
-    return (
-      gameState.publicCards?.[base.instanceId] ??
-      myHandCards.find((c) => c.instanceId === base.instanceId) ??
-      base
-    );
-  })();
-
-
   return (
     <div
       className="flex h-screen w-screen overflow-hidden bg-ink-950 text-fg font-sans relative select-none"
@@ -1207,14 +1460,7 @@ export default function GameTabletopPage() {
       {isAttackTargeting && (
         <TargetingArrowOverlay
           attackerCardId={selectedBattlefieldCardId}
-          onTargetSelected={(targetCardId, targetType) => {
-            if (targetType === 'PLAYER') {
-              handleAttackClick(selectedBattlefieldCardId!);
-            } else if (targetCardId) {
-              handleDropAttackTarget(targetCardId, selectedBattlefieldCardId!);
-            }
-          }}
-          onCancel={() => setSelectedBattlefieldCardId(null)}
+          onCancel={handleCancelTargeting}
         />
       )}
 
@@ -1386,7 +1632,7 @@ export default function GameTabletopPage() {
 
             <button
               type="button"
-              onClick={() => setIsHudOpen((prev) => !prev)}
+              onClick={handleToggleHud}
               className="p-1.5 px-2 border border-line hover:border-teal-400/60 text-fg-secondary hover:text-fg bg-ink-950 transition-colors flex items-center gap-1 text-hud cursor-pointer"
               title="折叠 / 展开右侧战术终端 HUD (Tab)"
               aria-label={isHudOpen ? '折叠战术终端' : '展开战术终端'}
@@ -1462,7 +1708,12 @@ export default function GameTabletopPage() {
             </div>
 
             {opponentOrbs.length > 0 && (
-              <SignalOrbQueueView orbs={opponentOrbs} selectedOrbIds={[]} isOpponent compact={true} />
+              <SignalOrbQueueView
+                orbs={opponentOrbs}
+                selectedOrbIds={EMPTY_STRING_ARRAY}
+                isOpponent
+                compact={true}
+              />
             )}
           </div>
 
@@ -1474,7 +1725,7 @@ export default function GameTabletopPage() {
               hiddenCount={opponentPlayerState.hiddenCostCount}
               isOpponent
               compact={true}
-              onOpenModal={() => openCostModal(true)}
+              onOpenModal={handleOpenOpponentCostModal}
             />
           </div>
         </div>
@@ -1560,20 +1811,17 @@ export default function GameTabletopPage() {
             onRoleHover={setHoveredCard}
             onSlotClick={handleSlotClick}
             onActivateAbility={handleActivateAbility}
-            onOpenUnderneath={(hostCard) => setUnderneathHostCardId(hostCard.instanceId)}
+            onOpenUnderneath={handleOpenUnderneath}
             onAttackClick={handleAttackClick}
             onBlockClick={handleBlockClick}
-            onEquipStartClick={(equipId) => setSelectedBattlefieldCardId(equipId)}
-            onPerformAssistClick={(hostId) => setAssistHostCardId(hostId)}
+            onEquipStartClick={handleEquipStartClick}
+            onPerformAssistClick={handlePerformAssistClick}
             onUseInstant={handleUseInstant}
             onPassTiming={handlePassTiming}
             onDropCardToSlot={handleDropCardToSlot}
             onDropAttackTarget={handleDropAttackTarget}
-            onDropEquipToRole={(targetRoleId, equipId) => handleEquipItem(equipId, targetRoleId)}
-            onInspectCard={(card) => {
-              setInspectedCard(card);
-              sfx.playClick();
-            }}
+            onDropEquipToRole={handleDropEquipToRole}
+            onInspectCard={handleInspectCard}
             onOpenGraveyard={openGraveyardModal}
           />
         </div>
@@ -1592,22 +1840,11 @@ export default function GameTabletopPage() {
                 selectedOrbIds={selectedOrbIds}
                 compact={true}
                 abilityOptionsByCardId={zoneAbilityMap}
-                onActivateAbility={(c, abilityIndex) => handleActivateAbility(c.instanceId, abilityIndex)}
-                onInspectCard={(c) => {
-                  setInspectedCard(c);
-                  sfx.playClick();
-                }}
-                onContextMenu={(c, e) => handleOpenContextMenu(e, c)}
+                onActivateAbility={handleCardActivateAbility}
+                onInspectCard={handleInspectCard}
+                onContextMenu={handleOrbContextMenu}
                 onToggleSelectOrb={toggleOrbSelection}
-                onEliminate={(orbIds) => {
-                  sfx.playOrbTriple();
-                  sendAction({
-                    type: 'ELIMINATE_3_ORBS',
-                    playerId: resolvedMyUserId,
-                    orbCardInstanceIds: orbIds,
-                  });
-                  clearOrbSelection();
-                }}
+                onEliminate={handleEliminateOrbs}
               />
             </div>
 
@@ -1618,236 +1855,37 @@ export default function GameTabletopPage() {
                 totalCount={myPlayerState.totalCostCount}
                 hiddenCount={myPlayerState.hiddenCostCount}
                 compact={true}
-                onOpenModal={() => openCostModal(false)}
+                onOpenModal={handleOpenMyCostModal}
               />
             </div>
           </div>
 
-          {/* 手牌快捷操作提示与行动栏 */}
-          {selectedHandCard && (
-            <div className="flex items-center justify-between px-3 py-1 bg-ink-900 border border-teal-400/50 text-caption">
-              <div className="flex items-center gap-2 min-w-0">
-                <Info className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                <span className="text-fg-secondary text-hud truncate">
-                  选中：<strong className="text-fg">【{selectedHandCardDef?.name || selectedHandCard.cardNumber}】</strong>
-                  {selectedHandCardDef && (() => {
-                    const costInfo = getCardEffectiveCostInfo(gameState, resolvedMyUserId, selectedHandCard);
-                    const costText =
-                      costInfo.effectiveCost < costInfo.baseCost
-                        ? `${costInfo.effectiveCost} (原${costInfo.baseCost})`
-                        : `${costInfo.effectiveCost}`;
-                    const optHint = costInfo.hasOptionalDiscount && costInfo.optionalDiscountLabel
-                      ? ` · ${costInfo.optionalDiscountLabel}`
-                      : '';
-                    return ` (${formatCardType(selectedHandCardDef.cardType, selectedHandCardDef.isInstant)} · 费用 ${costText}${optHint})`;
-                  })()}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {selectedHandCardDef?.cardType === CardType.TACTICS && (
-                  <button
-                    type="button"
-                    onClick={() => handlePlayTactics(selectedHandCard.instanceId)}
-                    className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Zap className="w-3 h-3 fill-current" />
-                    <span>
-                      {selectedHandCardDef.signalOrb || selectedHandCard.cardNumber?.startsWith('ORB-')
-                        ? '放置信号球'
-                        : '发动战术卡'}
-                    </span>
-                  </button>
-                )}
-
-                {selectedHandCardDef?.cardType === CardType.EQUIPMENT && (
-                  <button
-                    type="button"
-                    onClick={() => handlePlayEquipment(selectedHandCard.instanceId)}
-                    className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Shield className="w-3 h-3" />
-                    <span>使用装备卡</span>
-                  </button>
-                )}
-
-                {selectedHandCardDef?.cardType === CardType.ASSIST && (
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAssist(selectedHandCard.instanceId)}
-                    className="px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Cpu className="w-3 h-3" />
-                    <span>部署辅助机</span>
-                  </button>
-                )}
-
-                {selectedHandActivateOptions.map((opt) => (
-                  <button
-                    key={`hand-act-${opt.abilityIndex}`}
-                    type="button"
-                    disabled={opt.disabled}
-                    onClick={() => handleActivateAbility(selectedHandCard.instanceId, opt.abilityIndex)}
-                    title={opt.disabled ? opt.reason : opt.label}
-                    className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed max-w-[200px]"
-                  >
-                    <Zap className="w-3 h-3 fill-current shrink-0" />
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
-
-                {usableInstantCardIds.has(selectedHandCard.instanceId) && (
-                  <button
-                    type="button"
-                    onClick={() => handleUseInstant(selectedHandCard.instanceId)}
-                    className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Zap className="w-3 h-3 fill-current" />
-                    <span>发动非战术【瞬时】</span>
-                  </button>
-                )}
-
-                {selectedHandAscensionPlan && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sfx.playClick();
-                      setAscensionModalState({ card: selectedHandCard });
-                    }}
-                    className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <ArrowUpRight className="w-3 h-3" />
-                    <span>升变出场</span>
-                  </button>
-                )}
-
-                {gameState.phase === 'DRAW_CHARGE_PHASE' && isMyTurn && (
-                  <button
-                    type="button"
-                    onClick={() => handleChargeCostFromHand()}
-                    className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Layers className="w-3 h-3" />
-                    <span>充为明费</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedHandCard(null)}
-                  className="px-2 py-0.5 bg-ink-850 hover:bg-ink-700 border border-line text-fg-muted hover:text-fg text-hud cursor-pointer transition-colors"
-                >
-                  取消 [Esc]
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 己方手牌行 */}
-          <div className="flex flex-col gap-0.5">
-            <div className="flex justify-between items-center text-hud text-fg-muted px-3">
-              <span>我方手牌 · 1~7 选择 / 右键菜单 / 双击或拖拽出牌</span>
-              <span className="font-num tabular-nums">手牌 {myHandCards.length} / 7</span>
-            </div>
-
-            <div className="flex gap-2.5 overflow-x-auto py-1 px-3 bg-ink-900/75 border border-line min-h-[120px] max-h-[128px] items-center touch-pan-x">
-              {myHandCards.map((card, idx) => {
-                const isSelected = selectedHandCardId === card.instanceId;
-                const isLegalHandPlay = isHandCardLegalToPlay(
-                  gameState,
-                  resolvedMyUserId,
-                  card,
-                  usableInstantCardIds,
-                  zoneAbilityMap
-                );
-                return (
-                  <div
-                    key={card.instanceId}
-                    className="relative group transition-transform duration-fast ease-enter hover:-translate-y-2.5 hover:scale-105 hover:z-30 card-interactive select-none flex-shrink-0"
-                    onTouchStart={(e) => {
-                      const t = e.touches[0];
-                      touchStartPosRef.current = { x: t.clientX, y: t.clientY };
-                    }}
-                    onTouchMove={(e) => {
-                      if (!touchStartPosRef.current) return;
-                      const t = e.touches[0];
-                      const dy = t.clientY - touchStartPosRef.current.y;
-                      const dx = t.clientX - touchStartPosRef.current.x;
-                      if (dy < -18 && Math.abs(dy) > Math.abs(dx)) {
-                        if (e.cancelable) e.preventDefault();
-                        setTouchDragInfo({
-                          cardId: card.instanceId,
-                          x: t.clientX,
-                          y: t.clientY,
-                          isDragging: true,
-                        });
-                      }
-                    }}
-                    onTouchEnd={(e) => {
-                      if (touchDragInfo?.isDragging) {
-                        const t = e.changedTouches[0];
-                        const elem = document.elementFromPoint(t.clientX, t.clientY);
-                        const slotEl = elem?.closest('[data-slot-index]');
-                        if (slotEl) {
-                          const sIndex = Number(slotEl.getAttribute('data-slot-index'));
-                          handleDropCardToSlot(sIndex, card.instanceId);
-                        } else {
-                          const arenaEl = elem?.closest('.ygo-battlefield-mat');
-                          if (arenaEl) {
-                            const emptySlot = mySlots.find(isBattlefieldSlotEmpty);
-                            if (emptySlot !== undefined) {
-                              handleDropCardToSlot(emptySlot.slotIndex, card.instanceId);
-                            }
-                          }
-                        }
-                      }
-                      setTouchDragInfo(null);
-                      touchStartPosRef.current = null;
-                    }}
-                  >
-                    {/* 数字键序号提示角标 */}
-                    <div className="absolute -top-2 left-1.5 z-20 px-1 py-px bg-ink-950 border border-line text-hud font-num text-fg-muted group-hover:text-teal-400 group-hover:border-teal-400/60 transition-colors">
-                      {idx + 1}
-                    </div>
-
-                    <CardView
-                      card={card}
-                      isSelected={isSelected}
-                      isLegalPlay={isLegalHandPlay}
-                      isDraggable={isLegalHandPlay}
-                      onClick={() => {
-                        setSelectedHandCard(card.instanceId);
-                        setInspectedCard(card);
-                        sfx.playClick();
-                      }}
-                      onDoubleClick={() => handleHandCardDoubleClick(card)}
-                      onContextMenu={(e) => handleOpenContextMenu(e, card)}
-                      onMouseEnter={() => {
-                        setHoveredCard(card);
-                        sfx.playHover();
-                      }}
-                      onMouseLeave={() => setHoveredCard(null)}
-                      onLongPress={() => handleCardLongPress(card)}
-                      size="sm"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 移动端手牌触控拖拽光标跟随预览 */}
-            {touchDragInfo?.isDragging && (
-              <div
-                className="fixed pointer-events-none z-50 -translate-x-1/2 -translate-y-1/2 opacity-95 scale-110 shadow-glow-teal"
-                style={{ left: touchDragInfo.x, top: touchDragInfo.y }}
-              >
-                <CardView
-                  card={myHandCards.find((c) => c.instanceId === touchDragInfo.cardId)}
-                  size="sm"
-                />
-              </div>
-            )}
-          </div>
+          <HandTrayView
+            gameState={gameState}
+            resolvedMyUserId={resolvedMyUserId}
+            isMyTurn={isMyTurn}
+            myHandCards={myHandCards}
+            mySlots={mySlots}
+            selectedHandCardId={selectedHandCardId}
+            usableInstantCardIds={usableInstantCardIds}
+            zoneAbilityMap={zoneAbilityMap}
+            selectedHandAscensionPlan={selectedHandAscensionPlan}
+            selectedHandActivateOptions={selectedHandActivateOptions}
+            onSelectHandCard={handleSelectHandCard}
+            onClearSelectedHandCard={handleClearSelectedHandCard}
+            onDoubleClickHandCard={handleHandCardDoubleClick}
+            onContextMenuCard={handleOpenContextMenu}
+            onHoverCard={setHoveredCard}
+            onLongPressCard={handleCardLongPress}
+            onDropCardToSlot={handleDropCardToSlot}
+            onPlayTactics={handlePlayTactics}
+            onPlayEquipment={handlePlayEquipment}
+            onPlayAssist={handlePlayAssist}
+            onActivateAbility={handleActivateAbility}
+            onUseInstant={handleUseInstant}
+            onOpenAscensionModal={handleOpenAscensionModal}
+            onChargeCostFromHand={handleChargeCostFromHand}
+          />
         </div>
       </div>
 
@@ -1922,7 +1960,7 @@ export default function GameTabletopPage() {
                   {inspectedCard && (
                     <button
                       type="button"
-                      onClick={() => setIsDetailModalOpen(true)}
+                      onClick={handleOpenDetailModal}
                       className="text-hud text-teal-400 hover:underline font-medium cursor-pointer"
                     >
                       放大大图 [F]
@@ -1937,7 +1975,7 @@ export default function GameTabletopPage() {
                       ? getCardEffectiveCost(gameState, resolvedMyUserId, freshInspectedCard)
                       : undefined
                   }
-                  onOpenModal={() => setIsDetailModalOpen(true)}
+                  onOpenModal={handleOpenDetailModal}
                   customAction={(() => {
                     if (
                       !freshInspectedCard ||
@@ -2207,10 +2245,8 @@ export default function GameTabletopPage() {
               sfx.playClick();
               setAscensionModalState({ card });
             }}
-            onActivateAbility={(card, abilityIndex = 0) =>
-              handleActivateAbility(card.instanceId, abilityIndex)
-            }
-            onOpenUnderneath={(card) => setUnderneathHostCardId(card.instanceId)}
+            onActivateAbility={handleCardActivateAbility}
+            onOpenUnderneath={handleOpenUnderneath}
             onNonHandPlay={handleNonHandPlay}
             onAttackPlayer={(card) => handleAttackClick(card.instanceId)}
             onAttackRole={(card) => {
@@ -2223,11 +2259,8 @@ export default function GameTabletopPage() {
             onStartEquipStandalone={(card) => setSelectedBattlefieldCardId(card.instanceId)}
             onUseInstant={handleUseInstant}
             onChargeCost={(card) => handleChargeCostFromHand(card.instanceId)}
-            onInspectCard={(card) => {
-              setInspectedCard(card);
-              setIsDetailModalOpen(true);
-            }}
-            onClose={() => setContextMenu(null)}
+            onInspectCard={handleInspectAndOpenModal}
+            onClose={handleCloseContextMenu}
           />
         );
       })()}
@@ -2244,13 +2277,7 @@ export default function GameTabletopPage() {
       <MulliganModal
         isOpen={gameState.phase === 'MULLIGAN_PHASE' && !Boolean(myPlayerState.hasMulliganed)}
         handCards={myHandCards}
-        onConfirm={(cardInstanceIdsToBottom) => {
-          sendAction({
-            type: 'RESOLVE_MULLIGAN',
-            playerId: resolvedMyUserId,
-            cardInstanceIdsToBottom,
-          });
-        }}
+        onConfirm={handleMulliganConfirm}
         isOpponentReady={Boolean(opponentPlayerState.hasMulliganed)}
       />
 
@@ -2292,22 +2319,16 @@ export default function GameTabletopPage() {
       {/* 3. 墓地卡牌清单弹窗（实时读取最新 gameState） */}
       <GraveyardModal
         isOpen={graveyardOwner !== null}
-        onClose={() => setGraveyardOwner(null)}
+        onClose={handleCloseGraveyard}
         cards={graveyardOwner === 'OPPONENT' ? opponentGraveyardCards : myGraveyardCards}
         title={graveyardOwner === 'OPPONENT' ? '敌方墓地' : '我方墓地'}
         isFriendly={graveyardOwner === 'MY'}
         abilityOptionsByCardId={graveyardOwner === 'MY' ? zoneAbilityMap : undefined}
         nonHandActionsByCardId={graveyardOwner === 'MY' ? graveyardNonHandActions : undefined}
-        onActivateAbility={(c, abilityIndex) => handleActivateAbility(c.instanceId, abilityIndex)}
+        onActivateAbility={handleCardActivateAbility}
         onNonHandPlay={handleNonHandPlay}
-        onSelectCard={(c) => {
-          setInspectedCard(c);
-          setGraveyardOwner(null);
-        }}
-        onLongPress={(c) => {
-          setInspectedCard(c);
-          setIsDetailModalOpen(true);
-        }}
+        onSelectCard={handleSelectGraveyardCard}
+        onLongPress={handleInspectAndOpenModal}
       />
 
       {/* 4. 高清卡牌大图与完整效果检视弹窗 */}
@@ -2320,25 +2341,25 @@ export default function GameTabletopPage() {
             : undefined
         }
         isOpen={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
+        onClose={handleCloseDetailModal}
       />
 
       {/* 5. 键盘快捷键帮助指南弹窗 */}
       <KeyboardShortcutsModal
         isOpen={isShortcutsModalOpen}
-        onClose={() => setIsShortcutsModalOpen(false)}
+        onClose={handleCloseShortcutsModal}
       />
 
       {/* 5.1 官方规则手册与新手指南弹窗 */}
       <RuleGuideModal
         isOpen={isRuleGuideModalOpen}
-        onClose={() => setIsRuleGuideModalOpen(false)}
+        onClose={handleCloseRuleGuideModal}
       />
 
       {/* 6. 双方费用区卡牌检视弹窗 */}
       <CostZoneModal
         isOpen={costModalState.isOpen}
-        onClose={() => setCostModalState({ isOpen: false, isOpponent: false })}
+        onClose={handleCloseCostModal}
         cards={costModalState.isOpponent ? opponentCostCards : myCostCards}
         availableCount={
           costModalState.isOpponent
@@ -2359,55 +2380,34 @@ export default function GameTabletopPage() {
         usableInstantCardIds={costModalState.isOpponent ? undefined : usableInstantCardIds}
         abilityOptionsByCardId={costModalState.isOpponent ? undefined : zoneAbilityMap}
         onUseInstant={costModalState.isOpponent ? undefined : handleUseInstant}
-        onActivateAbility={
-          costModalState.isOpponent
-            ? undefined
-            : (c, abilityIndex) => handleActivateAbility(c.instanceId, abilityIndex)
-        }
-        onInspectCard={(c) => {
-          setInspectedCard(c);
-        }}
+        onActivateAbility={costModalState.isOpponent ? undefined : handleCardActivateAbility}
+        onInspectCard={setInspectedCard}
       />
 
       {/* 6.4 角色/辅助机下方卡牌检视与操作弹窗 */}
-      {(() => {
-        const underneathHost = underneathHostCardId
-          ? gameState.publicCards?.[underneathHostCardId] ?? null
-          : null;
-        return (
-          <UnderneathCardsModal
-            isOpen={Boolean(underneathHost)}
-            onClose={() => setUnderneathHostCardId(null)}
-            hostCard={underneathHost}
-            gameState={gameState}
-            myUserId={resolvedMyUserId}
-            isFriendly={underneathHost?.controllerPlayerId === resolvedMyUserId}
-            usableInstantCardIds={usableInstantCardIds}
-            onActivateAbility={(c, abilityIndex) => handleActivateAbility(c.instanceId, abilityIndex)}
-            onUseInstant={handleUseInstant}
-            onNonHandPlay={handleNonHandPlay}
-            onInspectCard={(c) => {
-              setInspectedCard(c);
-              setIsDetailModalOpen(true);
-            }}
-          />
-        );
-      })()}
+      <UnderneathCardsModal
+        isOpen={Boolean(underneathHost)}
+        onClose={handleCloseUnderneathModal}
+        hostCard={underneathHost}
+        gameState={gameState}
+        myUserId={resolvedMyUserId}
+        isFriendly={underneathHost?.controllerPlayerId === resolvedMyUserId}
+        usableInstantCardIds={usableInstantCardIds}
+        onActivateAbility={handleCardActivateAbility}
+        onUseInstant={handleUseInstant}
+        onNonHandPlay={handleNonHandPlay}
+        onInspectCard={handleInspectAndOpenModal}
+      />
 
       {/* 6.5 自由时点协战搭档选择弹窗 (8.13) */}
-      {(() => {
-        const assistHost = assistHostCardId ? gameState.publicCards?.[assistHostCardId] ?? null : null;
-        return (
-          <AssistModal
-            isOpen={Boolean(assistHost)}
-            hostRole={assistHost}
-            candidates={assistHost ? getAssistPartnerCandidates(gameState, resolvedMyUserId, assistHost) : []}
-            myOrbs={myOrbs}
-            onConfirm={handlePerformAssist}
-            onClose={() => setAssistHostCardId(null)}
-          />
-        );
-      })()}
+      <AssistModal
+        isOpen={Boolean(assistHost)}
+        hostRole={assistHost}
+        candidates={assistCandidates}
+        myOrbs={myOrbs}
+        onConfirm={handlePerformAssist}
+        onClose={handleCloseAssistModal}
+      />
 
       {/* 6.6 统一升变确认弹窗 (8.11) */}
       <AscensionModal
@@ -2418,21 +2418,8 @@ export default function GameTabletopPage() {
         myAvailableCost={myPlayerState.availableOpenCostCount + myPlayerState.hiddenCostCount}
         initialTargetCardId={ascensionModalState?.initialTargetCardId}
         initialSlotIndex={ascensionModalState?.initialSlotIndex}
-        onConfirm={(payload) => {
-          if (!ascensionModalState) return;
-          sfx.playCardPlay();
-          sendAction({
-            type: 'PLAY_CARD',
-            playerId: resolvedMyUserId,
-            cardInstanceId: ascensionModalState.card.instanceId,
-            isAscension: true,
-            ...payload,
-          });
-          setAscensionModalState(null);
-          setSelectedHandCard(null);
-          setSelectedBattlefieldCardId(null);
-        }}
-        onClose={() => setAscensionModalState(null)}
+        onConfirm={handleAscensionConfirm}
+        onClose={handleCloseAscensionModal}
       />
 
       {/* 7. 胜负公布结算弹窗 */}

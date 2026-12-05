@@ -57,7 +57,11 @@ function RoomWaitingContent() {
   const roomId = useRouteId();
   const titleParam = searchParams.get('title') || '';
 
-  const { user, isLoading: authLoading = false } = useAuth();
+  const { user, isLoading: authLoading = false, socketEpoch = 0 } = useAuth();
+  const userId = user?.id ?? null;
+  const userDisplayName = user?.nickname || user?.username || null;
+  const userDisplayNameRef = React.useRef<string | null>(userDisplayName);
+  userDisplayNameRef.current = userDisplayName;
 
   const [room, setRoom] = useState<PublicRoomState | null>(null);
   const [availableDecks, setAvailableDecks] = useState<DeckOption[]>(DEFAULT_DECKS);
@@ -76,8 +80,8 @@ function RoomWaitingContent() {
   const roomRef = React.useRef<PublicRoomState | null>(null);
   roomRef.current = room;
 
-  const myUserId = user?.id || getSocketUserId();
-  const myNickname = user?.nickname || getSocketUsername();
+  const myUserId = userId || getSocketUserId();
+  const myNickname = userDisplayName || getSocketUsername();
 
   useEffect(() => {
     useGameStore.getState().reset();
@@ -102,8 +106,8 @@ function RoomWaitingContent() {
 
   useEffect(() => {
     if (authLoading) return;
-    const currentUserId = user?.id || getSocketUserId();
-    const currentUsername = user?.nickname || user?.username || getSocketUsername();
+    const currentUserId = userId || getSocketUserId();
+    const currentUsername = userDisplayNameRef.current || getSocketUsername();
     const socket = getSocket(currentUserId, currentUsername);
 
     if (!passwordLoadedRef.current) {
@@ -116,7 +120,7 @@ function RoomWaitingContent() {
         roomId,
         title: titleParam || undefined,
         password: roomPasswordRef.current,
-        username: user?.nickname || user?.username || getSocketUsername(),
+        username: userDisplayNameRef.current || getSocketUsername(),
       });
     };
 
@@ -175,7 +179,11 @@ function RoomWaitingContent() {
     socket.on('game:error', handleError);
 
     const handleBeforeUnload = () => {
-      if (!navigatingToGameRef.current && roomRef.current?.status !== RoomStatus.PLAYING) {
+      if (
+        !navigatingToGameRef.current &&
+        roomRef.current?.status !== RoomStatus.PLAYING &&
+        socket.connected
+      ) {
         socket.emit('room:leave', { roomId });
       }
     };
@@ -193,7 +201,11 @@ function RoomWaitingContent() {
 
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      if (!navigatingToGameRef.current && roomRef.current?.status !== RoomStatus.PLAYING) {
+      if (
+        !navigatingToGameRef.current &&
+        roomRef.current?.status !== RoomStatus.PLAYING &&
+        socket.connected
+      ) {
         socket.emit('room:leave', { roomId });
       }
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
@@ -203,7 +215,7 @@ function RoomWaitingContent() {
       socket.off('game:sync_state', handleSyncState);
       socket.off('game:error', handleError);
     };
-  }, [roomId, titleParam, router, authLoading]);
+  }, [roomId, titleParam, router, authLoading, userId, socketEpoch]);
 
   function handleSubmitPassword(e: React.FormEvent) {
     e.preventDefault();
