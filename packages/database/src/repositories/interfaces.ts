@@ -132,8 +132,16 @@ export interface GameEntity {
   finishedAt?: Date | null;
 }
 
+export interface ReplayPlayerEntity {
+  userId: string;
+  deckId: string;
+  seatOrder: number;
+  deckCardNumbers?: string[];
+  deckCardImageUrls?: string[];
+}
+
 export interface IGameRepository {
-  createGame(roomId: string, rngSeed: bigint, players: { userId: string; deckId: string; seatOrder: number }[], customId?: string): Promise<GameEntity>;
+  createGame(roomId: string, rngSeed: bigint, players: ReplayPlayerEntity[], customId?: string): Promise<GameEntity>;
   recordAction(gameId: string, seq: number, playerId: string, actionType: string, payload: unknown): Promise<void>;
   recordEvent(gameId: string, seq: number, eventType: string, payload: unknown): Promise<void>;
   finishGame(gameId: string, winnerUserId?: string, isDraw?: boolean, reason?: string): Promise<GameEntity>;
@@ -141,7 +149,7 @@ export interface IGameRepository {
   listGames(limit?: number): Promise<GameEntity[]>;
   getReplayData(gameId: string): Promise<{
     game: GameEntity;
-    players?: { userId: string; deckId: string; seatOrder: number }[];
+    players?: ReplayPlayerEntity[];
     actions: { seq: number; playerId: string; actionType: string; payload: unknown; timestamp: Date }[];
     events: { seq: number; eventType: string; payload: unknown; timestamp: Date }[];
   } | null>;

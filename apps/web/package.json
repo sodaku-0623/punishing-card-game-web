@@ -4,7 +4,7 @@
   "description": "Next.js Web Frontend for Zhanshuang TCG Online Battle Platform",
   "private": true,
   "scripts": {
-    "prebuild": "npm run build -w @zhanshuang/shared -w @zhanshuang/game-rules",
+    "prebuild": "npm run build -w @zhanshuang/shared -w @zhanshuang/game-rules -w @zhanshuang/game-engine",
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/montserrat": "^5.3.0",
+    "@zhanshuang/game-engine": "*",
     "@zhanshuang/game-rules": "*",
     "@zhanshuang/shared": "*",
     "clsx": "^2.1.1",

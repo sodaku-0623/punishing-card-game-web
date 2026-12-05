@@ -185,13 +185,25 @@ export class GameSessionManager {
     this.userToGameMap.set(player1Id, gameId);
     this.userToGameMap.set(player2Id, gameId);
 
-    // 持久化创建对局记录
+    // 持久化创建对局记录（含双方完整 50 张卡号与异画图序列以支持确定性回放）
     await this.gameRepo.createGame(
       roomId,
       BigInt(seed),
       [
-        { userId: player1Id, deckId: player1DeckId, seatOrder: 0 },
-        { userId: player2Id, deckId: player2DeckId, seatOrder: 1 },
+        {
+          userId: player1Id,
+          deckId: player1DeckId,
+          seatOrder: 0,
+          deckCardNumbers: p1CardNumbers,
+          deckCardImageUrls: p1CardImageUrls,
+        },
+        {
+          userId: player2Id,
+          deckId: player2DeckId,
+          seatOrder: 1,
+          deckCardNumbers: p2CardNumbers,
+          deckCardImageUrls: p2CardImageUrls,
+        },
       ],
       gameId
     );

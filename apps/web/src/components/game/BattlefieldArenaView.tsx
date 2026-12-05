@@ -615,8 +615,8 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           <div className="relative flex items-center justify-center">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-r from-crimson-500 via-gold-300 to-fg opacity-90 blur-[2px] shadow-glow-crimson" />
             <div className="absolute w-32 h-32 border border-fg/80 rotate-45" />
-            <div className="absolute w-44 h-0.5 bg-fg transform rotate-45 shadow-[0_0_12px_#ffffff]" />
-            <div className="absolute w-44 h-0.5 bg-fg transform -rotate-45 shadow-[0_0_12px_#ffffff]" />
+            <div className="absolute w-44 h-0.5 bg-fg transform rotate-45 ring-1 ring-fg/60 shadow-overlay" />
+            <div className="absolute w-44 h-0.5 bg-fg transform -rotate-45 ring-1 ring-fg/60 shadow-overlay" />
           </div>
         </div>
       )}

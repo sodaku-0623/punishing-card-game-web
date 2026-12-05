@@ -47,11 +47,11 @@ const designTokens = {
       300: '#FFCC83',
     },
     success: '#4ADE80',
-    // 游戏领域色 (2.4)
+    // 游戏领域色 (2.4：基于卡图取样并校正至同等相对明度 L*≈55.5)
     orb: {
-      red: '#E5484D',
-      blue: '#3E8ED0',
-      yellow: '#F2C94C',
+      red: '#E94F51',
+      blue: '#1A8BD2',
+      yellow: '#AE7C07',
     },
   },
   // 字号阶梯 (3)：禁止再新增 text-[Npx]

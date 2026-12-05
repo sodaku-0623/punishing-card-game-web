@@ -615,6 +615,27 @@ export function createApiApp() {
     const m = await c.env.DB.prepare('SELECT * FROM matches WHERE id = ?').bind(c.req.param('gameId')).first<DbMatch>();
     if (!m) return fail(c, 404, 'Replay not found');
     const replay = m.replay_json ? JSON.parse(m.replay_json) : { actions: [], events: [] };
+    const replayPlayers: Array<{
+      userId?: string;
+      deckId?: string;
+      seatOrder?: number;
+      deckCardNumbers?: string[];
+      deckCardImageUrls?: string[];
+    }> = Array.isArray(replay.players) ? replay.players : [];
+    const basePlayers = [
+      { userId: m.player1_id, deckId: m.player1_deck_id, seatOrder: 0 },
+      { userId: m.player2_id, deckId: m.player2_deck_id, seatOrder: 1 },
+    ];
+    const players = basePlayers.map((bp) => {
+      const extra = replayPlayers.find(
+        (rp) => rp.seatOrder === bp.seatOrder || (rp.userId && rp.userId === bp.userId)
+      );
+      return {
+        ...bp,
+        ...(Array.isArray(extra?.deckCardNumbers) ? { deckCardNumbers: extra.deckCardNumbers } : {}),
+        ...(Array.isArray(extra?.deckCardImageUrls) ? { deckCardImageUrls: extra.deckCardImageUrls } : {}),
+      };
+    });
     return c.json({
       success: true,
       data: {
@@ -628,10 +649,7 @@ export function createApiApp() {
           startedAt: new Date(m.started_at).toISOString(),
           finishedAt: new Date(m.finished_at).toISOString(),
         },
-        players: [
-          { userId: m.player1_id, deckId: m.player1_deck_id, seatOrder: 0 },
-          { userId: m.player2_id, deckId: m.player2_deck_id, seatOrder: 1 },
-        ],
+        players,
         actions: replay.actions ?? [],
         events: replay.events ?? [],
       },

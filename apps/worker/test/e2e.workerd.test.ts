@@ -369,6 +369,11 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
 
     const replay = await api(`/api/replay/${encodeURIComponent(gameId)}`);
     expect(replay.body.success).toBe(true);
+    expect(replay.body.data.players).toHaveLength(2);
+    expect(replay.body.data.players[0].deckCardNumbers).toHaveLength(50);
+    expect(replay.body.data.players[1].deckCardNumbers).toHaveLength(50);
+    expect(replay.body.data.players[0].deckCardImageUrls).toHaveLength(50);
+    expect(replay.body.data.players[1].deckCardImageUrls).toHaveLength(50);
     expect(replay.body.data.actions.map((x: any) => x.actionType)).toEqual(['RESOLVE_MULLIGAN', 'RESOLVE_MULLIGAN', 'SURRENDER']);
     expect(replay.body.data.events.length).toBeGreaterThan(0);
   });

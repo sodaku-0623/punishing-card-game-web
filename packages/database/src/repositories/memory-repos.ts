@@ -3,6 +3,7 @@ import {
   IDeckRepository,
   IRoomRepository,
   IGameRepository,
+  ReplayPlayerEntity,
   IUserRepository,
   CardEntity,
   CardVersionEntity,
@@ -504,7 +505,7 @@ export interface MemoryGameRepositoryOptions {
 
 export class MemoryGameRepository implements IGameRepository {
   private games: Map<string, GameEntity> = new Map();
-  private players: Map<string, { userId: string; deckId: string; seatOrder: number }[]> = new Map();
+  private players: Map<string, ReplayPlayerEntity[]> = new Map();
   private actions: Map<string, any[]> = new Map();
   private events: Map<string, any[]> = new Map();
   private finishedGameIds: Set<string> = new Set();
@@ -521,7 +522,7 @@ export class MemoryGameRepository implements IGameRepository {
   async createGame(
     roomId: string,
     rngSeed: bigint,
-    playersList: { userId: string; deckId: string; seatOrder: number }[],
+    playersList: ReplayPlayerEntity[],
     customId?: string
   ): Promise<GameEntity> {
     const id = customId || `game-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;

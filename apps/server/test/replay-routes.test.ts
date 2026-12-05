@@ -78,6 +78,10 @@ describe('Phase 10 Replay System & Audit Logs (对局历史与回放接口测试
     expect(game.id).toBe(testGameId);
     expect(game.rngSeed).toBe('123456');
     expect(players.length).toBe(2);
+    expect(players[0].deckCardNumbers).toHaveLength(50);
+    expect(players[1].deckCardNumbers).toHaveLength(50);
+    expect(players[0].deckCardImageUrls).toHaveLength(50);
+    expect(players[1].deckCardImageUrls).toHaveLength(50);
     expect(actions[0].actionType).toBe('PASS_ACTION_TIMING');
     expect(actions.at(-1).actionType).toBe('SURRENDER');
     expect(events.length).toBeGreaterThan(0);

@@ -1028,4 +1028,124 @@ describe('Stage 2C-2: 可挂起贯通/直伤/攻击充能与特殊机制闭环',
       expect(engine.getState().players['p1']!.availableOpenCostCount).toBe(1);
     });
   });
+
+  describe('7. BP03-080 约束下可选减费 costCardInstanceIds 优先保留暗费', () => {
+    it('对方场上存在未失能 BP03-080 时，传入 [明费, ..., 暗费] 并触发可选弃牌/牺牲减费仍优先支付暗费结算', () => {
+      // 1. PLAY_CARD_DISCARD_DISCOUNT (BP01-067 原6费 战术，弃1张减至5费)
+      {
+        const engine = createEngine(
+          expandDeck('ST02', ['BP01-067', 'BP01-056']),
+          expandDeck('ST02', ['BP03-080'])
+        );
+        ensurePlayerTurnCanAttack(engine, 'p1');
+        placeRole(engine, 'p2', 'BP03-080', 0);
+
+        const dream = findCard(engine, 'p1', 'BP01-056');
+        engine.zoneMgr.moveCard(dream.instanceId, 'HAND', { isFaceUp: true });
+        const bp01067 = findCard(engine, 'p1', 'BP01-067');
+        engine.zoneMgr.moveCard(bp01067.instanceId, 'HAND', { isFaceUp: true });
+
+        fillCostZone(engine, 'p1', 6);
+        const hiddenCost = engine.zoneMgr.getCardsInZone('p1', 'DECK')[0]!;
+        engine.zoneMgr.moveCard(hiddenCost.instanceId, 'COST', { isFaceUp: false, isReady: true });
+        engine.zoneMgr.syncCostStats('p1');
+
+        const openCosts = engine.zoneMgr
+          .getCardsInZone('p1', 'COST')
+          .filter((c) => c.isFaceUp && c.isReady)
+          .slice(0, 5);
+        expect(openCosts).toHaveLength(5);
+        // 故意按 [明费..., 暗费] 顺序传入 6 张（对应基础 6 费）
+        const rawIds = [...openCosts.map((c) => c.instanceId), hiddenCost.instanceId];
+
+        expect(
+          engine.dispatchAction({
+            type: 'PLAY_CARD',
+            playerId: 'p1',
+            cardInstanceId: bp01067.instanceId,
+            costCardInstanceIds: rawIds,
+          }).success
+        ).toBe(true);
+
+        const ch = engine.getState().currentPendingChoice!;
+        expect(ch.effectType).toBe('PLAY_CARD_DISCARD_DISCOUNT');
+        // 弃 1 张《梦赴光寥之乡》减至 5 费：必须自动将 hiddenCost 排在前面优先支付，仅横置前 4 张明费
+        expect(
+          engine.dispatchAction({
+            type: 'SELECT_CHOICE_OPTION',
+            playerId: 'p1',
+            pendingChoiceId: ch.id,
+            selectedIds: [dream.instanceId],
+          }).success
+        ).toBe(true);
+        resolvePendingChoices(engine);
+
+        expect(engine.getState().cards[hiddenCost.instanceId]!.zone).toBe('GRAVEYARD');
+        expect(engine.getState().cards[openCosts[0]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[1]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[2]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[3]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[4]!.instanceId]!.isReady).toBe(true);
+      }
+
+      // 2. PLAY_CARD_SACRIFICE_DISCOUNT (BP02-012 原7费 角色，牺牲搭档减至4费)
+      {
+        const engine = createEngine(
+          expandDeck('ST01', ['BP02-012', 'BP02-012', 'BP02-013']),
+          expandDeck('ST02', ['BP03-080'])
+        );
+        ensurePlayerTurnCanAttack(engine, 'p1');
+        placeRole(engine, 'p2', 'BP03-080', 0);
+
+        const host = placeRole(engine, 'p1', 'ST01-001', 0);
+        const partnerLiv = findCard(engine, 'p1', 'BP02-013');
+        expect(engine.fieldMgr.attachPartner('p1', host.instanceId, partnerLiv.instanceId)).toBe(true);
+
+        const fireCost = findCard(engine, 'p1', 'BP02-012', 1);
+        engine.zoneMgr.moveCard(fireCost.instanceId, 'COST', { isFaceUp: true, isReady: true });
+        fillCostZone(engine, 'p1', 6);
+        const hiddenCost = engine.zoneMgr.getCardsInZone('p1', 'DECK')[0]!;
+        engine.zoneMgr.moveCard(hiddenCost.instanceId, 'COST', { isFaceUp: false, isReady: true });
+        engine.zoneMgr.syncCostStats('p1');
+
+        const openCosts = engine.zoneMgr
+          .getCardsInZone('p1', 'COST')
+          .filter((c) => c.isFaceUp && c.isReady)
+          .slice(0, 6);
+        expect(openCosts).toHaveLength(6);
+        const rawIds = [...openCosts.map((c) => c.instanceId), hiddenCost.instanceId];
+
+        const liv012 = findCard(engine, 'p1', 'BP02-012', 0);
+        engine.zoneMgr.moveCard(liv012.instanceId, 'HAND', { isFaceUp: true });
+
+        expect(
+          engine.dispatchAction({
+            type: 'PLAY_CARD',
+            playerId: 'p1',
+            cardInstanceId: liv012.instanceId,
+            costCardInstanceIds: rawIds,
+          }).success
+        ).toBe(true);
+
+        const ch = engine.getState().currentPendingChoice!;
+        expect(ch.effectType).toBe('PLAY_CARD_SACRIFICE_DISCOUNT');
+        expect(
+          engine.dispatchAction({
+            type: 'SELECT_CHOICE_OPTION',
+            playerId: 'p1',
+            pendingChoiceId: ch.id,
+            selectedIds: [partnerLiv.instanceId],
+          }).success
+        ).toBe(true);
+
+        expect(engine.getState().cards[hiddenCost.instanceId]!.zone).toBe('GRAVEYARD');
+        expect(engine.getState().cards[openCosts[0]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[1]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[2]!.instanceId]!.isReady).toBe(false);
+        expect(engine.getState().cards[openCosts[3]!.instanceId]!.isReady).toBe(true);
+        expect(engine.getState().cards[openCosts[4]!.instanceId]!.isReady).toBe(true);
+        expect(engine.getState().cards[openCosts[5]!.instanceId]!.isReady).toBe(true);
+      }
+    });
+  });
 });

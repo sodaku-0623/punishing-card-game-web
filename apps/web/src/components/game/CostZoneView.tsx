@@ -13,6 +13,10 @@ interface CostZoneViewProps {
   hiddenCount: number;
   isOpponent?: boolean;
   compact?: boolean;
+  manualCostSelection?: boolean;
+  selectedCostCardIds?: string[];
+  onToggleManualCostSelection?: () => void;
+  onToggleSelectCostCard?: (cardId: string) => void;
   onOpenModal?: () => void;
   onCardClick?: (card: CardInstance) => void;
   onCardLongPress?: (card: CardInstance) => void;
@@ -25,6 +29,10 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
   hiddenCount,
   isOpponent = false,
   compact = false,
+  manualCostSelection = false,
+  selectedCostCardIds = [],
+  onToggleManualCostSelection,
+  onToggleSelectCostCard,
   onOpenModal,
   onCardClick,
   onCardLongPress,
@@ -47,6 +55,11 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
             <Eye className="w-2.5 h-2.5" />
             <span>检视</span>
           </span>
+          {!isOpponent && manualCostSelection && (
+            <span className="px-1 py-px bg-gold-300/15 border border-gold-300/60 text-gold-300 text-hud font-semibold">
+              {selectedCostCardIds.length > 0 ? `手选 ${selectedCostCardIds.length}` : '手选'}
+            </span>
+          )}
         </div>
 
         {/* 费用晶格阵列 */}
@@ -98,6 +111,21 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
           </span>
         </span>
         <div className="flex items-center gap-2">
+          {!isOpponent && onToggleManualCostSelection && (
+            <button
+              type="button"
+              aria-pressed={manualCostSelection}
+              onClick={onToggleManualCostSelection}
+              className={`px-2 py-0.5 border text-hud cursor-pointer transition-colors duration-fast ${
+                manualCostSelection
+                  ? 'bg-gold-300/20 border-gold-300/70 text-gold-300 font-semibold'
+                  : 'bg-ink-950 border-line text-fg-secondary hover:border-line-strong'
+              }`}
+              title="开启后支付费用时可手动点选明费或暗费"
+            >
+              手选费用支付
+            </button>
+          )}
           {onOpenModal && (
             <button
               type="button"
@@ -130,11 +158,19 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
           cards.map((c) => {
             const isHidden = !c.isFaceUp;
             const def = isHidden ? null : findCardByNumberOrId(c.cardNumber || c.cardId);
+            const isPayable = isHidden || c.isReady;
+            const isPreselected = !isOpponent && selectedCostCardIds.includes(c.instanceId);
 
             return (
               <div
                 key={c.instanceId}
-                onClick={() => onCardClick?.(c)}
+                onClick={() => {
+                  if (!isOpponent && manualCostSelection && onToggleSelectCostCard && isPayable) {
+                    onToggleSelectCostCard(c.instanceId);
+                    return;
+                  }
+                  onCardClick?.(c);
+                }}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   onCardLongPress?.(c);
@@ -142,7 +178,9 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                 className={`relative w-10 sm:w-11 aspect-[63/88] rounded-card border flex-shrink-0 transition-all duration-fast cursor-pointer overflow-hidden group ${
                   !c.isReady ? 'rotate-90 origin-center opacity-70 my-1' : 'hover:-translate-y-1'
                 } ${
-                  isHidden
+                  isPreselected
+                    ? 'ring-2 ring-gold-300 border-gold-300 bg-gold-300/15'
+                    : isHidden
                     ? 'border-steel-500/70 bg-ink-850 text-steel-300'
                     : c.isReady
                     ? 'border-teal-400/80 bg-ink-900'

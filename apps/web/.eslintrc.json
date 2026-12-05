@@ -2,5 +2,27 @@
   "extends": "next/core-web-vitals",
   "rules": {
     "@next/next/no-img-element": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "Literal[value=/#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b/]",
+            "message": "禁止在组件/页面中直接写裸十六进制色值，请使用 docs/design/design-spec.md 定义的设计 Token。"
+          },
+          {
+            "selector": "Literal[value=/(?:text|shadow|bg|border)-\\[[^\\]]+\\]/]",
+            "message": "禁止使用任意值 Tailwind 类 (text-[...]/shadow-[...]/bg-[...]/border-[...])，请使用 design-spec Token。"
+          },
+          {
+            "selector": "TemplateElement[value.raw=/(?:text|shadow|bg|border)-\\[[^\\]]+\\]|#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b/]",
+            "message": "禁止在模板字符串中使用任意值 Tailwind 类或裸十六进制色值，请使用 design-spec Token。"
+          }
+        ]
+      }
+    }
+  ]
 }

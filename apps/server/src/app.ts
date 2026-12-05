@@ -1154,6 +1154,35 @@ export async function createServerApp(options?: {
     if (!replay || !replay.game.finishedAt) {
       return reply.code(404).send({ success: false, error: 'Replay not found' });
     }
+    const enrichedPlayers = await Promise.all(
+      (replay.players || []).map(async (p) => {
+        if (p.deckCardNumbers && p.deckCardNumbers.length > 0) {
+          return p;
+        }
+        // 兼容历史对局记录：若未直接保存 deckCardNumbers，则尝试从 deckRepo 回填
+        if (p.deckId) {
+          try {
+            const deck = await deckRepo.findById(p.deckId);
+            if (deck?.cards?.length) {
+              const deckCardNumbers: string[] = [];
+              const deckCardImageUrls: string[] = [];
+              for (const entry of deck.cards) {
+                const cardNumber = entry.card?.cardNumber || entry.cardId;
+                const img = entry.imageUrl || entry.card?.imageUrl || `/cards/${cardNumber}.png`;
+                for (let i = 0; i < entry.count; i++) {
+                  deckCardNumbers.push(cardNumber);
+                  deckCardImageUrls.push(img);
+                }
+              }
+              return { ...p, deckCardNumbers, deckCardImageUrls };
+            }
+          } catch {
+            // 忽略回填失败，保留原始玩家信息
+          }
+        }
+        return p;
+      })
+    );
     return {
       success: true,
       data: {
@@ -1167,7 +1196,7 @@ export async function createServerApp(options?: {
           startedAt: replay.game.startedAt,
           finishedAt: replay.game.finishedAt,
         },
-        players: replay.players || [],
+        players: enrichedPlayers,
         actions: replay.actions,
         events: replay.events,
       },

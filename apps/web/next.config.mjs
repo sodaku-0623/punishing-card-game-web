@@ -7,7 +7,7 @@ const isStaticExport = process.env.OUTPUT_EXPORT === 'true' || process.env.CF_PA
 const nextConfig = {
   reactStrictMode: true,
   output: isStaticExport ? 'export' : 'standalone',
-  transpilePackages: ['@zhanshuang/shared', '@zhanshuang/game-rules'],
+  transpilePackages: ['@zhanshuang/shared', '@zhanshuang/game-rules', '@zhanshuang/game-engine'],
   compress: true,
   images: {
     unoptimized: true,

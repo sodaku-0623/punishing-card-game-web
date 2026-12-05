@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-crimson-500: theme('colors.crimson.500');
+  --color-crimson-400: theme('colors.crimson.400');
+  --color-fg: theme('colors.fg.DEFAULT');
+}
+
 html,
 body {
   color: theme('colors.fg.DEFAULT');

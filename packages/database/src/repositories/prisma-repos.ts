@@ -4,6 +4,7 @@ import {
   IDeckRepository,
   IRoomRepository,
   IGameRepository,
+  ReplayPlayerEntity,
   IUserRepository,
   CardEntity,
   CardVersionEntity,
@@ -375,7 +376,7 @@ export class PrismaGameRepository implements IGameRepository {
   async createGame(
     roomId: string,
     rngSeed: bigint,
-    players: { userId: string; deckId: string; seatOrder: number }[],
+    players: ReplayPlayerEntity[],
     customId?: string
   ): Promise<GameEntity> {
     return this.prisma.game.create({
@@ -385,7 +386,11 @@ export class PrismaGameRepository implements IGameRepository {
         rngSeed,
         players: {
           createMany: {
-            data: players,
+            data: players.map((p) => ({
+              userId: p.userId,
+              deckId: p.deckId,
+              seatOrder: p.seatOrder,
+            })),
           },
         },
       },
