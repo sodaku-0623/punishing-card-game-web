@@ -7,6 +7,19 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const sourceDir = process.argv[2] || path.join(repoRoot, '战双帕弥什对战卡牌卡表');
 const rawCardsPath = path.join(sourceDir, 'card_effects.json');
 
+function toUrlSafeCardId(cardNumber) {
+  return `c-${String(cardNumber)
+    .replace(/【冠军】/g, '-champion')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')}`;
+}
+
+function stripCrawlerIcon(text) {
+  return String(text || '').replace(/\s*icon(?=\s*】|\s|$)/gi, '');
+}
+
 if (!fs.existsSync(rawCardsPath)) {
   console.error('Source card_effects.json not found at', rawCardsPath);
   process.exit(1);
@@ -58,8 +71,10 @@ const processedCards = rawCards.map((c) => {
     traits.push(prefix);
   }
 
+  const cleanedEffect = stripCrawlerIcon(c.effect || '');
+
   // 提取 <> 中的特征
-  const brackets = c.effect.match(/<([^>]+)>/g) || [];
+  const brackets = cleanedEffect.match(/<([^>]+)>/g) || [];
   for (const b of brackets) {
     const t = b.slice(1, -1).trim();
     if (['灰鸦小队', '升格者', '三头犬小队', '突击鹰小队', '九龙商会', '艺术协会', '遗忘者', '工程部队', '清洁部队'].includes(t)) {
@@ -95,7 +110,7 @@ const processedCards = rawCards.map((c) => {
     case 3: signalOrb = 'BLUE'; break;
   }
 
-  const isInstant = Boolean(c.card_type === '8,10' || c.effect.includes('【瞬时】'));
+  const isInstant = Boolean(c.card_type === '8,10' || cleanedEffect.includes('【瞬时】'));
 
   // 提取基础稀有度 (C, R, SR, PR, ST, U)
   let baseRarity = '';
@@ -231,7 +246,7 @@ const processedCards = rawCards.map((c) => {
     traits,
     isInstant,
     imageUrl: `/cards/${c.card_no}.png`,
-    rulesText: c.effect,
+    rulesText: cleanedEffect,
     flavorText: cardPackageName,
     packageName: cardPackageName,
     rarity: baseRarity,
@@ -269,47 +284,16 @@ ${processedCards
 ];
 `;
 
-fs.writeFileSync('f:/zhanshuangpamishi/packages/database/src/seed/official-cards.ts', dbSeedContent, 'utf8');
+const dbSeedTargetPath = path.join(repoRoot, 'packages/database/src/seed/official-cards.ts');
+fs.writeFileSync(dbSeedTargetPath, dbSeedContent, 'utf8');
 console.log('Updated packages/database/src/seed/official-cards.ts');
 
 // 2. 生成 packages/game-engine/src/database/official-cards-data.ts
-const engineDataContent = `import { CardVersionData, CardType, ElementAttribute, SignalOrbType, AscensionRuleConfig } from '@zhanshuang/shared';
+const engineDataContent = `import { CardVersionData, CardType, ElementAttribute, SignalOrbType } from '@zhanshuang/shared';
+import { parseAscensionConfig } from './ascension-parser.js';
+import { parseAssistConfig } from './assist-parser.js';
 
-export function parseAscensionConfig(rulesText: string): AscensionRuleConfig | undefined {
-  if (!rulesText || (!rulesText.includes('升变条件') && !rulesText.includes('【升变】') && !rulesText.includes('【升变对象】') && !rulesText.includes('【升变费用】') && !rulesText.includes('升变代价'))) {
-    return undefined;
-  }
-  const costMatch = rulesText.match(/(?:【升变费用】|【升变代价】)?\\s*(?:【|\\[)?(?:费用\\s*(\\d+)|(\\d+)\\s*费)(?:】|\\])?/);
-  const rawCost = costMatch ? (costMatch[1] || costMatch[2]) : undefined;
-  if (!rawCost) return undefined;
-  const ascensionCost = parseInt(rawCost, 10);
-
-  let maxCost = 99;
-  let nameIncludes = '';
-  const targetWithCost = rulesText.match(/费用(?:为)?\\s*(\\d+)\\s*(?:以下)?(?:的)?\\s*[<《](.+?)[>》]/);
-  if (targetWithCost && targetWithCost[1] && targetWithCost[2]) {
-    maxCost = parseInt(targetWithCost[1], 10);
-    nameIncludes = targetWithCost[2];
-  } else {
-    const directTarget = rulesText.match(/(?:升变条件|【升变条件】|【升变对象】)\\s*(?:竖直状态)?\\s*[<《](.+?)[>》]/);
-    if (directTarget && directTarget[1]) {
-      nameIncludes = directTarget[1];
-      maxCost = 99;
-    }
-  }
-  if (!nameIncludes) return undefined;
-
-  const limitMatch = rulesText.match(/费用上限(\\d+)/);
-  const minCostLimit = limitMatch && limitMatch[1] ? parseInt(limitMatch[1], 10) : undefined;
-  const grantKeywords: string[] = [];
-  if (rulesText.includes('速攻')) grantKeywords.push('速攻');
-  return {
-    targetFilter: { maxCost, nameIncludes },
-    restrictionFilter: minCostLimit ? { minCostLimit } : undefined,
-    ascensionCost,
-    grantKeywords,
-  };
-}
+export { parseAscensionConfig, parseAssistConfig };
 
 const RAW_OFFICIAL_CARDS: any[] = [
 ${processedCards
@@ -333,8 +317,17 @@ ${processedCards
   .join('\n')}
 ];
 
+function toUrlSafeCardId(cardNumber: string): string {
+  return \`c-\${cardNumber
+    .replace(/【冠军】/g, '-champion')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')}\`;
+}
+
 export const OFFICIAL_CARDS_DATA: CardVersionData[] = RAW_OFFICIAL_CARDS.map((c) => ({
-  id: c.id || \`c-\${c.cardNumber.toLowerCase()}\`,
+  id: c.id || toUrlSafeCardId(c.cardNumber),
   cardNumber: c.cardNumber,
   name: c.name,
   cardType: c.cardType,
@@ -346,6 +339,7 @@ export const OFFICIAL_CARDS_DATA: CardVersionData[] = RAW_OFFICIAL_CARDS.map((c)
   traits: c.traits || [],
   isInstant: !!c.isInstant,
   ascensionConfig: parseAscensionConfig(c.rulesText),
+  assistConfig: parseAssistConfig(c.rulesText || ''),
   abilities: [],
   rulesText: c.rulesText || '',
   flavorText: c.flavorText ?? undefined,
@@ -353,11 +347,12 @@ export const OFFICIAL_CARDS_DATA: CardVersionData[] = RAW_OFFICIAL_CARDS.map((c)
 }));
 `;
 
-fs.writeFileSync('f:/zhanshuangpamishi/packages/game-engine/src/database/official-cards-data.ts', engineDataContent, 'utf8');
+const engineDataTargetPath = path.join(repoRoot, 'packages/game-engine/src/database/official-cards-data.ts');
+fs.writeFileSync(engineDataTargetPath, engineDataContent, 'utf8');
 console.log('Updated packages/game-engine/src/database/official-cards-data.ts');
 
-// 3. 复制全部 805 张不同稀有度/星级的高清卡图并生成精准的变体映射
-const destCardsDir = 'f:/zhanshuangpamishi/apps/web/public/cards';
+// 3. 复制全部不同稀有度/星级的高清卡图并生成精准的变体映射
+const destCardsDir = path.join(repoRoot, 'apps/web/public/cards');
 if (!fs.existsSync(destCardsDir)) {
   fs.mkdirSync(destCardsDir, { recursive: true });
 }
@@ -523,7 +518,7 @@ export const ALL_OFFICIAL_CARDS: CardData[] = [
 ${processedCards
   .map(
     (c) => `  {
-    id: ${JSON.stringify(`c-${c.cardNumber.toLowerCase()}`)},
+    id: ${JSON.stringify(toUrlSafeCardId(c.cardNumber))},
     cardNumber: ${JSON.stringify(c.cardNumber)},
     name: ${JSON.stringify(c.name)},
     cardType: CardType.${c.cardType},
@@ -689,8 +684,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
       fullName: '空属性',
       text: '空 VOID',
       badgeText: '空 VOID',
-      color: 'text-cyan-300 border-cyan-400/40 bg-cyan-400/10',
-      tagColor: 'text-cyan-300 border-cyan-500/40 bg-cyan-950/40',
+      color: 'text-steel-300 border-steel-500/60 bg-steel-700/30',
+      tagColor: 'text-steel-300 border-steel-500/50 bg-steel-700/40',
     };
   }
   switch (attr) {
@@ -701,8 +696,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '物理属性',
         text: '物理 PHYSICAL',
         badgeText: '物理 PHYSICAL',
-        color: 'text-amber-400 border-amber-500/40 bg-amber-500/10',
-        tagColor: 'text-amber-300 border-amber-500/40 bg-amber-950/40',
+        color: 'text-gold-300 border-gold-300/50 bg-gold-300/10',
+        tagColor: 'text-gold-300 border-gold-300/40 bg-ink-850',
       };
     case ElementAttribute.DARK:
     case 'DARK':
@@ -711,8 +706,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '暗属性',
         text: '暗 DARK',
         badgeText: '暗 DARK',
-        color: 'text-purple-400 border-purple-500/40 bg-purple-500/10',
-        tagColor: 'text-purple-400 border-purple-500/40 bg-purple-950/40',
+        color: 'text-crimson-400 border-crimson-500/50 bg-crimson-700/20',
+        tagColor: 'text-crimson-400 border-crimson-500/40 bg-ink-850',
       };
     case ElementAttribute.FIRE:
     case 'FIRE':
@@ -721,8 +716,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '火属性',
         text: '火 FIRE',
         badgeText: '火 FIRE',
-        color: 'text-red-400 border-red-500/40 bg-red-500/10',
-        tagColor: 'text-red-400 border-red-500/40 bg-red-950/40',
+        color: 'text-orb-red border-orb-red/50 bg-orb-red/10',
+        tagColor: 'text-orb-red border-orb-red/40 bg-ink-850',
       };
     case ElementAttribute.ICE:
     case 'ICE':
@@ -731,8 +726,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '冰属性',
         text: '冰 ICE',
         badgeText: '冰 ICE',
-        color: 'text-blue-400 border-blue-500/40 bg-blue-500/10',
-        tagColor: 'text-cyan-300 border-cyan-500/40 bg-cyan-950/40',
+        color: 'text-teal-400 border-teal-400/50 bg-teal-400/10',
+        tagColor: 'text-teal-400 border-teal-400/40 bg-ink-850',
       };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
@@ -741,8 +736,8 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '雷属性',
         text: '雷 LIGHTNING',
         badgeText: '雷 LIGHTNING',
-        color: 'text-yellow-400 border-yellow-500/40 bg-yellow-500/10',
-        tagColor: 'text-yellow-400 border-yellow-500/40 bg-yellow-950/40',
+        color: 'text-orb-yellow border-orb-yellow/50 bg-orb-yellow/10',
+        tagColor: 'text-orb-yellow border-orb-yellow/40 bg-ink-850',
       };
     default:
       return {
@@ -750,13 +745,14 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '无属性',
         text: '无属性 NONE',
         badgeText: '无属性 NONE',
-        color: 'text-neutral-400 border-neutral-600 bg-neutral-800/40',
-        tagColor: 'text-neutral-400 border-neutral-700 bg-neutral-900',
+        color: 'text-fg-secondary border-line-strong bg-ink-800',
+        tagColor: 'text-fg-secondary border-line bg-ink-850',
       };
   }
 }
 `;
 
-fs.writeFileSync('f:/zhanshuangpamishi/apps/web/src/lib/cards-data.ts', webCardsDataContent, 'utf8');
+const webCardsDataTargetPath = path.join(repoRoot, 'apps/web/src/lib/cards-data.ts');
+fs.writeFileSync(webCardsDataTargetPath, webCardsDataContent, 'utf8');
 console.log('Updated apps/web/src/lib/cards-data.ts');
 console.log('All 490 card tables updated successfully across all packages!');

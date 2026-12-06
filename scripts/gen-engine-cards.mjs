@@ -28,36 +28,25 @@ converted = converted.replace(/ElementAttributeEnum\./g, 'ElementAttribute.');
 converted = converted.replace(/SignalOrbTypeEnum\./g, 'SignalOrbType.');
 
 // 写入输出文件
-const outputContent = `import { CardVersionData, CardType, ElementAttribute, SignalOrbType, AscensionRuleConfig } from '@zhanshuang/shared';
+const outputContent = `import { CardVersionData, CardType, ElementAttribute, SignalOrbType } from '@zhanshuang/shared';
+import { parseAscensionConfig } from './ascension-parser.js';
+import { parseAssistConfig } from './assist-parser.js';
 
-export function parseAscensionConfig(rulesText: string): AscensionRuleConfig | undefined {
-  if (!rulesText || !rulesText.includes('【升变】')) return undefined;
-  const costMatch = rulesText.match(/\\[费用(\\d+)\\]|【(\\d+)费】/);
-  const targetMatch = rulesText.match(/费用(\\d+)以下的[<《](.+?)[>》]/);
-  const limitMatch = rulesText.match(/费用上限(\\d+)/);
-  if (costMatch && targetMatch && targetMatch[1] && targetMatch[2]) {
-    const rawCost = costMatch[1] || costMatch[2];
-    if (!rawCost) return undefined;
-    const ascensionCost = parseInt(rawCost, 10);
-    const maxCost = parseInt(targetMatch[1], 10);
-    const nameIncludes = targetMatch[2];
-    const minCostLimit = limitMatch && limitMatch[1] ? parseInt(limitMatch[1], 10) : undefined;
-    const grantKeywords: string[] = [];
-    if (rulesText.includes('速攻')) grantKeywords.push('速攻');
-    return {
-      targetFilter: { maxCost, nameIncludes },
-      restrictionFilter: minCostLimit ? { minCostLimit } : undefined,
-      ascensionCost,
-      grantKeywords,
-    };
-  }
-  return undefined;
-}
+export { parseAscensionConfig, parseAssistConfig };
 
 const RAW_OFFICIAL_CARDS: any[] = [${converted}
 
+function toUrlSafeCardId(cardNumber: string): string {
+  return \`c-\${cardNumber
+    .replace(/【冠军】/g, '-champion')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')}\`;
+}
+
 export const OFFICIAL_CARDS_DATA: CardVersionData[] = RAW_OFFICIAL_CARDS.map((c) => ({
-  id: c.id || \`c-\${c.cardNumber.toLowerCase()}\`,
+  id: c.id || toUrlSafeCardId(c.cardNumber),
   cardNumber: c.cardNumber,
   name: c.name,
   cardType: c.cardType,
@@ -69,9 +58,11 @@ export const OFFICIAL_CARDS_DATA: CardVersionData[] = RAW_OFFICIAL_CARDS.map((c)
   traits: c.traits || [],
   isInstant: !!c.isInstant,
   ascensionConfig: parseAscensionConfig(c.rulesText),
+  assistConfig: parseAssistConfig(c.rulesText || ''),
   abilities: [],
   rulesText: c.rulesText || '',
   flavorText: c.flavorText ?? undefined,
+  imageUrl: c.imageUrl,
 }));
 `;
 

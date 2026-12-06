@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import { resolveChromePath } from '../lib/resolve-chrome.mjs';
 
 // 场地纸原图路径通过命令行参数或 MAT_IMAGE_PATH 环境变量传入
 const inputPath = process.argv[2] || process.env.MAT_IMAGE_PATH;
@@ -116,6 +117,12 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(48928, () => {
-  const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-  execSync(`"${chromePath}" --headless=new --disable-gpu http://localhost:48928`, { timeout: 10000 });
+  try {
+    const chromePath = resolveChromePath();
+    execSync(`"${chromePath}" --headless=new --disable-gpu http://localhost:48928`, { timeout: 10000 });
+  } catch (err) {
+    console.error('启动无头浏览器失败:', err instanceof Error ? err.message : err);
+    server.close();
+    process.exit(1);
+  }
 });

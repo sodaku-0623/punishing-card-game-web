@@ -405,6 +405,37 @@ export interface AppComponents {
   storageDriver: ActiveStorageDriver;
 }
 
+/**
+ * 构造 CORS Origin 校验器：
+ * - 未配置或为 '*' 时放行所有来源，保持本地/局域网/内网穿透 100% 兼容；
+ * - 显式配置白名单（逗号分隔）时仅放行白名单内来源，并放行无 Origin 请求头（如 curl、服务端内部调用）。
+ */
+function createCorsOriginChecker(
+  rawOrigin?: string
+): (origin: string | undefined, cb: (err: Error | null, allow: boolean) => void) => void {
+  const trimmed = (rawOrigin ?? '').trim();
+  if (!trimmed || trimmed === '*') {
+    return (_origin, cb) => cb(null, true);
+  }
+  const allowlist = new Set(
+    trimmed
+      .split(',')
+      .map((item) => item.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+  if (allowlist.size === 0 || allowlist.has('*')) {
+    return (_origin, cb) => cb(null, true);
+  }
+  return (origin, cb) => {
+    if (!origin) {
+      cb(null, true);
+      return;
+    }
+    const normalized = origin.trim().replace(/\/+$/, '');
+    cb(null, allowlist.has(normalized));
+  };
+}
+
 export async function createServerApp(options?: CreateServerAppOptions): Promise<AppComponents> {
   const fastify = Fastify({ logger: false, bodyLimit: 256 * 1024 });
 
@@ -462,11 +493,10 @@ export async function createServerApp(options?: CreateServerAppOptions): Promise
     return false;
   }
 
+  const corsOriginChecker = createCorsOriginChecker(options?.corsOrigin);
+
   await fastify.register(cors, {
-    origin: (_origin, cb) => {
-      // 允许任何源（本地、局域网、内网穿透外网域名等）正常跨域并支持 credentials
-      cb(null, true);
-    },
+    origin: corsOriginChecker,
     credentials: true,
   });
 
@@ -1070,7 +1100,7 @@ export async function createServerApp(options?: CreateServerAppOptions): Promise
         activeGames: activeSessions,
         uptimeSeconds: Math.floor(process.uptime()),
         memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
-        rulesEngineVersion: 'A0 First Edition (2025-11-14)',
+        rulesEngineVersion: 'V1.4 (2026-07-23) + Q&A 1~10',
         serverTimestamp: Date.now(),
       },
     };
@@ -1252,7 +1282,7 @@ export async function createServerApp(options?: CreateServerAppOptions): Promise
 
   const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(fastify.server, {
     cors: {
-      origin: (_origin, callback) => callback(null, true),
+      origin: corsOriginChecker,
       credentials: true,
     },
     maxHttpBufferSize: MAX_SOCKET_BUFFER_BYTES,

@@ -34,6 +34,8 @@ release/
 .dev.vars.*
 !.dev.vars.example
 .wrangler/
+# 根目录生成的 wrangler 配置 (请勿提交)
+/wrangler.toml
 
 # Logs & Databases
 *.log

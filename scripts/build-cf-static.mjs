@@ -17,12 +17,25 @@ const webDir = path.join(repoRoot, 'apps/web');
 const outDir = path.join(webDir, 'out');
 const staticDir = path.join(repoRoot, 'apps/worker/static');
 const KEEP_FILES = new Set(['.gitkeep', '.assetsignore']);
-const cardCdn = (process.env.NEXT_PUBLIC_CARD_CDN || 'https://card.ikemiyasouta.site').trim();
+const cardCdn = (process.env.NEXT_PUBLIC_CARD_CDN || '').trim();
+
+// 构造干净的构建环境变量：绝不继承或泄露本地 NEXT_PUBLIC_SERVER_URL 等自建配置，
+// 确保 Cloudflare Worker 静态资源始终同域访问 API 与 WebSocket
+const buildEnv = { ...process.env };
+for (const key of Object.keys(buildEnv)) {
+  if (key.startsWith('NEXT_PUBLIC_')) {
+    delete buildEnv[key];
+  }
+}
+delete buildEnv.NEXT_PUBLIC_SERVER_URL;
+buildEnv.OUTPUT_EXPORT = 'true';
+buildEnv.NEXT_PUBLIC_WS_TRANSPORT = 'native';
+buildEnv.NEXT_PUBLIC_CARD_CDN = cardCdn;
 
 execSync('npx next build', {
   cwd: webDir,
   stdio: 'inherit',
-  env: { ...process.env, OUTPUT_EXPORT: 'true', NEXT_PUBLIC_WS_TRANSPORT: 'native', NEXT_PUBLIC_CARD_CDN: cardCdn },
+  env: buildEnv,
 });
 
 for (const entry of fs.readdirSync(staticDir)) {

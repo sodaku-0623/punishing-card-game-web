@@ -39,17 +39,26 @@ async function isServerAlive() {
   }
 }
 
-// 运维监控接口需要管理员身份 (可通过 ADMIN_USERNAME / ADMIN_PASSWORD 环境变量覆盖)
+// 运维监控接口需要管理员身份 (需显式配置 ADMIN_PASSWORD 环境变量，不猜测默认口令)
 let adminToken = null;
+let skippedAdminNoticeLogged = false;
 async function getAdminToken() {
   if (adminToken) return adminToken;
+  const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+  if (!adminPassword) {
+    if (!skippedAdminNoticeLogged) {
+      skippedAdminNoticeLogged = true;
+      console.log('[Metrics] 未配置 ADMIN_PASSWORD 环境变量，跳过管理员监控指标拉取（不影响压测执行）。');
+    }
+    return null;
+  }
   try {
     const res = await fetch(`${SERVER_URL}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: process.env.ADMIN_USERNAME || 'admin',
-        password: process.env.ADMIN_PASSWORD || 'admin888',
+        password: adminPassword,
       }),
     });
     if (res.ok) {
@@ -63,8 +72,9 @@ async function getAdminToken() {
 async function fetchMetrics() {
   try {
     const token = await getAdminToken();
+    if (!token) return null;
     const res = await fetch(`${SERVER_URL}/api/admin/monitor`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: { Authorization: `Bearer ${token}` },
     });
     if (res.ok) {
       const json = await res.json();
@@ -186,6 +196,8 @@ async function runSingleRoom(roomIndex, stats) {
     let isFinished = false;
 
     const pendingTimers = new Set();
+    const mulliganSubmitted = new Set();
+    const lastHandledVersion = new Map();
 
     const cleanup = () => {
       isFinished = true;
@@ -247,49 +259,68 @@ async function runSingleRoom(roomIndex, stats) {
         stats.activeGames++;
       }
 
-      if (state.activePlayerId === clientPlayerId && actionsDone < ACTIONS_PER_ROOM && !isFinished) {
-        actionsDone++;
-        const startTime = Date.now();
+      if (actionsDone >= ACTIONS_PER_ROOM) return;
+      if (lastHandledVersion.get(clientPlayerId) === state.stateVersion) return;
 
-        let action = null;
+      let action = null;
+      if (state.phase === 'MULLIGAN_PHASE') {
+        if (!state.players?.[clientPlayerId]?.hasMulliganed && !mulliganSubmitted.has(clientPlayerId)) {
+          mulliganSubmitted.add(clientPlayerId);
+          action = {
+            type: 'RESOLVE_MULLIGAN',
+            playerId: clientPlayerId,
+            cardInstanceIdsToBottom: [],
+          };
+        }
+      } else if (state.activePlayerId === clientPlayerId) {
         if (state.phase === 'DRAW_CHARGE_PHASE') {
           const handCardId = state.myHandCards?.[0]?.instanceId;
-          action = {
-            type: 'CHARGE_COST_FROM_HAND',
-            playerId: clientPlayerId,
-            cardInstanceId: handCardId,
-          };
+          action = handCardId
+            ? {
+                type: 'CHARGE_COST_FROM_HAND',
+                playerId: clientPlayerId,
+                cardInstanceId: handCardId,
+              }
+            : {
+                type: 'PASS_ACTION_TIMING',
+                playerId: clientPlayerId,
+              };
         } else {
           action = {
             type: 'PASS_ACTION_TIMING',
             playerId: clientPlayerId,
           };
         }
-
-        const onActionResolved = (nextState) => {
-          if (nextState.stateVersion > state.stateVersion) {
-            const latency = Date.now() - startTime;
-            stats.latencies.push(latency);
-            stats.completedActions++;
-            socket.off('game:sync_state', onActionResolved);
-
-            if (actionsDone >= ACTIONS_PER_ROOM && !isFinished) {
-              stats.completedRooms++;
-              cleanup();
-              resolve(true);
-            }
-          }
-        };
-
-        socket.on('game:sync_state', onActionResolved);
-        const t = setTimeout(() => {
-          pendingTimers.delete(t);
-          if (!isFinished && socket.connected) {
-            socket.emit('game:action', { gameId: state.gameId, action });
-          }
-        }, 15);
-        pendingTimers.add(t);
       }
+
+      if (!action) return;
+      lastHandledVersion.set(clientPlayerId, state.stateVersion);
+      actionsDone++;
+      const startTime = Date.now();
+
+      const onActionResolved = (nextState) => {
+        if (nextState.stateVersion > state.stateVersion) {
+          const latency = Date.now() - startTime;
+          stats.latencies.push(latency);
+          stats.completedActions++;
+          socket.off('game:sync_state', onActionResolved);
+
+          if (actionsDone >= ACTIONS_PER_ROOM && !isFinished) {
+            stats.completedRooms++;
+            cleanup();
+            resolve(true);
+          }
+        }
+      };
+
+      socket.on('game:sync_state', onActionResolved);
+      const t = setTimeout(() => {
+        pendingTimers.delete(t);
+        if (!isFinished && socket.connected) {
+          socket.emit('game:action', { gameId: state.gameId, action });
+        }
+      }, 15);
+      pendingTimers.add(t);
     };
 
     sock1.on('game:sync_state', (state) => handleSyncState(state, p1Id, sock1));

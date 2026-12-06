@@ -808,4 +808,84 @@ describe('安全加固回归测试 (Socket 身份 / 房间密码 / 卡组归属 
     expect(batchRes.statusCode).toBe(200);
     expect(JSON.parse(batchRes.body).data.importedCount).toBe(600);
   });
+
+  it('CORS_ORIGIN 白名单校验同时约束 Fastify REST 与 Socket.IO，且未配置或 "*" 时全放行', async () => {
+    const strictApp = await createServerApp({
+      corsOrigin: 'http://localhost:3000, https://example.com/',
+    });
+    await strictApp.fastify.listen({ port: 0, host: '127.0.0.1' });
+    const strictAddr = strictApp.fastify.server.address();
+    const strictPort = typeof strictAddr === 'object' && strictAddr ? strictAddr.port : 4000;
+    const strictBaseUrl = `http://127.0.0.1:${strictPort}`;
+
+    try {
+      // 1. 无 Origin 请求头（curl / 服务端内部调用）正常放行
+      const noOriginRes = await strictApp.fastify.inject({
+        method: 'GET',
+        url: '/health',
+      });
+      expect(noOriginRes.statusCode).toBe(200);
+
+      // 2. 白名单内 Origin 正常返回 ACAO 头（含末尾斜杠归一化与逗号分隔）
+      const allowedRest1 = await strictApp.fastify.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'http://localhost:3000' },
+      });
+      expect(allowedRest1.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+
+      const allowedRest2 = await strictApp.fastify.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'https://example.com' },
+      });
+      expect(allowedRest2.headers['access-control-allow-origin']).toBe('https://example.com');
+
+      // 3. 白名单外 Origin 不下发 ACAO 头
+      const deniedRest = await strictApp.fastify.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'https://evil.example.com' },
+      });
+      expect(deniedRest.headers['access-control-allow-origin']).toBeUndefined();
+
+      // 4. Socket.IO polling 握手同步受同一白名单约束
+      const allowedSocketRes = await fetch(`${strictBaseUrl}/socket.io/?EIO=4&transport=polling`, {
+        headers: { origin: 'https://example.com' },
+      });
+      expect(allowedSocketRes.headers.get('access-control-allow-origin')).toBe('https://example.com');
+
+      const deniedSocketRes = await fetch(`${strictBaseUrl}/socket.io/?EIO=4&transport=polling`, {
+        headers: { origin: 'https://evil.example.com' },
+      });
+      expect(deniedSocketRes.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      strictApp.io.close();
+      await strictApp.fastify.close();
+    }
+
+    // 5. 未配置或显式 '*' 时保持局域网/内网穿透全来源放行
+    const wildcardApp = await createServerApp({ corsOrigin: '*' });
+    await wildcardApp.fastify.listen({ port: 0, host: '127.0.0.1' });
+    const wildcardAddr = wildcardApp.fastify.server.address();
+    const wildcardPort = typeof wildcardAddr === 'object' && wildcardAddr ? wildcardAddr.port : 4000;
+    const wildcardBaseUrl = `http://127.0.0.1:${wildcardPort}`;
+
+    try {
+      const tunnelRes = await wildcardApp.fastify.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: 'https://tunnel-demo.example.org' },
+      });
+      expect(tunnelRes.headers['access-control-allow-origin']).toBe('https://tunnel-demo.example.org');
+
+      const tunnelSocketRes = await fetch(`${wildcardBaseUrl}/socket.io/?EIO=4&transport=polling`, {
+        headers: { origin: 'https://tunnel-demo.example.org' },
+      });
+      expect(tunnelSocketRes.headers.get('access-control-allow-origin')).toBe('https://tunnel-demo.example.org');
+    } finally {
+      wildcardApp.io.close();
+      await wildcardApp.fastify.close();
+    }
+  });
 });
