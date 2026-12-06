@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/lib/cn';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon';
+export type ButtonVariant = 'primary' | 'secondary' | 'teal' | 'ghost' | 'danger' | 'icon';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,15 +14,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-crimson-500 text-fg clip-corner-sm pgr-sweep hover:bg-crimson-hover active:bg-crimson-700 active:scale-[0.98] disabled:bg-ink-600 disabled:text-fg-disabled disabled:hover:bg-ink-600 disabled:active:scale-100',
+    'bg-crimson-500 text-fg clip-corner-sm pgr-sweep shadow-inset-top hover:bg-crimson-hover active:bg-crimson-700 active:scale-95 disabled:bg-ink-600 disabled:text-fg-disabled disabled:hover:bg-ink-600 disabled:active:scale-100',
   secondary:
-    'bg-transparent border border-line-strong text-fg pgr-sweep hover:bg-ink-800 hover:border-fg/50 active:bg-ink-700 active:scale-[0.98] disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+    'bg-ink-850/60 border border-line-strong text-fg pgr-sweep shadow-inset-top hover:bg-ink-800 hover:border-fg/50 active:bg-ink-700 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+  teal:
+    'bg-teal-900/60 border border-line-teal text-teal-400 pgr-sweep shadow-inset-top hover:bg-teal-400/15 hover:border-teal-400 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
   ghost:
     'bg-transparent text-fg-secondary hover:text-fg hover:bg-ink-800/70 active:bg-ink-700 disabled:text-fg-disabled disabled:hover:bg-transparent',
   danger:
-    'bg-transparent border border-crimson-500/70 text-crimson-400 hover:bg-crimson-700/30 hover:border-crimson-400 active:bg-crimson-700/50 active:scale-[0.98] disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+    'bg-transparent border border-line-crimson text-crimson-400 hover:bg-crimson-900/60 hover:border-crimson-400 active:bg-crimson-700/50 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
   icon:
-    'bg-transparent border border-line text-fg-secondary hover:text-fg hover:border-line-strong hover:bg-ink-800 active:bg-ink-700 disabled:bg-ink-600 disabled:text-fg-disabled',
+    'bg-ink-850/60 border border-line text-fg-secondary hover:text-fg hover:border-line-strong hover:bg-ink-800 active:bg-ink-700 disabled:bg-ink-600 disabled:text-fg-disabled',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

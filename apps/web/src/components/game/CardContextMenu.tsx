@@ -19,6 +19,7 @@ import { findCardByNumberOrId } from '@/lib/cards-data';
 import { getDisplayStats } from '@/lib/card-stats';
 import {
   getCardEffectiveCostInfo,
+  getHandCardPlayabilityDetail,
   type ActivatedAbilityOption,
   type AscensionPlan,
   type NonHandPlayAction,
@@ -175,15 +176,23 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
 
   const actions: ContextMenuAction[] = [];
 
+  const playability =
+    isHandCard && gameState && myUserId
+      ? getHandCardPlayabilityDetail(gameState, myUserId, card)
+      : null;
+
   if (isHandCard) {
     if (cardDef?.cardType === CardType.ROLE) {
+      const normalDisabled = playability
+        ? !playability.canPlayNormal
+        : !isMyTurn || phase !== 'MAIN_PHASE' || !hasEmptySlot || myAvailableCost < currentCost;
       actions.push({
         id: 'play_role',
         label: '召唤登场 (出牌)',
-        subLabel: costLabel,
+        subLabel: normalDisabled && playability?.normalReason ? playability.normalReason : costLabel,
         icon: <Play className="w-3.5 h-3.5" />,
         variant: 'primary',
-        disabled: !isMyTurn || phase !== 'MAIN_PHASE' || !hasEmptySlot || myAvailableCost < currentCost,
+        disabled: normalDisabled,
         onClick: () => {
           onPlayCard?.(card);
           onClose();
@@ -257,43 +266,53 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
       }
     } else if (cardDef?.cardType === CardType.TACTICS) {
       const isInstantCard = !!cardDef.isInstant || !!cardDef.rulesText?.includes('【瞬时');
-      const canUseNow = isInstantCard
-        ? !!canUseInstant ||
-          (isMyTurn && phase === 'MAIN_PHASE' && !!cardDef.rulesText?.includes('主要阶段也可以发动'))
-        : isMyTurn && phase === 'MAIN_PHASE';
+      const canUseFallback =
+        (isInstantCard
+          ? !!canUseInstant ||
+            (isMyTurn && phase === 'MAIN_PHASE' && !!cardDef.rulesText?.includes('主要阶段也可以发动'))
+          : isMyTurn && phase === 'MAIN_PHASE') && myAvailableCost >= currentCost;
+      const tacticsDisabled = playability
+        ? !(playability.canPlayNormal || playability.canUseInstant)
+        : !canUseFallback;
       actions.push({
         id: 'play_tactics',
         label: cardDef.signalOrb ? '放置信号球' : isInstantCard ? '使用瞬时战术' : '发动战术卡',
-        subLabel: costLabel,
+        subLabel: tacticsDisabled && playability?.normalReason ? playability.normalReason : costLabel,
         icon: <Zap className="w-3.5 h-3.5" />,
         variant: 'primary',
-        disabled: !canUseNow || myAvailableCost < currentCost,
+        disabled: tacticsDisabled,
         onClick: () => {
           onPlayCard?.(card);
           onClose();
         },
       });
     } else if (cardDef?.cardType === CardType.EQUIPMENT) {
+      const equipDisabled = playability
+        ? !playability.canPlayNormal
+        : !isMyTurn || phase !== 'MAIN_PHASE' || myAvailableCost < currentCost;
       actions.push({
         id: 'play_equip',
         label: '使用装备卡',
-        subLabel: costLabel,
+        subLabel: equipDisabled && playability?.normalReason ? playability.normalReason : costLabel,
         icon: <Shield className="w-3.5 h-3.5" />,
         variant: 'primary',
-        disabled: !isMyTurn || phase !== 'MAIN_PHASE' || myAvailableCost < currentCost,
+        disabled: equipDisabled,
         onClick: () => {
           onPlayCard?.(card);
           onClose();
         },
       });
     } else if (cardDef?.cardType === CardType.ASSIST) {
+      const assistDisabled = playability
+        ? !playability.canPlayNormal
+        : !isMyTurn || phase !== 'MAIN_PHASE' || !hasAssistSlot || myAvailableCost < currentCost;
       actions.push({
         id: 'play_assist',
         label: '部署辅助机',
-        subLabel: costLabel,
+        subLabel: assistDisabled && playability?.normalReason ? playability.normalReason : costLabel,
         icon: <Cpu className="w-3.5 h-3.5" />,
         variant: 'primary',
-        disabled: !isMyTurn || phase !== 'MAIN_PHASE' || !hasAssistSlot || myAvailableCost < currentCost,
+        disabled: assistDisabled,
         onClick: () => {
           onPlayCard?.(card);
           onClose();
@@ -537,7 +556,7 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
       className="fixed z-modal w-64 bg-ink-950/95 border border-teal-400/70 p-1.5 shadow-overlay backdrop-blur-md text-caption animate-in fade-in duration-fast"
     >
       {/* 顶部细红装饰条 */}
-      <div className="h-[2px] w-full bg-crimson-500/80 mb-1" />
+      <div className="h-0.5 w-full bg-crimson-500/80 mb-1" />
 
       {/* 菜单标题 */}
       <div className="flex items-center justify-between px-2 py-1.5 border-b border-line mb-1 text-hud text-fg-muted">
@@ -582,7 +601,7 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
                 <span className="text-caption font-medium truncate">{act.label}</span>
               </div>
               {act.subLabel && (
-                <span className="text-hud font-num text-fg-muted group-hover:text-fg-secondary shrink-0 ml-2 max-w-[96px] truncate">
+                <span className="text-hud font-num text-fg-muted group-hover:text-fg-secondary shrink-0 ml-2 max-w-24 truncate">
                   {act.subLabel}
                 </span>
               )}

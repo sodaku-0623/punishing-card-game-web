@@ -17,6 +17,7 @@ interface CardViewProps {
   isLegalPlay?: boolean;
   isDraggable?: boolean;
   isRested?: boolean;
+  isUnavailable?: boolean;
   hideStatusBadges?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -24,6 +25,8 @@ interface CardViewProps {
   onLongPress?: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: (e: React.DragEvent) => void;
   size?: 'sm' | 'md' | 'lg' | 'full';
 }
 
@@ -54,6 +57,7 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
   isLegalPlay = false,
   isDraggable = false,
   isRested,
+  isUnavailable = false,
   hideStatusBadges = false,
   onClick,
   onDoubleClick,
@@ -61,6 +65,8 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
   onLongPress,
   onMouseEnter,
   onMouseLeave,
+  onDragStart: onDragStartProp,
+  onDragEnd,
   size = 'md',
 }) => {
   const [imageError, setImageError] = useState(false);
@@ -87,14 +93,9 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
       <div
         onClick={onClick}
         onContextMenu={onContextMenu}
-        style={
-          isCardRested
-            ? { transform: 'rotate(90deg) scale(0.74)', transformOrigin: 'center center' }
-            : undefined
-        }
         className={`${sizeClasses} rounded-card border border-line bg-ink-900 flex flex-col items-center justify-center relative overflow-hidden cursor-pointer card-interactive ${
           isCardRested ? 'card-rested' : ''
-        }`}
+        } ${isUnavailable ? 'card-disabled-visual' : ''}`}
       >
         <div className="absolute inset-1 border border-crimson-500/25 pointer-events-none" />
         <div className="h-7 w-7 border border-crimson-500/40 bg-ink-950 flex items-center justify-center font-display text-hud text-crimson-400 z-10">
@@ -112,6 +113,7 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
     e.dataTransfer.setData('text/card-instance-id', card.instanceId);
     e.dataTransfer.effectAllowed = 'move';
     sfx.playClick();
+    onDragStartProp?.(e);
   };
 
   // 状态样式严格遵循 design-spec 第 6 节
@@ -128,6 +130,7 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
       <div
         draggable={isDraggable}
         onDragStart={handleDragStart}
+        onDragEnd={onDragEnd}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         onMouseEnter={() => {
@@ -136,14 +139,9 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
         }}
         onMouseLeave={onMouseLeave}
         {...(onLongPress ? longPressHandlers : { onClick })}
-        style={
-          isCardRested
-            ? { transform: 'rotate(90deg) scale(0.74)', transformOrigin: 'center center' }
-            : undefined
-        }
         className={`${sizeClasses} rounded-card border select-none relative overflow-hidden flex flex-col justify-between cursor-pointer group card-interactive bg-ink-950 ${
           isCardRested ? 'card-rested' : ''
-        } ${stateClasses}`}
+        } ${isUnavailable ? 'card-disabled-visual' : ''} ${stateClasses}`}
       >
         <img
           src={cardImgSrc}
@@ -200,6 +198,7 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
     <div
       draggable={isDraggable}
       onDragStart={handleDragStart}
+      onDragEnd={onDragEnd}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
       onMouseEnter={() => {
@@ -208,22 +207,17 @@ export const CardView: React.FC<CardViewProps> = React.memo(({
       }}
       onMouseLeave={onMouseLeave}
       {...(onLongPress ? longPressHandlers : { onClick })}
-      style={
-        isCardRested
-          ? { transform: 'rotate(90deg) scale(0.74)', transformOrigin: 'center center' }
-          : undefined
-      }
       className={`${sizeClasses} rounded-card border select-none relative overflow-hidden flex flex-col justify-between p-2 cursor-pointer card-interactive bg-ink-900 ${
         isCardRested ? 'card-rested' : ''
-      } ${stateClasses}`}
+      } ${isUnavailable ? 'card-disabled-visual' : ''} ${stateClasses}`}
     >
       {isSelected && <HudBrackets color="white" size="sm" className="z-30" />}
       {isLegalPlay && !isTargetable && (
         <span aria-hidden="true" className="absolute bottom-0 inset-x-0 h-0.5 bg-teal-400 z-20" />
       )}
 
-      <div className="flex justify-between items-center z-10">
-        <span className="font-num text-hud text-fg-muted truncate max-w-[70px]">
+      <div className="flex justify-between items-center gap-1 z-10">
+        <span className="font-num text-hud text-fg-muted truncate min-w-0 flex-1">
           {card.cardNumber}
         </span>
         {cardDef?.attribute && getElementIcon(cardDef.attribute)}

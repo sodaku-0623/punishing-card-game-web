@@ -68,6 +68,7 @@ export const AssistModal: React.FC<AssistModalProps> = ({
       subtitle="8.13 FREE TIMING ASSIST"
       size="md"
       blurBackdrop
+      allowPeekBoard
       footer={
         <div className="w-full flex items-center justify-between gap-3">
           <span className="text-hud text-fg-muted truncate">
@@ -120,6 +121,14 @@ export const AssistModal: React.FC<AssistModalProps> = ({
                   key={opt.card.instanceId}
                   type="button"
                   onClick={() => setSelectedPartnerId(opt.card.instanceId)}
+                  onDoubleClick={() => {
+                    onConfirm(
+                      hostRole.instanceId,
+                      opt.card.instanceId,
+                      selectedOrbIds.length > 0 ? selectedOrbIds : undefined
+                    );
+                    onClose();
+                  }}
                   className={`w-full px-3 py-2 border text-left flex items-center justify-between gap-2 text-caption transition-colors cursor-pointer ${
                     isSelected
                       ? 'border-teal-400 bg-teal-400/15 text-fg'

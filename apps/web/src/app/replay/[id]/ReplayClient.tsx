@@ -1,37 +1,18 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouteId } from '@/lib/route-id';
 import {
   Activity,
   AlertTriangle,
-  Archive,
   ArrowLeft,
-  ArrowRight,
-  Coins,
-  Eye,
-  Hand,
   Info,
-  Layers,
-  Moon,
-  Pause,
-  Play,
-  RotateCcw,
-  Shield,
-  SkipBack,
-  SkipForward,
-  Terminal,
   Trophy,
-  Users,
-  Zap,
 } from 'lucide-react';
-import type { CardInstance, PublicGameState } from '@zhanshuang/shared';
+import type { CardInstance } from '@zhanshuang/shared';
 import { apiUrl } from '@/lib/api';
 import { findCardByNumberOrId } from '@/lib/cards-data';
-import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
-import { getDisplayStats } from '@/lib/card-stats';
-import { getSlotOccupancy } from '@/lib/battle-actions';
 import { formatCombatLogEvent, formatPhaseLabel } from '@/lib/combat-log';
 import {
   buildReplayTimeline,
@@ -39,273 +20,25 @@ import {
   resolveVisibleInspectedCard,
   type ReplayDataPayload,
   type ReplayPov,
-  type ReplaySideSnapshot,
   type ReplayTimelineResult,
 } from '@/lib/replay-engine';
-import { CardDetailPanel } from '@/components/game/CardDetailPanel';
-import { SignalOrbQueueView } from '@/components/game/SignalOrbQueueView';
-import { ErosionBar } from '@/components/game/ErosionBar';
+import {
+  extractReplayKeyMoments,
+  groupReplayTurns,
+} from '@/lib/replay-analysis';
+import { useReplayHotkeys } from '@/hooks/useReplayHotkeys';
+import { ReplayTopBar } from '@/components/replay/ReplayTopBar';
+import { ReplayArenaBoard } from '@/components/replay/ReplayArenaBoard';
+import { ReplayTransportBar } from '@/components/replay/ReplayTransportBar';
+import { ReplayAnalysisDock } from '@/components/replay/ReplayAnalysisDock';
 import {
   AppShell,
-  Badge,
   Button,
-  HudBrackets,
   HudCounter,
   Panel,
 } from '@/components/ui';
 
-function ReplaySideHeader({
-  side,
-  label,
-  isActive,
-  isWinner,
-}: {
-  side: ReplaySideSnapshot;
-  label: string;
-  isActive: boolean;
-  isWinner: boolean;
-}) {
-  const isTopAccent = side.seatOrder === 1;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border border-line bg-ink-900/90 text-caption">
-      <div className="flex items-center gap-2 min-w-0">
-        <span
-          className={`px-1.5 py-px border font-num text-hud font-bold ${
-            isTopAccent
-              ? 'border-crimson-500/60 bg-crimson-500/15 text-crimson-400'
-              : 'border-teal-400/60 bg-teal-400/15 text-teal-400'
-          }`}
-        >
-          {label}
-        </span>
-        <span className="font-semibold text-fg truncate max-w-[120px]">{side.playerId}</span>
-        {isActive && (
-          <Badge variant="teal" className="text-hud">
-            行动回合
-          </Badge>
-        )}
-        {isWinner && (
-          <Badge variant="gold" className="text-hud">
-            <Trophy className="w-3 h-3 mr-0.5" />
-            胜者
-          </Badge>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 font-num tabular-nums text-hud text-fg-secondary">
-        <span className="flex items-center gap-1" title="手牌数量">
-          <Hand className="w-3 h-3 text-teal-400" />
-          手牌 {side.handCount}
-        </span>
-        <span className="flex items-center gap-1" title="牌组剩余">
-          <Layers className="w-3 h-3 text-fg-muted" />
-          牌组 {side.deckCount}
-        </span>
-        <span className="flex items-center gap-1" title="墓地张数">
-          <Archive className="w-3 h-3 text-fg-muted" />
-          墓地 {side.graveyardCards.length}
-        </span>
-        <span className="flex items-center gap-1 text-gold-300" title="费用区可用明费/总费与暗费">
-          <Coins className="w-3 h-3" />
-          费用 {side.playerState?.availableOpenCostCount ?? 0}/{side.playerState?.totalCostCount ?? 0}
-          {(side.playerState?.hiddenCostCount ?? 0) > 0 && (
-            <span className="text-steel-300 flex items-center gap-0.5">
-              <Moon className="w-2.5 h-2.5" />
-              暗{side.playerState.hiddenCostCount}
-            </span>
-          )}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ReplayBattlefieldRow({
-  side,
-  publicState,
-  selectedCardId,
-  onSelectCard,
-}: {
-  side: ReplaySideSnapshot;
-  publicState: PublicGameState;
-  selectedCardId?: string | null;
-  onSelectCard: (card: CardInstance) => void;
-}) {
-  const publicCards = publicState.publicCards || {};
-  return (
-    <div className="grid grid-cols-5 gap-2">
-      {[0, 1, 2, 3, 4].map((slotIdx) => {
-        const slot = side.slots.find((s) => s.slotIndex === slotIdx) ?? { slotIndex: slotIdx };
-        const occ = getSlotOccupancy(slot, publicCards);
-        const card = occ.card;
-        const def = card ? findCardByNumberOrId(card.cardNumber || card.cardId) : undefined;
-        const stats = card ? getDisplayStats(card, def) : null;
-        const equipIds = card
-          ? Array.from(
-              new Set(
-                [card.attachedEquipmentId, ...(card.extraAttachedEquipmentIds ?? [])].filter(
-                  (id): id is string => Boolean(id)
-                )
-              )
-            )
-          : [];
-        const partnerCard = card?.partnerCardId ? publicCards[card.partnerCardId] : undefined;
-        const partnerDef = partnerCard
-          ? findCardByNumberOrId(partnerCard.cardNumber || partnerCard.cardId)
-          : undefined;
-        const underneathCount = card?.underneathCardIds?.length ?? 0;
-        const isSelected = Boolean(card && selectedCardId === card.instanceId);
-
-        if (!card) {
-          return (
-            <div
-              key={slotIdx}
-              className="aspect-[3/4] border border-line bg-ink-900/50 flex items-center justify-center text-hud font-num text-fg-disabled"
-            >
-              0{slotIdx + 1}
-            </div>
-          );
-        }
-
-        return (
-          <button
-            key={slotIdx}
-            type="button"
-            onClick={() => onSelectCard(card)}
-            aria-label={`查看卡位 ${slotIdx + 1} ${def?.name || card.cardNumber}`}
-            className={`relative aspect-[3/4] border p-1 bg-ink-950/90 flex flex-col justify-between text-left transition-colors cursor-pointer overflow-hidden ${
-              isSelected
-                ? 'border-teal-400 ring-1 ring-teal-400'
-                : 'border-line-strong hover:border-teal-400/70'
-            }`}
-          >
-            <div className="relative flex-1 w-full overflow-hidden rounded-card bg-ink-900">
-              {def?.imageUrl ? (
-                <img
-                  src={getCardThumbnailUrl(def.imageUrl, def.cardNumber)}
-                  onError={(e) => handleThumbnailError(e, def.imageUrl)}
-                  alt={def.name}
-                  className={`w-full h-full object-cover transition-transform duration-fast ${
-                    !card.isReady ? 'rotate-90 scale-75 brightness-75' : ''
-                  }`}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-hud font-num text-fg-muted">
-                  {card.cardNumber}
-                </div>
-              )}
-
-              <div className="absolute top-0.5 left-0.5 flex flex-col gap-0.5">
-                {!card.isReady && (
-                  <span className="px-1 bg-ink-950/90 border border-gold-300/60 text-gold-300 text-hud">
-                    横
-                  </span>
-                )}
-                {card.isFrozen && (
-                  <span className="px-1 bg-ink-950/90 border border-teal-400/60 text-teal-400 text-hud">
-                    冰
-                  </span>
-                )}
-                {occ.kind === 'ASSIST' && (
-                  <span className="px-1 bg-ink-950/90 border border-teal-400/60 text-teal-400 text-hud">
-                    辅
-                  </span>
-                )}
-                {occ.kind === 'STANDALONE_EQUIPMENT' && (
-                  <span className="px-1 bg-ink-950/90 border border-gold-300/60 text-gold-300 text-hud">
-                    装
-                  </span>
-                )}
-              </div>
-
-              {underneathCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 px-1 bg-ink-950/90 border border-steel-300/60 text-steel-300 text-hud font-num">
-                  下{underneathCount}
-                </span>
-              )}
-            </div>
-
-            <div className="pt-1 space-y-0.5 w-full">
-              <div className="text-hud font-semibold text-fg truncate">
-                {def?.name || card.cardNumber}
-              </div>
-              {stats && occ.kind === 'ROLE' && (
-                <div className="flex items-center justify-between text-hud font-num tabular-nums">
-                  <span className="text-teal-400">{stats.pp}</span>
-                  <span className="text-gold-300">DP {stats.dp}</span>
-                </div>
-              )}
-              {(equipIds.length > 0 || partnerCard) && (
-                <div className="flex items-center gap-1 flex-wrap text-hud">
-                  {equipIds.length > 0 && (
-                    <span className="px-1 bg-gold-300/15 border border-gold-300/40 text-gold-300 flex items-center gap-0.5">
-                      <Shield className="w-2.5 h-2.5" />
-                      {equipIds.length}
-                    </span>
-                  )}
-                  {partnerCard && (
-                    <span
-                      className="px-1 bg-teal-400/15 border border-teal-400/40 text-teal-400 flex items-center gap-0.5 truncate max-w-full"
-                      title={partnerDef?.name || partnerCard.cardNumber}
-                    >
-                      <Users className="w-2.5 h-2.5 shrink-0" />
-                      <span className="truncate">{partnerDef?.name || '搭档'}</span>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function ReplayHandStrip({
-  side,
-  onSelectCard,
-}: {
-  side: ReplaySideSnapshot;
-  onSelectCard: (card: CardInstance) => void;
-}) {
-  if (!side.isHandVisible) {
-    return (
-      <div className="flex items-center gap-1 px-2 py-1 border border-line bg-ink-950/70 text-hud text-fg-muted">
-        <span>手牌（隐藏）：</span>
-        <div className="flex items-center gap-1">
-          {Array.from({ length: Math.min(side.handCount, 7) }).map((_, i) => (
-            <span key={i} className="w-3 h-4 rounded-card bg-ink-850 border border-line-strong" />
-          ))}
-        </div>
-        <span className="font-num ml-1">{side.handCount} 张</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-1.5 overflow-x-auto px-2 py-1 border border-line bg-ink-950/70">
-      <span className="text-hud text-fg-muted shrink-0">手牌：</span>
-      {side.handCards.length === 0 ? (
-        <span className="text-hud text-fg-disabled">空</span>
-      ) : (
-        side.handCards.map((c) => {
-          const def = findCardByNumberOrId(c.cardNumber || c.cardId);
-          return (
-            <button
-              key={c.instanceId}
-              type="button"
-              onClick={() => onSelectCard(c)}
-              className="px-1.5 py-0.5 border border-line bg-ink-900 hover:border-teal-400 text-hud text-fg-secondary hover:text-fg shrink-0 cursor-pointer transition-colors"
-            >
-              {def?.name || c.cardNumber}
-            </button>
-          );
-        })
-      )}
-    </div>
-  );
-}
+const POV_CYCLE: ReplayPov[] = ['GOD', 'P0', 'P1'];
 
 export default function GameReplayPage() {
   const gameId = useRouteId();
@@ -413,6 +146,11 @@ export default function GameReplayPage() {
     return timeline.steps[Math.min(currentStep, timeline.steps.length - 1)] ?? null;
   }, [isSimulated, timeline, currentStep]);
 
+  const prevSimStep = useMemo(() => {
+    if (!isSimulated || !timeline || currentStep <= 0) return null;
+    return timeline.steps[Math.min(currentStep - 1, timeline.steps.length - 1)] ?? null;
+  }, [isSimulated, timeline, currentStep]);
+
   const boardPerspective = useMemo(() => {
     if (!activeSimStep || !timeline) return null;
     return projectReplayBoardPerspective(
@@ -436,14 +174,14 @@ export default function GameReplayPage() {
     return map;
   }, [p1Record, p2Record]);
 
-  const cardLookupForStep = useMemo(() => {
-    const cards = activeSimStep?.rawState.cards;
-    return (idOrNum: string) => {
-      const c = cards?.[idOrNum];
+  const cardLookupForStep = useCallback(
+    (idOrNum: string) => {
+      const c = activeSimStep?.rawState.cards?.[idOrNum];
       if (c) return findCardByNumberOrId(c.cardNumber || c.cardId)?.name;
       return findCardByNumberOrId(idOrNum)?.name;
-    };
-  }, [activeSimStep]);
+    },
+    [activeSimStep]
+  );
 
   const stepEventsSummary = useMemo(() => {
     if (isSimulated && activeSimStep) {
@@ -464,20 +202,100 @@ export default function GameReplayPage() {
     ];
   }, [isSimulated, activeSimStep, replayData?.events, currentStep, playerNamesMap, cardLookupForStep]);
 
-  const handleStepForward = () => {
+  const keyMoments = useMemo(
+    () =>
+      isSimulated && timeline
+        ? extractReplayKeyMoments(timeline.steps, playerNamesMap)
+        : [],
+    [isSimulated, timeline, playerNamesMap]
+  );
+
+  const turnSummaries = useMemo(
+    () => (isSimulated && timeline ? groupReplayTurns(timeline.steps) : []),
+    [isSimulated, timeline]
+  );
+
+  const currentTurnIdx = useMemo(
+    () =>
+      turnSummaries.findIndex(
+        (t) => currentStep >= t.startStep && currentStep <= t.endStep
+      ),
+    [turnSummaries, currentStep]
+  );
+
+  const handleSeekStep = useCallback((step: number) => {
+    setIsPlaying(false);
+    setCurrentStep(Math.max(0, step));
+  }, []);
+
+  const handleStepForward = useCallback(() => {
     setIsPlaying(false);
     setCurrentStep((prev) => Math.min(Math.max(0, totalSteps - 1), prev + 1));
-  };
+  }, [totalSteps]);
 
-  const handleStepBack = () => {
+  const handleStepBack = useCallback(() => {
     setIsPlaying(false);
     setCurrentStep((prev) => Math.max(0, prev - 1));
-  };
+  }, []);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setIsPlaying(false);
     setCurrentStep(0);
-  };
+  }, []);
+
+  const handleJumpEnd = useCallback(() => {
+    setIsPlaying(false);
+    setCurrentStep(Math.max(0, totalSteps - 1));
+  }, [totalSteps]);
+
+  const handleTurnPrev = useCallback(() => {
+    if (turnSummaries.length === 0) return;
+    setIsPlaying(false);
+    const curTurn = turnSummaries[currentTurnIdx];
+    if (curTurn && currentStep > curTurn.startStep) {
+      setCurrentStep(curTurn.startStep);
+    } else if (currentTurnIdx > 0) {
+      setCurrentStep(turnSummaries[currentTurnIdx - 1]!.startStep);
+    }
+  }, [turnSummaries, currentTurnIdx, currentStep]);
+
+  const handleTurnNext = useCallback(() => {
+    if (turnSummaries.length === 0) return;
+    setIsPlaying(false);
+    if (currentTurnIdx >= 0 && currentTurnIdx < turnSummaries.length - 1) {
+      setCurrentStep(turnSummaries[currentTurnIdx + 1]!.startStep);
+    }
+  }, [turnSummaries, currentTurnIdx]);
+
+  const handleChangePov = useCallback((nextPov: ReplayPov) => {
+    setPov(nextPov);
+    setInspectedCard(null);
+  }, []);
+
+  const handleCyclePov = useCallback(() => {
+    if (!isSimulated) return;
+    const idx = POV_CYCLE.indexOf(pov);
+    const next = POV_CYCLE[(idx + 1) % POV_CYCLE.length]!;
+    handleChangePov(next);
+  }, [isSimulated, pov, handleChangePov]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (totalSteps <= 1) return;
+    setIsPlaying((prev) => !prev);
+  }, [totalSteps]);
+
+  useReplayHotkeys({
+    enabled: Boolean(replayData),
+    onTogglePlay: handleTogglePlay,
+    onStepPrev: handleStepBack,
+    onStepNext: handleStepForward,
+    onJumpStart: handleReset,
+    onJumpEnd: handleJumpEnd,
+    onTurnPrev: handleTurnPrev,
+    onTurnNext: handleTurnNext,
+    onCyclePov: handleCyclePov,
+    onSetSpeed: setPlaySpeed,
+  });
 
   if (loading) {
     return (
@@ -511,76 +329,22 @@ export default function GameReplayPage() {
 
   const isAtFinalStep = currentStep >= Math.max(0, totalSteps - 1);
   const simState = boardPerspective?.publicState;
+  const canTurnPrev =
+    turnSummaries.length > 0 &&
+    (currentTurnIdx > 0 ||
+      Boolean(turnSummaries[currentTurnIdx] && currentStep > turnSummaries[currentTurnIdx]!.startStep));
+  const canTurnNext =
+    currentTurnIdx >= 0 && currentTurnIdx < turnSummaries.length - 1;
 
   return (
-    <AppShell wide className="space-y-5">
-      {/* 顶栏 */}
-      <header className="border-b border-line pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 pgr-enter">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-caption text-fg-muted">
-            <Link href="/history" className="hover:text-fg transition-colors inline-flex items-center gap-1">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>返回战局归档</span>
-            </Link>
-            <span>/</span>
-            <span className="font-num text-fg-secondary">{replayData.game.id}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-title font-bold text-fg">确定性战局全景回放器</h1>
-            <Badge variant="neutral" className="font-num">
-              SEED: {replayData.game.rngSeed}
-            </Badge>
-            {isSimulated ? (
-              <Badge variant="teal">真实引擎逐帧重演</Badge>
-            ) : (
-              <Badge variant="gold">真实事件时间线模式</Badge>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isSimulated && (
-            <div
-              role="group"
-              aria-label="回放观察视角"
-              className="flex items-center border border-line bg-ink-900 text-caption"
-            >
-              {(
-                [
-                  { key: 'GOD', label: '上帝视角' },
-                  { key: 'P0', label: 'P1 视角' },
-                  { key: 'P1', label: 'P2 视角' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={pov === item.key}
-                  onClick={() => {
-                    setPov(item.key);
-                    setInspectedCard(null);
-                  }}
-                  className={`px-2.5 py-1.5 flex items-center gap-1 cursor-pointer transition-colors ${
-                    pov === item.key
-                      ? 'bg-teal-400/20 text-teal-400 font-semibold'
-                      : 'text-fg-secondary hover:text-fg'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <Link href={`/game/${encodeURIComponent(replayData.game.id)}`}>
-            <Button variant="secondary" size="sm">
-              <span>前往对局地址</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
-          </Link>
-        </div>
-      </header>
+    <AppShell wide className="space-y-4">
+      <ReplayTopBar
+        gameId={replayData.game.id}
+        rngSeed={replayData.game.rngSeed}
+        isSimulated={isSimulated}
+        pov={pov}
+        onChangePov={handleChangePov}
+      />
 
       {/* 降级提示条（历史无 deckCardNumbers 的自定义卡组对局） */}
       {!isSimulated && timeline?.fallbackReason && (
@@ -594,28 +358,28 @@ export default function GameReplayPage() {
       )}
 
       {/* 终局结果横幅 */}
-      {(isAtFinalStep || !isSimulated) && (replayData.game.winnerUserId || replayData.game.isDraw) && (
-        <div className="px-4 py-2.5 border border-crimson-500/60 bg-crimson-500/10 flex flex-wrap items-center justify-between gap-2 text-caption">
-          <div className="flex items-center gap-2 text-fg font-semibold">
-            <Trophy className="w-4 h-4 text-gold-300" />
-            <span>
-              {replayData.game.isDraw
-                ? '终局结果：双方平局 (1.2.3)'
-                : `终局胜者：${replayData.game.winnerUserId}`}
-            </span>
+      {(isAtFinalStep || !isSimulated) &&
+        (replayData.game.winnerUserId || replayData.game.isDraw) && (
+          <div className="px-4 py-2.5 border border-crimson-500/60 bg-crimson-500/10 flex flex-wrap items-center justify-between gap-2 text-caption">
+            <div className="flex items-center gap-2 text-fg font-semibold">
+              <Trophy className="w-4 h-4 text-gold-300" />
+              <span>
+                {replayData.game.isDraw
+                  ? '终局结果：双方平局 (1.2.3)'
+                  : `终局胜者：${replayData.game.winnerUserId}`}
+              </span>
+            </div>
+            {replayData.game.finishReason && (
+              <span className="text-fg-secondary">{replayData.game.finishReason}</span>
+            )}
           </div>
-          {replayData.game.finishReason && (
-            <span className="text-fg-secondary">{replayData.game.finishReason}</span>
-          )}
-        </div>
-      )}
+        )}
 
-      {/* 主控台 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* 左侧真实战场与播放控制 */}
-        <section className="lg:col-span-8 space-y-4">
-          {/* 对局回合/阶段/步骤摘要条 */}
-          <div className="border border-line bg-ink-850 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      {/* 回放工作室主体 */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section className="lg:col-span-8 space-y-3">
+          {/* 对局回合/阶段摘要条 */}
+          <div className="border border-line bg-ink-850 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-caption">
               {simState ? (
                 <>
@@ -636,125 +400,37 @@ export default function GameReplayPage() {
                 </span>
               )}
             </div>
-            <HudCounter
-              current={totalSteps > 0 ? currentStep + 1 : 0}
-              total={totalSteps}
-              prefix="STEP"
-            />
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-hud text-fg-disabled font-num">
+                Space 播放 · ←/→ 步进 · [/] 切回合 · V 切视角
+              </span>
+              <HudCounter
+                current={totalSteps > 0 ? currentStep + 1 : 0}
+                total={totalSteps}
+                prefix="STEP"
+              />
+            </div>
           </div>
 
           {isSimulated && boardPerspective && simState ? (
-            <div className="relative border border-line bg-arena-surface p-4 space-y-3 overflow-hidden">
-              <HudBrackets color="steel" />
-              <div aria-hidden="true" className="absolute top-0 inset-x-0 h-px bg-crimson-500/30" />
-              <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-px bg-teal-400/30" />
-
-              {/* 上半区玩家 */}
-              <div className="space-y-2">
-                <ReplaySideHeader
-                  side={boardPerspective.topSide}
-                  label={boardPerspective.topSide.seatOrder === 0 ? 'P1' : 'P2'}
-                  isActive={simState.activePlayerId === boardPerspective.topSide.playerId}
-                  isWinner={replayData.game.winnerUserId === boardPerspective.topSide.playerId}
-                />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <ErosionBar
-                    current={boardPerspective.topSide.playerState?.erosionCount ?? 0}
-                    playerName={boardPerspective.topSide.seatOrder === 0 ? 'P1' : 'P2'}
-                    isOpponent={boardPerspective.topSide.seatOrder === 1}
-                    compact
-                  />
-                  <SignalOrbQueueView
-                    orbs={boardPerspective.topSide.orbCards}
-                    selectedOrbIds={[]}
-                    isOpponent={pov !== 'GOD'}
-                    compact
-                    onInspectCard={setInspectedCard}
-                  />
-                </div>
-                <ReplayHandStrip side={boardPerspective.topSide} onSelectCard={setInspectedCard} />
-                <ReplayBattlefieldRow
-                  side={boardPerspective.topSide}
-                  publicState={simState}
-                  selectedCardId={activeInspectedCard?.instanceId}
-                  onSelectCard={setInspectedCard}
-                />
-              </div>
-
-              {/* 中场当前步行动与产出事件摘要 */}
-              <div className="px-4 py-2.5 bg-ink-900/95 border border-line-strong text-caption space-y-1">
-                <div className="flex items-center justify-between gap-2 text-hud text-crimson-400 font-num">
-                  <span className="flex items-center gap-1">
-                    <Zap className="w-3 h-3" />
-                    {activeSimStep?.action
-                      ? `STEP ${activeSimStep.step} · ${activeSimStep.action.actionType} (${
-                          playerNamesMap[activeSimStep.action.playerId] || activeSimStep.action.playerId
-                        })`
-                      : 'STEP 0 · 开局初始状态'}
-                  </span>
-                  {simState.currentCombat && (
-                    <span className="text-gold-300">
-                      交战步骤：{formatPhaseLabel(simState.phase)}
-                    </span>
-                  )}
-                </div>
-                {stepEventsSummary.length === 0 ? (
-                  <div className="text-fg-muted">无状态变更事件</div>
-                ) : (
-                  <div className="space-y-0.5 text-fg-secondary">
-                    {stepEventsSummary.slice(0, 4).map((line, i) => (
-                      <div key={i} className="truncate">
-                        {line}
-                      </div>
-                    ))}
-                    {stepEventsSummary.length > 4 && (
-                      <div className="text-hud text-fg-muted">
-                        另有 {stepEventsSummary.length - 4} 条关联事件…
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* 下半区玩家 */}
-              <div className="space-y-2">
-                <ReplayBattlefieldRow
-                  side={boardPerspective.bottomSide}
-                  publicState={simState}
-                  selectedCardId={activeInspectedCard?.instanceId}
-                  onSelectCard={setInspectedCard}
-                />
-                <ReplayHandStrip side={boardPerspective.bottomSide} onSelectCard={setInspectedCard} />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <ErosionBar
-                    current={boardPerspective.bottomSide.playerState?.erosionCount ?? 0}
-                    playerName={boardPerspective.bottomSide.seatOrder === 0 ? 'P1' : 'P2'}
-                    isOpponent={boardPerspective.bottomSide.seatOrder === 1}
-                    compact
-                  />
-                  <SignalOrbQueueView
-                    orbs={boardPerspective.bottomSide.orbCards}
-                    selectedOrbIds={[]}
-                    isOpponent={false}
-                    compact
-                    onInspectCard={setInspectedCard}
-                  />
-                </div>
-                <ReplaySideHeader
-                  side={boardPerspective.bottomSide}
-                  label={boardPerspective.bottomSide.seatOrder === 0 ? 'P1' : 'P2'}
-                  isActive={simState.activePlayerId === boardPerspective.bottomSide.playerId}
-                  isWinner={replayData.game.winnerUserId === boardPerspective.bottomSide.playerId}
-                />
-              </div>
-            </div>
+            <ReplayArenaBoard
+              boardPerspective={boardPerspective}
+              simState={simState}
+              winnerUserId={replayData.game.winnerUserId}
+              selectedCardId={activeInspectedCard?.instanceId}
+              pov={pov}
+              prevStep={prevSimStep}
+              currStep={activeSimStep}
+              stepEventsSummary={stepEventsSummary}
+              playerNamesMap={playerNamesMap}
+              onSelectCard={setInspectedCard}
+            />
           ) : (
-            /* 降级：仅展示真实记录事件聚焦卡（绝不虚构棋盘） */
             <Panel title="真实记录事件聚焦" subtitle="RECORDED EVENT DETAIL">
               <div className="space-y-2 text-caption">
                 <div className="font-num text-crimson-400">
                   {replayData.events[currentStep]
-                    ? `EVENT #${replayData.events[currentStep]!.seq} // ${
+                    ? `EVENT NO.${replayData.events[currentStep]!.seq} {'//'} ${
                         replayData.events[currentStep]!.eventType
                       }`
                     : '暂无事件记录'}
@@ -766,187 +442,39 @@ export default function GameReplayPage() {
             </Panel>
           )}
 
-          {/* 播放控制条 */}
-          <Panel className="space-y-3">
-            <div className="flex items-center gap-3">
-              <span className="font-num tabular-nums text-caption text-fg-muted">00</span>
-              <input
-                type="range"
-                min="0"
-                max={Math.max(0, totalSteps - 1)}
-                value={currentStep}
-                aria-label="回放时间轴"
-                onChange={(e) => {
-                  setIsPlaying(false);
-                  setCurrentStep(Number(e.target.value));
-                }}
-                className="flex-1 accent-crimson-500 cursor-pointer"
-              />
-              <span className="font-num tabular-nums text-caption text-fg">
-                {String(Math.max(0, totalSteps - 1)).padStart(2, '0')}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="icon"
-                  size="md"
-                  onClick={handleReset}
-                  aria-label="回到开局"
-                  title="回到开局"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="icon"
-                  size="md"
-                  onClick={handleStepBack}
-                  disabled={currentStep <= 0}
-                  aria-label="上一步"
-                  title="上一步"
-                >
-                  <SkipBack className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={totalSteps <= 1}
-                  onClick={() => setIsPlaying(!isPlaying)}
-                >
-                  {isPlaying ? (
-                    <Pause className="w-4 h-4 fill-current" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current" />
-                  )}
-                  <span>{isPlaying ? '暂停' : '播放'}</span>
-                </Button>
-                <Button
-                  variant="icon"
-                  size="md"
-                  onClick={handleStepForward}
-                  disabled={currentStep >= totalSteps - 1}
-                  aria-label="下一步"
-                  title="下一步"
-                >
-                  <SkipForward className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-1 font-num text-caption">
-                {[0.5, 1, 2, 4].map((spd) => (
-                  <button
-                    key={spd}
-                    type="button"
-                    onClick={() => setPlaySpeed(spd)}
-                    className={`h-7 px-2.5 border transition-colors cursor-pointer ${
-                      playSpeed === spd
-                        ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                        : 'border-line bg-ink-900 text-fg-muted hover:text-fg'
-                    }`}
-                  >
-                    {spd}x
-                  </button>
-                ))}
-              </div>
-            </div>
-          </Panel>
+          <ReplayTransportBar
+            currentStep={currentStep}
+            totalSteps={totalSteps}
+            isPlaying={isPlaying}
+            playSpeed={playSpeed}
+            keyMoments={keyMoments}
+            canTurnPrev={canTurnPrev}
+            canTurnNext={canTurnNext}
+            onSeekStep={handleSeekStep}
+            onReset={handleReset}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onTurnPrev={handleTurnPrev}
+            onTurnNext={handleTurnNext}
+            onTogglePlay={handleTogglePlay}
+            onSetSpeed={setPlaySpeed}
+          />
         </section>
 
-        {/* 右侧：卡牌检视器 + 步进时间线 */}
-        <div className="lg:col-span-4 space-y-4">
-          {isSimulated && (
-            <CardDetailPanel
-              card={activeInspectedCard}
-              publicCards={simState?.publicCards}
-            />
-          )}
-
-          <Panel
-            title={isSimulated ? '行动与重演步骤流' : '真实事件审计流'}
-            subtitle={isSimulated ? 'REPLAY TIMELINE' : 'AUDIT EVENT STREAM'}
-            headerRight={
-              <span className="font-num tabular-nums text-caption text-fg-muted">
-                {currentStep + (totalSteps > 0 ? 1 : 0)} / {totalSteps}
-              </span>
-            }
-            padded={false}
-          >
-            <div className="h-[420px] overflow-y-auto divide-y divide-line">
-              {isSimulated && timeline
-                ? timeline.steps.map((stepEntry, idx) => {
-                    const isCurrent = idx === currentStep;
-                    const primarySummary =
-                      stepEntry.events.length > 0
-                        ? formatCombatLogEvent(stepEntry.events[0]!, {
-                            playerNames: playerNamesMap,
-                            cardNameLookup: cardLookupForStep,
-                          })
-                        : '无附加事件';
-                    return (
-                      <button
-                        key={stepEntry.step}
-                        type="button"
-                        onClick={() => {
-                          setIsPlaying(false);
-                          setCurrentStep(idx);
-                        }}
-                        className={`w-full text-left px-4 py-2.5 border-l-2 transition-colors duration-fast cursor-pointer ${
-                          isCurrent
-                            ? 'border-crimson-500 bg-ink-700 text-fg'
-                            : 'border-transparent bg-ink-850 text-fg-secondary hover:bg-ink-800 hover:text-fg'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-caption mb-0.5">
-                          <span className="font-num font-semibold text-crimson-400 flex items-center gap-1.5">
-                            <Terminal className="w-3 h-3" />
-                            #{String(stepEntry.step).padStart(2, '0')}
-                          </span>
-                          <span className="font-display text-hud uppercase text-fg-muted">
-                            {stepEntry.action ? stepEntry.action.actionType : 'INIT'}
-                          </span>
-                        </div>
-                        <div className="text-caption text-fg-muted truncate">
-                          {primarySummary}
-                        </div>
-                      </button>
-                    );
-                  })
-                : (replayData.events || []).map((evt, idx) => {
-                    const isCurrent = idx === currentStep;
-                    return (
-                      <button
-                        key={evt.seq}
-                        type="button"
-                        onClick={() => {
-                          setIsPlaying(false);
-                          setCurrentStep(idx);
-                        }}
-                        className={`w-full text-left px-4 py-2.5 border-l-2 transition-colors duration-fast cursor-pointer ${
-                          isCurrent
-                            ? 'border-crimson-500 bg-ink-700 text-fg'
-                            : 'border-transparent bg-ink-850 text-fg-secondary hover:bg-ink-800 hover:text-fg'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-caption mb-0.5">
-                          <span className="font-num font-semibold text-crimson-400 flex items-center gap-1.5">
-                            <Terminal className="w-3 h-3" />
-                            #{String(evt.seq).padStart(2, '0')}
-                          </span>
-                          <span className="font-display text-hud uppercase text-fg-muted">
-                            {evt.eventType}
-                          </span>
-                        </div>
-                        <div className="text-caption text-fg-muted truncate">
-                          {formatCombatLogEvent(evt.payload, {
-                            playerNames: playerNamesMap,
-                          })}
-                        </div>
-                      </button>
-                    );
-                  })}
-            </div>
-          </Panel>
+        <div className="lg:col-span-4">
+          <ReplayAnalysisDock
+            isSimulated={isSimulated}
+            inspectedCard={activeInspectedCard}
+            publicCards={simState?.publicCards}
+            steps={timeline?.steps ?? []}
+            events={replayData.events || []}
+            keyMoments={keyMoments}
+            turnSummaries={turnSummaries}
+            currentStep={currentStep}
+            playerNamesMap={playerNamesMap}
+            cardNameLookup={cardLookupForStep}
+            onSelectStep={handleSeekStep}
+          />
         </div>
       </div>
     </AppShell>

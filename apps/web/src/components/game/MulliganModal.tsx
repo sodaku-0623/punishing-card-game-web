@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { CardInstance } from '@zhanshuang/shared';
 import {
   RefreshCw,
@@ -14,6 +14,7 @@ import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
 import { getCardThumbnailUrl, getCardFullImageUrl, handleThumbnailError } from '@/lib/card-image';
 import { sfx } from '@/lib/audio';
 import { Button, HudBrackets } from '@/components/ui';
+import { CardRulesText } from './CardRulesText';
 
 interface MulliganModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
   isOpponentReady = false,
 }) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [hoveredCard, setHoveredCard] = useState<CardInstance | null>(null);
 
   const toggleCard = useCallback((cardId: string) => {
     sfx.playClick();
@@ -63,10 +65,43 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
     onConfirm([]);
   }, [onConfirm]);
 
+  const costStats = useMemo(() => {
+    let low = 0;
+    let mid = 0;
+    let high = 0;
+    for (const c of handCards) {
+      const cost = findCardByNumberOrId(c.cardNumber || c.cardId)?.cost ?? 0;
+      if (cost <= 2) low += 1;
+      else if (cost <= 4) mid += 1;
+      else high += 1;
+    }
+    return { low, mid, high };
+  }, [handCards]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      e.preventDefault();
+      if (selectedIds.size > 0) {
+        handleConfirmMulligan();
+      } else {
+        handleKeepAll();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, selectedIds.size, handleConfirmMulligan, handleKeepAll]);
+
   if (!isOpen) return null;
 
   const replaceCount = selectedIds.size;
   const keepCount = handCards.length - replaceCount;
+  const hoveredDef = hoveredCard
+    ? findCardByNumberOrId(hoveredCard.cardNumber || hoveredCard.cardId)
+    : null;
 
   return (
     <div
@@ -75,8 +110,8 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
       aria-label="开局手牌调度"
       className="fixed inset-0 z-50 bg-ink-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-fast"
     >
-      <div className="relative w-full max-w-4xl bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col overflow-hidden text-fg max-h-[92vh] animate-in zoom-in-95 duration-fast">
-        <div className="h-[2px] w-full bg-crimson-500 shrink-0" />
+      <div className="relative w-full max-w-4xl bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col overflow-hidden text-fg max-h-screen animate-in zoom-in-95 duration-fast">
+        <div className="h-0.5 w-full bg-crimson-500 shrink-0" />
 
         {/* 顶部标题栏 */}
         <div className="px-5 py-4 border-b border-line bg-ink-950/90 flex flex-wrap items-center justify-between gap-3">
@@ -129,6 +164,11 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center gap-2 px-2 py-1 border border-line bg-ink-950 text-hud font-num text-fg-secondary">
+                <span>低费(0~2): <strong className="text-teal-400">{costStats.low}</strong></span>
+                <span>中费(3~4): <strong className="text-gold-300">{costStats.mid}</strong></span>
+                <span>高费(5+): <strong className="text-crimson-400">{costStats.high}</strong></span>
+              </span>
               <Button variant="secondary" size="sm" onClick={selectAll}>
                 全选
               </Button>
@@ -150,7 +190,9 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
                 <div
                   key={card.instanceId}
                   onClick={() => toggleCard(card.instanceId)}
-                  className={`group relative w-full max-w-[190px] aspect-[63/88] rounded-card overflow-hidden cursor-pointer transition-all duration-fast select-none border-2 ${
+                  onMouseEnter={() => setHoveredCard(card)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                  className={`group relative w-full max-w-48 aspect-card rounded-card overflow-hidden cursor-pointer transition-all duration-fast select-none border-2 ${
                     isSelected
                       ? 'border-gold-300 ring-2 ring-gold-300/40 -translate-y-1'
                       : 'border-line-strong hover:border-teal-400/80 hover:-translate-y-0.5'
@@ -213,13 +255,28 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
             })}
           </div>
 
-          {/* 调度建议 */}
-          <div className="p-3 bg-ink-950 border border-line text-caption text-fg-muted flex items-start gap-2.5">
+          {/* 悬停卡牌效果速览或调度建议 */}
+          <div className="p-3 bg-ink-950 border border-line text-caption text-fg-muted flex items-start gap-2.5 min-h-16">
             <Info className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong className="text-fg">战术调度建议：</strong>
-              若起手高费卡牌较多或缺少 1~2 费角色卡，建议勾选高费卡牌放回牌组底；洗牌后双方将直接开启第 1 回合。
-            </div>
+            {hoveredDef ? (
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center gap-2 text-fg font-semibold">
+                  <span>{hoveredDef.name}</span>
+                  <span className="font-num text-hud text-gold-300">{hoveredDef.cost}费</span>
+                  {hoveredDef.basePP !== undefined && (
+                    <span className="font-num text-hud text-teal-400">
+                      PP {hoveredDef.basePP} / DP {hoveredDef.baseDP ?? 0}
+                    </span>
+                  )}
+                </div>
+                <CardRulesText text={hoveredDef.rulesText} className="text-hud" />
+              </div>
+            ) : (
+              <div className="leading-relaxed">
+                <strong className="text-fg">战术调度建议：</strong>
+                若起手高费卡牌较多或缺少 1~2 费角色卡，建议勾选高费卡牌放回牌组底；悬停手牌可预览完整效果（按 Enter 快速确认）。
+              </div>
+            )}
           </div>
         </div>
 

@@ -20624,7 +20624,7 @@ export function formatCardType(type: CardType | string | undefined, isInstant?: 
 }
 
 /**
- * 获取属性的中文名称与徽章显示样式
+ * 获取属性的中文名称与徽章显示样式（全站七属性唯一语义色源，零紫色）
  */
 export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?: string) {
   if (attrName === '空' || attr === ElementAttribute.VOID || attr === 'VOID') {
@@ -20633,8 +20633,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
       fullName: '空属性',
       text: '空 VOID',
       badgeText: '空 VOID',
-      color: 'text-steel-300 border-steel-500/60 bg-steel-700/30',
-      tagColor: 'text-steel-300 border-steel-500/50 bg-steel-700/40',
+      color: 'text-steel-300 border-steel-300/45 bg-steel-900/80',
+      tagColor: 'text-steel-300 border-steel-500/50 bg-steel-950',
+      dotColor: 'bg-steel-300',
     };
   }
   switch (attr) {
@@ -20645,8 +20646,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '物理属性',
         text: '物理 PHYSICAL',
         badgeText: '物理 PHYSICAL',
-        color: 'text-gold-300 border-gold-300/50 bg-gold-300/10',
-        tagColor: 'text-gold-300 border-gold-300/40 bg-ink-850',
+        color: 'text-fg border-line-strong bg-ink-800',
+        tagColor: 'text-fg-secondary border-line-strong bg-ink-850',
+        dotColor: 'bg-fg',
       };
     case ElementAttribute.DARK:
     case 'DARK':
@@ -20655,8 +20657,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '暗属性',
         text: '暗 DARK',
         badgeText: '暗 DARK',
-        color: 'text-crimson-400 border-crimson-500/50 bg-crimson-700/20',
-        tagColor: 'text-crimson-400 border-crimson-500/40 bg-ink-850',
+        color: 'text-crimson-400 border-crimson-500/50 bg-crimson-900/70',
+        tagColor: 'text-crimson-400 border-crimson-500/45 bg-crimson-900/50',
+        dotColor: 'bg-crimson-500',
       };
     case ElementAttribute.FIRE:
     case 'FIRE':
@@ -20667,6 +20670,7 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         badgeText: '火 FIRE',
         color: 'text-orb-red border-orb-red/50 bg-orb-red/10',
         tagColor: 'text-orb-red border-orb-red/40 bg-ink-850',
+        dotColor: 'bg-orb-red',
       };
     case ElementAttribute.ICE:
     case 'ICE':
@@ -20675,8 +20679,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '冰属性',
         text: '冰 ICE',
         badgeText: '冰 ICE',
-        color: 'text-teal-400 border-teal-400/50 bg-teal-400/10',
-        tagColor: 'text-teal-400 border-teal-400/40 bg-ink-850',
+        color: 'text-teal-400 border-teal-400/50 bg-teal-900/70',
+        tagColor: 'text-teal-400 border-teal-400/45 bg-teal-900/50',
+        dotColor: 'bg-teal-400',
       };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
@@ -20685,8 +20690,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '雷属性',
         text: '雷 LIGHTNING',
         badgeText: '雷 LIGHTNING',
-        color: 'text-orb-yellow border-orb-yellow/50 bg-orb-yellow/10',
-        tagColor: 'text-orb-yellow border-orb-yellow/40 bg-ink-850',
+        color: 'text-gold-300 border-gold-300/50 bg-gold-900/70',
+        tagColor: 'text-gold-300 border-gold-300/45 bg-gold-900/50',
+        dotColor: 'bg-gold-300',
       };
     default:
       return {
@@ -20694,8 +20700,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '无属性',
         text: '无属性 NONE',
         badgeText: '无属性 NONE',
-        color: 'text-fg-secondary border-line-strong bg-ink-800',
-        tagColor: 'text-fg-secondary border-line bg-ink-850',
+        color: 'text-fg-muted border-line bg-ink-900',
+        tagColor: 'text-fg-muted border-line bg-ink-900',
+        dotColor: 'bg-ink-600',
       };
   }
 }

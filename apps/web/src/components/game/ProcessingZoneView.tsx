@@ -61,7 +61,7 @@ export function ProcessingZoneView({
           title={isAirborneCard ? '浮空模式中（下回合开始时回到战场）' : '点击检视生效中的卡牌效果'}
         >
           <div
-            className={`relative w-12 sm:w-14 aspect-[63/88] rounded-card overflow-hidden border bg-ink-950 ${
+            className={`relative w-12 sm:w-14 aspect-card rounded-card overflow-hidden border bg-ink-950 ${
               isAirborneCard ? 'border-gold-300/60' : 'border-teal-400/50'
             }`}
           >
@@ -151,7 +151,7 @@ export function ProcessingZoneView({
           </div>
         </div>
 
-        <div className="flex flex-col text-left max-w-[200px]">
+        <div className="flex flex-col text-left max-w-48">
           <div className="flex items-center gap-1.5">
             <span className="text-caption font-semibold text-fg tracking-wide truncate">
               {def?.name || card.cardNumber}
@@ -191,7 +191,7 @@ export function ProcessingZoneView({
   if (compact) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center p-2 border border-dashed bg-ink-900/75 hover:bg-ink-900/90 transition-colors duration-fast w-24 sm:w-28 md:w-32 h-full max-h-[360px] flex-shrink-0 select-none group ${
+        className={`relative flex flex-col items-center justify-center p-2 border border-dashed bg-ink-900/80 hover:bg-ink-900/95 transition-colors duration-fast w-full h-full max-h-96 flex-shrink-0 select-none group ${
           hasAnyCard ? 'border-teal-400/70' : 'border-line-strong'
         }`}
       >
@@ -199,20 +199,20 @@ export function ProcessingZoneView({
 
         <div className="text-hud tracking-wider text-fg-muted font-sans flex items-center gap-1 mb-1.5 select-none">
           <Zap className="w-3 h-3 text-teal-400" />
-          <span>处理区</span>
+          <span>{isMyZone ? '己方处理' : '敌方处理'}</span>
           {airborneCards.length > 0 && (
             <span className="font-num text-gold-300">({airborneCards.length})</span>
           )}
         </div>
 
         {hasAnyCard ? (
-          <div className="flex items-stretch gap-1.5 overflow-x-auto w-full pb-0.5">
+          <div className="flex items-stretch gap-1.5 overflow-x-auto w-full pb-0.5 justify-center">
             {activeCard && renderCardTile(activeCard, false, true)}
             {airborneCards.map((c) => renderCardTile(c, true, true))}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-4 text-fg-disabled select-none">
-            <Layers className="w-5 h-5 stroke-[1.5] mb-1 text-fg-disabled" />
+          <div className="flex flex-col items-center justify-center py-3 text-fg-disabled select-none">
+            <Layers className="w-5 h-5 stroke-1 mb-1 text-fg-disabled" />
             <span className="text-hud font-sans text-fg-muted">等待发动</span>
           </div>
         )}
@@ -222,7 +222,7 @@ export function ProcessingZoneView({
 
   return (
     <div
-      className={`relative flex flex-col items-center justify-center p-3 border border-dashed bg-ink-900/75 hover:bg-ink-900/90 transition-colors duration-fast min-h-[140px] sm:min-h-[160px] w-full ${
+      className={`relative flex flex-col items-center justify-center p-3 border border-dashed bg-ink-900/75 hover:bg-ink-900/90 transition-colors duration-fast min-h-36 sm:min-h-40 w-full ${
         hasAnyCard ? 'border-teal-400/70' : 'border-line-strong'
       }`}
     >
@@ -242,7 +242,7 @@ export function ProcessingZoneView({
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center py-2 text-fg-disabled select-none">
-          <Layers className="w-6 h-6 stroke-[1.5] mb-1 text-fg-disabled" />
+          <Layers className="w-6 h-6 stroke-1 mb-1 text-fg-disabled" />
           <span className="text-hud text-fg-muted">战术卡 / 装备卡 / 能力生效区</span>
         </div>
       )}

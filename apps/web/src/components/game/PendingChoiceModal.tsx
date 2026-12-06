@@ -13,6 +13,7 @@ import {
   Shield,
   Layers,
   Info,
+  Eye,
 } from 'lucide-react';
 import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
 import { getCardThumbnailUrl, getCardFullImageUrl } from '@/lib/card-image';
@@ -23,6 +24,7 @@ import {
   type TraitLookupTarget,
 } from '@/lib/battle-actions';
 import { Button } from '@/components/ui';
+import { CardRulesText } from './CardRulesText';
 
 interface PendingChoiceModalProps {
   choice: PendingChoice;
@@ -132,6 +134,8 @@ function RevealedCardItem({
   resolvedCost,
   blockReason,
   onSelect,
+  onDoubleClick,
+  onHover,
 }: {
   option: { id: string; label: string; payload?: unknown };
   isSelected: boolean;
@@ -141,6 +145,8 @@ function RevealedCardItem({
   resolvedCost?: number;
   blockReason?: string;
   onSelect: () => void;
+  onDoubleClick?: () => void;
+  onHover?: () => void;
 }) {
   const [imageError, setImageError] = useState(false);
   const payload = (option.payload as CardPayload) || {};
@@ -173,13 +179,17 @@ function RevealedCardItem({
   return (
     <div
       onClick={handleClick}
+      onDoubleClick={() => {
+        if (isEligible) onDoubleClick?.();
+      }}
+      onMouseEnter={onHover}
       style={{ width: `${cardWidth}px`, height: `${cardHeight}px` }}
       className={`relative flex-shrink-0 flex flex-col rounded-card border-2 transition-all duration-fast select-none overflow-hidden group ${
         isEligible
           ? isSelected
             ? 'border-teal-400 bg-teal-400/15 ring-2 ring-teal-400/60 shadow-glow-teal -translate-y-2 cursor-pointer z-10'
             : 'border-line-strong bg-ink-900 hover:border-teal-400 hover:-translate-y-1 cursor-pointer'
-          : 'border-line bg-ink-950 opacity-40 grayscale-[60%] cursor-not-allowed'
+          : 'border-line bg-ink-950 opacity-40 grayscale cursor-not-allowed'
       }`}
     >
       {/* 顶部状态徽章 */}
@@ -192,7 +202,7 @@ function RevealedCardItem({
             : 'bg-ink-900 text-fg-muted border-line'
         }`}
       >
-        <span className="flex items-center gap-0.5 truncate max-w-[80%]">
+        <span className="flex items-center gap-0.5 truncate min-w-0 flex-1">
           {slotIndex !== undefined && (
             <span className="px-1 py-px bg-ink-950 text-fg-secondary border border-line font-num mr-0.5">
               位{slotIndex + 1}
@@ -216,7 +226,7 @@ function RevealedCardItem({
             {selectionOrder !== undefined ? (
               <span>#{selectionOrder}</span>
             ) : (
-              <Check className="w-2.5 h-2.5 stroke-[3]" />
+              <Check className="w-2.5 h-2.5 stroke-2" />
             )}
           </span>
         )}
@@ -325,10 +335,14 @@ export function PendingChoiceModal({
   onCancel,
 }: PendingChoiceModalProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isPeekingBoard, setIsPeekingBoard] = useState(false);
+  const [hoveredOptionId, setHoveredOptionId] = useState<string | null>(null);
 
   // 连续触发多个 PendingChoice 时兜底清空残留选项（同时调用方应传 key={choice.id}）
   useEffect(() => {
     setSelectedIds([]);
+    setIsPeekingBoard(false);
+    setHoveredOptionId(null);
   }, [choice.id]);
 
   const maxTotalCost = readChoiceMeta<number>(choice, 'maxTotalCost');
@@ -570,6 +584,67 @@ export function PendingChoiceModal({
     return { cardWidth: finalWidth, cardHeight: finalHeight };
   }, [choice.options.length]);
 
+  const previewOption = useMemo(() => {
+    const targetId = hoveredOptionId || selectedIds[selectedIds.length - 1];
+    return targetId ? choice.options.find((o) => o.id === targetId) : undefined;
+  }, [hoveredOptionId, selectedIds, choice.options]);
+
+  const previewDef = useMemo(() => {
+    if (!previewOption) return null;
+    const payload = (previewOption.payload as CardPayload) || {};
+    return findCardByNumberOrId(payload.cardNumber || previewOption.id) ?? null;
+  }, [previewOption]);
+
+  useEffect(() => {
+    if (isPeekingBoard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const isCurrentlyValid =
+        selectedIds.length >= minRequired &&
+        selectedIds.length <= choice.maxSelections &&
+        costConstraintValid &&
+        traitsConstraintValid &&
+        uniqueNamesValid &&
+        uniqueCardNumbersValid &&
+        distinctAttributesValid;
+      if (!isCurrentlyValid) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      onConfirm(selectedIds);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isPeekingBoard,
+    selectedIds,
+    minRequired,
+    choice.maxSelections,
+    costConstraintValid,
+    traitsConstraintValid,
+    uniqueNamesValid,
+    uniqueCardNumbersValid,
+    distinctAttributesValid,
+    onConfirm,
+  ]);
+
+  if (isPeekingBoard) {
+    return (
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 bg-ink-950/95 border border-teal-400 px-4 py-2 shadow-overlay flex items-center gap-3 select-none">
+        <span className="text-caption font-semibold text-teal-400">
+          正在检视战场 · {modalTitle} ({selectedIds.length}/{maxAllowed})
+        </span>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => setIsPeekingBoard(false)}
+        >
+          返回选择
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div
       role="dialog"
@@ -579,10 +654,10 @@ export function PendingChoiceModal({
     >
       <div
         className={`w-full ${
-          isCardGalleryMode ? 'w-[960px] max-w-[96vw] h-[530px] max-h-[92vh]' : 'max-w-lg h-auto max-h-[90vh]'
+          isCardGalleryMode ? 'max-w-5xl h-auto max-h-screen' : 'max-w-lg h-auto max-h-screen'
         } bg-ink-900 border border-teal-400/70 clip-corner-md shadow-overlay overflow-hidden flex flex-col animate-in zoom-in-95 duration-fast`}
       >
-        <div className="h-[2px] w-full bg-crimson-500 shrink-0" />
+        <div className="h-0.5 w-full bg-crimson-500 shrink-0" />
 
         {/* 顶部标题栏 */}
         <div className="px-5 py-3 bg-ink-950 border-b border-line flex items-center justify-between flex-shrink-0">
@@ -597,6 +672,15 @@ export function PendingChoiceModal({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsPeekingBoard(true)}
+              className="px-2 py-0.5 bg-ink-900 hover:bg-ink-800 border border-line hover:border-teal-400/60 text-hud text-teal-400 flex items-center gap-1 cursor-pointer transition-colors"
+              title="暂时收起弹窗以查看当前战场情况"
+            >
+              <Eye className="w-3 h-3" />
+              <span>查看战场</span>
+            </button>
             <div className="text-hud font-num px-2 py-0.5 bg-teal-400/15 text-teal-400 border border-teal-400/40">
               {isCardGalleryMode
                 ? `可选卡牌 (${choice.options.length}张)`
@@ -732,10 +816,25 @@ export function PendingChoiceModal({
                       resolvedCost={meta?.cost}
                       blockReason={blockReason}
                       onSelect={() => handleToggle(opt.id)}
+                      onDoubleClick={() => {
+                        if (!isMulti && !blockReason && (opt.payload as CardPayload | undefined)?.eligible !== false) {
+                          onConfirm([opt.id]);
+                        }
+                      }}
+                      onHover={() => setHoveredOptionId(opt.id)}
                     />
                   );
                 })}
               </div>
+
+              {previewDef && (
+                <div className="px-3 py-2 border border-line bg-ink-950/90 text-hud flex-shrink-0 max-h-24 overflow-y-auto">
+                  <div className="font-semibold text-teal-400 mb-0.5">
+                    {previewDef.name} ({previewDef.cardNumber}) · {previewDef.cost}费
+                  </div>
+                  <CardRulesText text={previewDef.rulesText} />
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
@@ -761,6 +860,12 @@ export function PendingChoiceModal({
                     type="button"
                     disabled={isRowDisabled}
                     onClick={() => handleToggle(opt.id)}
+                    onDoubleClick={() => {
+                      if (!isMulti && !isRowDisabled) {
+                        onConfirm([opt.id]);
+                      }
+                    }}
+                    onMouseEnter={() => setHoveredOptionId(opt.id)}
                     className={`w-full p-2.5 border text-left transition-colors duration-fast flex items-center justify-between gap-3 text-caption ${
                       isRowDisabled
                         ? 'border-line bg-ink-950/60 text-fg-disabled opacity-50 cursor-not-allowed'
@@ -783,7 +888,7 @@ export function PendingChoiceModal({
                           isMulti ? (
                             selectedIdx + 1
                           ) : (
-                            <Check className="w-3 h-3 stroke-[3]" />
+                            <Check className="w-3 h-3 stroke-2" />
                           )
                         ) : null}
                       </div>

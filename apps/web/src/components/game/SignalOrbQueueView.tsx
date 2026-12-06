@@ -211,9 +211,9 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
         </div>
 
         {/* 中间：横向球槽队列 */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 px-1 flex-1 justify-center">
+        <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 px-1 flex-1 min-w-0 justify-center">
           {orbList.length === 0 ? (
-            <span className="text-hud text-fg-muted">空 · 通过战术或出牌充能</span>
+            <span className="text-hud text-fg-muted whitespace-nowrap truncate">空 · 通过战术或出牌充能</span>
           ) : (
             orbList.map((orb) => {
               const rawOrb = orbs[orb.index];
@@ -243,9 +243,9 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                       orb
                     )} ${
                       isSelected
-                        ? 'ring-2 ring-fg scale-110 z-10'
+                        ? 'ring-2 ring-fg scale-110 z-10 shadow-glow-teal'
                         : isPartOfAvailableTriple
-                        ? 'ring-1 ring-gold-300/80 hover:scale-105'
+                        ? 'ring-2 ring-gold-300/80 hover:scale-105'
                         : orb.isEliminatable
                         ? 'opacity-90 hover:opacity-100 hover:scale-105'
                         : ''
@@ -380,7 +380,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
       </div>
 
       {/* 信号球物理队列与操作条 */}
-      <div className="flex items-center gap-2 overflow-x-auto py-1 min-h-[50px] px-1">
+      <div className="flex items-center gap-2 overflow-x-auto py-1 min-h-12 px-1">
         {orbList.length === 0 ? (
           <span className="text-caption text-fg-muted">
             暂无信号球（通过战斗充能或战术卡牌获得）

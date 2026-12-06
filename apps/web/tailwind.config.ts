@@ -10,15 +10,21 @@ const designTokens = {
     // 中性色 (2.1)：层级靠明度区分
     ink: {
       950: '#050506',
+      925: '#08090B',
       900: '#0B0B0D',
       850: '#121215',
       800: '#1A1A1E',
+      750: '#1F2025',
       700: '#26262B',
       600: '#3A3A40',
     },
     line: {
+      subtle: 'rgb(255 255 255 / 0.06)',
       DEFAULT: 'rgb(255 255 255 / 0.12)',
       strong: 'rgb(255 255 255 / 0.28)',
+      crimson: 'rgb(237 18 18 / 0.48)',
+      teal: 'rgb(52 195 200 / 0.45)',
+      gold: 'rgb(255 204 131 / 0.42)',
     },
     overlay: 'rgb(0 0 0 / 0.72)',
     // 文字 (2.2)
@@ -34,17 +40,23 @@ const designTokens = {
       500: '#ED1212',
       hover: '#FF2B2B',
       700: '#8F0B0B',
+      900: '#2D090A',
     },
     steel: {
+      950: '#0B0F16',
+      900: '#131A26',
+      800: '#1D2736',
       700: '#2E3644',
       500: '#5B6B86',
       300: '#A9BBD8',
     },
     teal: {
       400: '#34C3C8',
+      900: '#0C2629',
     },
     gold: {
       300: '#FFCC83',
+      900: '#2A2112',
     },
     success: '#4ADE80',
     // 游戏领域色 (2.4：基于卡图取样并校正至同等相对明度 L*≈55.5)
@@ -62,7 +74,9 @@ const designTokens = {
     body: ['14px', { lineHeight: '22px' }],
     'title-sm': ['16px', { lineHeight: '24px' }],
     title: ['20px', { lineHeight: '28px' }],
+    stat: ['26px', { lineHeight: '30px', letterSpacing: '-0.02em' }],
     display: ['32px', { lineHeight: '40px' }],
+    hero: ['44px', { lineHeight: '1.14', letterSpacing: '-0.015em' }],
     banner: ['56px', { lineHeight: '1' }],
   },
   fontFamily: {
@@ -91,6 +105,8 @@ const designTokens = {
   },
   boxShadow: {
     overlay: '0 16px 48px rgb(0 0 0 / 0.6)',
+    'inset-top': 'inset 0 1px 0 0 rgb(255 255 255 / 0.14)',
+    'card-lift': '0 16px 36px -8px rgb(0 0 0 / 0.65)',
     // 仅用于攻击目标、可落点等瞬时状态，不常驻
     'glow-crimson': '0 0 16px rgb(237 18 18 / 0.45)',
     'glow-teal': '0 0 16px rgb(52 195 200 / 0.4)',
@@ -126,8 +142,21 @@ const config: Config = {
       ...designTokens,
       // 组件中使用到的非默认尺寸 (Tailwind v3 默认不含 w-26 / h-22 / rounded-xs / shadow-xs)
       spacing: {
+        18: '4.5rem',
         22: '5.5rem',
         26: '6.5rem',
+        30: '7.5rem',
+        34: '8.5rem',
+        76: '19rem',
+        104: '26rem',
+        108: '27rem',
+      },
+      maxWidth: {
+        shell: '1200px',
+        'shell-wide': '1600px',
+      },
+      aspectRatio: {
+        card: '63 / 88',
       },
       borderRadius: {
         ...designTokens.borderRadius,

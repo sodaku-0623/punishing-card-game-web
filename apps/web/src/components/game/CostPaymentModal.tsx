@@ -149,6 +149,29 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
     setSelectedIds(picked);
   };
 
+  const handleQuickFillOpenFirst = () => {
+    const picked: string[] = [];
+    if (mustPayHiddenFirst) {
+      for (const c of hiddenCards) {
+        if (picked.length >= validation.minHiddenRequired) break;
+        picked.push(c.instanceId);
+      }
+    }
+    for (const c of readyOpenCards) {
+      if (picked.length >= requiredCost) break;
+      picked.push(c.instanceId);
+    }
+    for (const c of hiddenCards) {
+      if (picked.length >= requiredCost) break;
+      if (!picked.includes(c.instanceId)) picked.push(c.instanceId);
+    }
+    setSelectedIds(picked);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+  };
+
   return (
     <Dialog
       open={isOpen}
@@ -157,6 +180,7 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
       subtitle={`COST PAYMENT · 需支付 ${requiredCost} 费`}
       size="lg"
       blurBackdrop
+      allowPeekBoard
       footer={
         <div className="w-full flex items-center justify-between gap-2 flex-wrap">
           <div className="text-caption font-num tabular-nums text-fg-secondary flex items-center gap-2">
@@ -198,9 +222,22 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
             <Coins className="w-4 h-4 text-gold-300 shrink-0" />
             <span className="text-body-sm font-semibold text-fg truncate">{actionSummary}</span>
           </div>
-          <span className="px-2 py-0.5 border border-gold-300/60 bg-gold-300/15 text-gold-300 text-caption font-num tabular-nums font-semibold shrink-0">
-            需要支付 {requiredCost} 费
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            <Button variant="ghost" size="sm" onClick={handleAutoSelectHiddenFirst}>
+              优先暗费
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleQuickFillOpenFirst}>
+              优先明费
+            </Button>
+            {selectedIds.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={handleClearSelection}>
+                清空
+              </Button>
+            )}
+            <span className="px-2 py-0.5 border border-gold-300/60 bg-gold-300/15 text-gold-300 text-caption font-num tabular-nums font-semibold shrink-0">
+              需要支付 {requiredCost} 费
+            </span>
+          </div>
         </div>
 
         {/* 可选减费说明 */}
@@ -280,7 +317,7 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                         : 'border-line bg-ink-950 text-fg-secondary hover:border-teal-400/60 hover:bg-ink-850'
                     }`}
                   >
-                    <div className="relative w-9 aspect-[63/88] rounded-card overflow-hidden border border-line bg-ink-900 shrink-0">
+                    <div className="relative w-9 aspect-card rounded-card overflow-hidden border border-line bg-ink-900 shrink-0">
                       {def?.imageUrl ? (
                         <img
                           src={getCardThumbnailUrl(def.imageUrl, def.cardNumber)}
@@ -346,7 +383,7 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                         : 'border-steel-500/60 bg-ink-950 text-steel-300 hover:border-gold-300/60 hover:bg-ink-850'
                     }`}
                   >
-                    <div className="w-9 aspect-[63/88] rounded-card border border-steel-500/60 bg-steel-700/25 flex flex-col items-center justify-center shrink-0">
+                    <div className="w-9 aspect-card rounded-card border border-steel-500/60 bg-steel-700/25 flex flex-col items-center justify-center shrink-0">
                       <Moon className="w-3.5 h-3.5 text-steel-300" />
                       <span className="text-hud font-num">#{idx + 1}</span>
                     </div>

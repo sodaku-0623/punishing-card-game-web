@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { CardInstance, CardType, ElementAttribute, SignalOrbColor } from '@zhanshuang/shared';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
-import { CardData, findCardByNumberOrId, getCardVariants, getCardSeries, CardVariant } from '@/lib/cards-data';
+import { CardData, findCardByNumberOrId, getCardVariants, getCardSeries, CardVariant, getAttributeDisplay } from '@/lib/cards-data';
 import { getCardFullImageUrl, handleFullImageError } from '@/lib/card-image';
 import {
   formatBonus,
@@ -14,6 +14,7 @@ import {
 import { getEffectiveCardType } from '@/lib/battle-actions';
 import { X, Sparkles, Shield, Flame, Zap, Moon, Snowflake, Star } from 'lucide-react';
 import { Button, HudBrackets } from '@/components/ui';
+import { CardRulesText } from './CardRulesText';
 
 interface CardDetailModalProps {
   card: CardData | CardInstance | any | null;
@@ -43,55 +44,32 @@ function resolveLinkedCardDisplay(id: string, publicCards?: Record<string, CardI
 }
 
 function getElementInfo(attr: ElementAttribute | string, attrName?: string) {
+  const disp = getAttributeDisplay(attr, attrName);
   if (attrName === '空' || attr === ElementAttribute.VOID || attr === 'VOID') {
     return {
-      label: '空属性',
-      icon: <Sparkles className="w-3.5 h-3.5 text-teal-400" />,
-      badge: 'text-teal-400 border-teal-400/40 bg-teal-400/10',
+      label: disp.fullName,
+      icon: <Sparkles className="w-3.5 h-3.5 text-steel-300" />,
+      badge: disp.color,
     };
   }
   switch (attr) {
     case ElementAttribute.FIRE:
     case 'FIRE':
-      return {
-        label: '火属性',
-        icon: <Flame className="w-3.5 h-3.5 text-crimson-400" />,
-        badge: 'text-crimson-400 border-crimson-500/40 bg-crimson-500/10',
-      };
+      return { label: disp.fullName, icon: <Flame className="w-3.5 h-3.5 text-orb-red" />, badge: disp.color };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
-      return {
-        label: '雷属性',
-        icon: <Zap className="w-3.5 h-3.5 text-gold-300" />,
-        badge: 'text-gold-300 border-gold-300/40 bg-gold-300/10',
-      };
+      return { label: disp.fullName, icon: <Zap className="w-3.5 h-3.5 text-gold-300" />, badge: disp.color };
     case ElementAttribute.DARK:
     case 'DARK':
-      return {
-        label: '暗属性',
-        icon: <Moon className="w-3.5 h-3.5 text-steel-300" />,
-        badge: 'text-steel-300 border-steel-500/50 bg-steel-700/20',
-      };
+      return { label: disp.fullName, icon: <Moon className="w-3.5 h-3.5 text-crimson-400" />, badge: disp.color };
     case ElementAttribute.ICE:
     case 'ICE':
-      return {
-        label: '冰属性',
-        icon: <Snowflake className="w-3.5 h-3.5 text-teal-400" />,
-        badge: 'text-teal-400 border-teal-400/40 bg-teal-400/10',
-      };
+      return { label: disp.fullName, icon: <Snowflake className="w-3.5 h-3.5 text-teal-400" />, badge: disp.color };
     case ElementAttribute.PHYSICAL:
     case 'PHYSICAL':
-      return {
-        label: '物理属性',
-        icon: <Shield className="w-3.5 h-3.5 text-fg-secondary" />,
-        badge: 'text-fg-secondary border-line-strong bg-ink-800',
-      };
+      return { label: disp.fullName, icon: <Shield className="w-3.5 h-3.5 text-fg" />, badge: disp.color };
     default:
-      return {
-        label: '无属性',
-        icon: null,
-        badge: 'text-fg-muted border-line bg-ink-850',
-      };
+      return { label: disp.fullName, icon: null, badge: disp.color };
   }
 }
 
@@ -218,10 +196,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative max-w-4xl w-full max-h-[90vh] bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col md:flex-row overflow-hidden animate-in zoom-in-95 duration-fast"
+        className="relative max-w-4xl w-full max-h-screen bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col md:flex-row overflow-hidden animate-in zoom-in-95 duration-fast"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="absolute inset-x-0 top-0 h-[2px] bg-crimson-500 z-20" />
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-crimson-500 z-20" />
 
         {/* 关闭按钮 */}
         <button
@@ -235,8 +213,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
         </button>
 
         {/* 左侧：高清卡图展示区 (63:88 实体卡比例) */}
-        <div className="w-full md:w-[380px] shrink-0 p-6 flex flex-col items-center justify-center bg-ink-950/80 border-b md:border-b-0 md:border-r border-line">
-          <div className="relative aspect-[63/88] w-full max-w-[300px] rounded-card overflow-hidden border border-line-strong bg-ink-950">
+        <div className="w-full md:w-96 shrink-0 p-6 flex flex-col items-center justify-center bg-ink-950/80 border-b md:border-b-0 md:border-r border-line">
+          <div className="relative aspect-card w-full max-w-76 rounded-card overflow-hidden border border-line-strong bg-ink-950">
             <HudBrackets size="sm" color="teal" />
             {cardImgSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -264,7 +242,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
           {/* 异画卡图版本切换器 */}
           {variants.length > 1 && (
-            <div className="w-full max-w-[300px] mt-3.5 p-2.5 bg-ink-900 border border-line flex flex-col gap-2">
+            <div className="w-full max-w-76 mt-3.5 p-2.5 bg-ink-900 border border-line flex flex-col gap-2">
               <div className="text-hud text-fg-secondary font-medium flex items-center justify-between">
                 <span className="flex items-center gap-1 text-fg">
                   <Star className="w-3.5 h-3.5 text-gold-300 fill-current" />
@@ -565,8 +543,8 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   提示：该卡尚未完成按官方文本的声明式逐卡转换，当前在线对局按关键字近似结算（已迁移卡包与官方预组均已精确实现）。
                 </div>
               )}
-              <div className="p-4 bg-ink-950 border border-line text-body-sm leading-relaxed text-fg whitespace-pre-wrap">
-                {resolvedCard.rulesText || '此卡牌无特殊规则文本。'}
+              <div className="p-4 bg-ink-950 border border-line text-body-sm">
+                <CardRulesText text={resolvedCard.rulesText} />
               </div>
             </div>
 

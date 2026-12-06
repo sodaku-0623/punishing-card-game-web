@@ -69,22 +69,77 @@ select,
     );
   }
 
-  /* 卡牌对战子品牌底：钢灰蓝 + 24px 网格 (5.3) */
+  /* 卡牌对战子品牌底：深沉钢灰蓝 + 24px 网格 (5.3) */
   .bg-steel-grid {
-    background-color: theme('colors.steel.700');
+    background-color: theme('colors.steel.950');
     background-image:
-      linear-gradient(theme('colors.steel.500 / 15%') 1px, transparent 1px),
-      linear-gradient(90deg, theme('colors.steel.500 / 15%') 1px, transparent 1px);
-    background-size: 24px 24px;
+      linear-gradient(theme('colors.steel.500 / 11%') 1px, transparent 1px),
+      linear-gradient(90deg, theme('colors.steel.500 / 11%') 1px, transparent 1px),
+      linear-gradient(135deg, theme('colors.steel.800 / 55%') 0%, theme('colors.ink.950') 72%);
+    background-size: 24px 24px, 24px 24px, 100% 100%;
   }
 
   /* 极克制的深黑战术微网格背景（外围页面底层氛围） */
   .bg-tactical-grid {
     background-color: theme('colors.ink.950');
     background-image:
+      radial-gradient(ellipse 80% 45% at 50% 0%, theme('colors.steel.900 / 55%') 0%, transparent 70%),
       linear-gradient(theme('colors.fg.DEFAULT / 3%') 1px, transparent 1px),
       linear-gradient(90deg, theme('colors.fg.DEFAULT / 3%') 1px, transparent 1px);
-    background-size: 48px 48px;
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+  }
+
+  /* 首页 Hero 与等待室主舞台战术氛围背板 */
+  .bg-hero-atmosphere {
+    background-color: theme('colors.ink.900');
+    background-image:
+      radial-gradient(circle at 12% 18%, theme('colors.crimson.500 / 10%') 0%, transparent 42%),
+      radial-gradient(circle at 86% 62%, theme('colors.steel.700 / 35%') 0%, transparent 52%),
+      linear-gradient(theme('colors.fg.DEFAULT / 3%') 1px, transparent 1px),
+      linear-gradient(90deg, theme('colors.fg.DEFAULT / 3%') 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+  }
+
+  /* 闭合 1px 45° 切角框工艺，彻底避免单层 border 被 clip-path 裁出缺口 */
+  .pgr-chamfer-frame {
+    padding: 1px;
+    background-color: theme('colors.line.strong');
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+  .pgr-chamfer-frame-inner {
+    clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+  }
+
+  /* 精密合金面板微明度梯度 + 顶部 1px 折光 */
+  .pgr-panel-sheen {
+    background-image: linear-gradient(180deg, theme('colors.ink.850') 0%, theme('colors.ink.900') 100%);
+    box-shadow: theme('boxShadow.inset-top');
+  }
+
+  /* 空席位/锁定态极低对比度 45° 工业斜纹 */
+  .pgr-diagonal-hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      theme('colors.fg.DEFAULT / 3%') 0 2px,
+      transparent 2px 10px
+    );
+  }
+
+  /* 等待室双指挥官中央斜切光刃 */
+  .pgr-vs-slash {
+    background-image: linear-gradient(
+      180deg,
+      transparent 0%,
+      theme('colors.teal.400 / 50%') 28%,
+      theme('colors.crimson.500') 50%,
+      theme('colors.crimson.500 / 50%') 72%,
+      transparent 100%
+    );
+  }
+
+  /* 统一实体卡面 63:88 比例 */
+  .aspect-card {
+    aspect-ratio: 63 / 88;
   }
 
   /* 对局桌面背景：steel-700 向 ink-950 的纵向渐变 + 细网格 (6. 对局界面) */
@@ -225,12 +280,32 @@ select,
 
 /* 卡牌横置 90 度旋转状态 (6. 对局界面：旋转 90°，亮度降至 80%，不改透明度) */
 .card-rested {
-  transform: rotate(90deg) scale(0.74) !important;
+  transform: rotate(90deg) scale(0.71) !important;
   transform-origin: center center !important;
   filter: brightness(0.8);
   transition:
     transform 300ms theme('transitionTimingFunction.enter') !important,
     filter 300ms theme('transitionTimingFunction.enter') !important;
+}
+
+/* 不可用卡牌灰度暗化状态 (6. 对局界面：灰度 60% + 亮度 60%) */
+.card-disabled-visual {
+  filter: grayscale(60%) brightness(60%);
+}
+
+/* 冰冻状态卡框内缘冷青霜线 */
+.slot-frozen-frost {
+  box-shadow: inset 0 0 0 1px theme('colors.teal.400 / 70%'), inset 0 0 12px theme('colors.teal.400 / 18%');
+}
+
+/* 下方叠卡厚度边缘视觉 */
+.slot-underneath-stack {
+  box-shadow: 2px 2px 0 theme('colors.steel.500 / 60%'), 4px 4px 0 theme('colors.ink.700');
+}
+
+/* 装备附着左侧金边 */
+.slot-equip-edge {
+  border-left: 2px solid theme('colors.gold.300');
 }
 
 /* 拖拽释放悬停高亮提示 (6. 对局界面：teal-400 12% + 1px teal-400 虚线) */
@@ -382,15 +457,17 @@ select,
   pointer-events: none;
 }
 
-/* ================= 战双官方竞技场战场纹理底图容器 (压暗融合至 design-spec) ================= */
+/* ================= 战双对局纯 CSS 战术桌面容器 (压暗融合至 design-spec，适配任意视口比例) ================= */
+.bg-arena-tactical,
 .ygo-battlefield-mat {
   background-color: theme('colors.ink.950');
   background-image:
-    linear-gradient(180deg, theme('colors.ink.950 / 72%') 0%, theme('colors.steel.700 / 38%') 50%, theme('colors.ink.950 / 76%') 100%),
-    url('/official-arena-hd.jpg');
-  background-size: 100% 100%, 100% 100%;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
+    linear-gradient(180deg, theme('colors.crimson.900 / 28%') 0%, transparent 18%, transparent 82%, theme('colors.teal.900 / 26%') 100%),
+    linear-gradient(theme('colors.steel.500 / 10%') 1px, transparent 1px),
+    linear-gradient(90deg, theme('colors.steel.500 / 10%') 1px, transparent 1px),
+    radial-gradient(ellipse 75% 60% at 50% 50%, theme('colors.steel.900 / 70%') 0%, theme('colors.ink.950') 100%);
+  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+  background-position: center, center, center, center;
 }
 
 /* ================= 战术交战指向流光 (仅拖拽或目标选择期间激活) ================= */

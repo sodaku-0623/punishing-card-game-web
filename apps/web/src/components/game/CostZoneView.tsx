@@ -15,8 +15,10 @@ interface CostZoneViewProps {
   compact?: boolean;
   manualCostSelection?: boolean;
   selectedCostCardIds?: string[];
+  isChargeDropTarget?: boolean;
   onToggleManualCostSelection?: () => void;
   onToggleSelectCostCard?: (cardId: string) => void;
+  onDropCardToCostZone?: (cardInstanceId: string) => void;
   onOpenModal?: () => void;
   onCardClick?: (card: CardInstance) => void;
   onCardLongPress?: (card: CardInstance) => void;
@@ -31,20 +33,44 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
   compact = false,
   manualCostSelection = false,
   selectedCostCardIds = [],
+  isChargeDropTarget = false,
   onToggleManualCostSelection,
   onToggleSelectCostCard,
+  onDropCardToCostZone,
   onOpenModal,
   onCardClick,
   onCardLongPress,
 }) => {
-  // 紧凑单行模式 (节约对战桌面高度，点击可弹窗检视全部明/暗费)
+  // 紧凑单行模式 (节约对战桌面高度，点击可弹窗检视全部明/暗费；抽牌填充阶段支持拖放手牌充费)
   if (compact) {
     return (
       <button
         type="button"
+        data-cost-dropzone={!isOpponent ? 'true' : undefined}
         onClick={onOpenModal}
-        className="flex items-center justify-between px-2.5 py-1 border border-line bg-ink-900/90 backdrop-blur-sm select-none w-full text-caption cursor-pointer hover:border-teal-400/60 hover:bg-ink-850 active:scale-[0.99] transition-all duration-fast group text-left"
-        title="点击检视费用区卡牌明细 (明费公开透明 / 暗费保密)"
+        onDragOver={(e) => {
+          if (isOpponent || !isChargeDropTarget || !onDropCardToCostZone) return;
+          if (!e.dataTransfer.types.includes('text/card-instance-id')) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+        }}
+        onDrop={(e) => {
+          if (isOpponent || !isChargeDropTarget || !onDropCardToCostZone) return;
+          const cardId = e.dataTransfer.getData('text/card-instance-id');
+          if (!cardId) return;
+          e.preventDefault();
+          onDropCardToCostZone(cardId);
+        }}
+        className={`flex items-center justify-between px-2.5 py-1 border backdrop-blur-sm select-none w-full text-caption cursor-pointer hover:border-teal-400/60 hover:bg-ink-850 active:scale-99 transition-all duration-fast group text-left ${
+          isChargeDropTarget
+            ? 'border-gold-300 bg-gold-900/30 shadow-glow-teal'
+            : 'border-line bg-ink-900/90'
+        }`}
+        title={
+          isChargeDropTarget
+            ? '松开手牌以充能为可用明费 (6.3.1.c) · 点击检视费用区'
+            : '点击检视费用区卡牌明细 (明费公开透明 / 暗费保密)'
+        }
       >
         <div className="flex items-center gap-1.5">
           <Coins className="w-3.5 h-3.5 text-gold-300 flex-shrink-0" />
@@ -149,7 +175,7 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
       </div>
 
       {/* 费用卡牌阵列 */}
-      <div className="flex items-center gap-2 overflow-x-auto py-1 min-h-[64px] px-1">
+      <div className="flex items-center gap-2 overflow-x-auto py-1 min-h-16 px-1">
         {cards.length === 0 ? (
           <span className="text-caption text-fg-muted">
             费用区为空 (抽牌填充阶段可充能明费)
@@ -175,7 +201,7 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                   e.preventDefault();
                   onCardLongPress?.(c);
                 }}
-                className={`relative w-10 sm:w-11 aspect-[63/88] rounded-card border flex-shrink-0 transition-all duration-fast cursor-pointer overflow-hidden group ${
+                className={`relative w-10 sm:w-11 aspect-card rounded-card border flex-shrink-0 transition-all duration-fast cursor-pointer overflow-hidden group ${
                   !c.isReady ? 'rotate-90 origin-center opacity-70 my-1' : 'hover:-translate-y-1'
                 } ${
                   isPreselected

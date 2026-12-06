@@ -8,6 +8,8 @@ import {
   RotateCcw,
   AlertTriangle,
   Library,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   AppShell,
@@ -79,6 +81,15 @@ export default function GuidePage() {
   const [previewMedia, setPreviewMedia] = useState<GuidePreviewMedia | null>(null);
   const activeIndex = GUIDE_TABS.findIndex((t) => t.id === activeTab);
   const currentMeta = GUIDE_TABS[activeIndex] || GUIDE_TABS[0];
+  const prevTab = activeIndex > 0 ? GUIDE_TABS[activeIndex - 1] : null;
+  const nextTab = activeIndex < GUIDE_TABS.length - 1 ? GUIDE_TABS[activeIndex + 1] : null;
+
+  const selectChapter = (tabId: GuideTab) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   return (
     <AppShell className="space-y-6">
@@ -437,19 +448,23 @@ export default function GuidePage() {
           )}
 
           {activeTab === 'turn-flow' && (
-            <div className="space-y-4 text-body-sm">
-              <div className="p-4 bg-ink-900 border border-line">
+            <div className="relative pl-6 space-y-4 text-body-sm">
+              <span aria-hidden="true" className="absolute left-2.5 top-2 bottom-2 w-px bg-line-strong" />
+              <div className="relative p-4 bg-ink-900 border border-line">
+                <span aria-hidden="true" className="absolute -left-5 top-4 h-3 w-3 bg-teal-400 border border-ink-950" />
                 <div className="font-semibold text-teal-400">阶段 1 · 竖直阶段 (Upkeep Phase)</div>
                 <p className="text-fg-secondary mt-1">回合玩家将自己战场和费用区的所有横置状态卡牌转为竖直状态。</p>
               </div>
-              <div className="p-4 bg-ink-900 border border-line space-y-1.5">
+              <div className="relative p-4 bg-ink-900 border border-line space-y-1.5">
+                <span aria-hidden="true" className="absolute -left-5 top-4 h-3 w-3 bg-gold-300 border border-ink-950" />
                 <div className="font-semibold text-gold-300">阶段 2 · 抽牌填充阶段 (Draw & Charge Phase)</div>
                 <ul className="list-disc list-inside text-fg-secondary space-y-1">
                   <li><strong className="text-fg">抽牌：</strong>从牌组顶抽 2 张牌（先攻第 1 回合只抽 1 张）。</li>
                   <li><strong className="text-fg">填充：</strong>可将最多 1 张手牌正面竖直放入费用区作为明费。</li>
                 </ul>
               </div>
-              <div className="p-4 bg-ink-900 border-l-2 border-crimson-500 border border-line space-y-2">
+              <div className="relative p-4 bg-ink-900 border-l-2 border-crimson-500 border border-line space-y-2">
+                <span aria-hidden="true" className="absolute -left-5 top-4 h-3 w-3 bg-crimson-500 border border-ink-950" />
                 <div className="font-semibold text-fg">阶段 3 · 主要阶段 (Main Phase)</div>
                 <ol className="list-decimal list-inside space-y-1 text-fg-secondary">
                   <li>使用手牌卡牌（需满足属性并支付费用）。</li>
@@ -460,7 +475,8 @@ export default function GuidePage() {
                   <li>宣言回合结束，进入结束阶段。</li>
                 </ol>
               </div>
-              <div className="p-4 bg-ink-900 border border-line space-y-1.5">
+              <div className="relative p-4 bg-ink-900 border border-line space-y-1.5">
+                <span aria-hidden="true" className="absolute -left-5 top-4 h-3 w-3 bg-steel-300 border border-ink-950" />
                 <div className="font-semibold text-steel-300">阶段 4 · 结束阶段 (End Phase)</div>
                 <ol className="list-decimal list-inside space-y-1 text-fg-secondary">
                   <li>双方轮流使用瞬时战术/瞬时能力（回合玩家优先）。</li>
@@ -473,25 +489,31 @@ export default function GuidePage() {
           )}
 
           {activeTab === 'combat-flow' && (
-            <div className="space-y-4 text-body-sm">
+            <div className="relative pl-6 space-y-4 text-body-sm">
+              <span aria-hidden="true" className="absolute left-2.5 top-2 bottom-2 w-px bg-line-strong" />
               {[
                 {
+                  step: '01',
                   title: '1. 攻击宣言步骤 (Attack Declaration)',
                   body: '横置己方 1 张竖直角色并选择攻击对象（对方玩家或对方横置角色）。出场当回合不能攻击（除非持有【速攻】或【突进】）。',
                 },
                 {
+                  step: '02',
                   title: '2. 自由时点与阻挡 (Free Timing & Block)',
                   body: '由回合外玩家开始轮流使用瞬时能力。随后，被攻击玩家可横置 1 张竖直角色进行阻挡，将攻击目标转移给阻挡者。',
                 },
                 {
+                  step: '03',
                   title: '3. 充能步骤 (Attack Charge Step)',
                   body: '攻击角色按充能次数（默认 1 次）翻开牌组顶放入处理区：非信号球直接加入手牌；信号球发动【充能自】后正面置于信号球区顶。',
                 },
                 {
+                  step: '04',
                   title: '4. 角色战斗步骤 (PP Comparison)',
                   body: '比较双方角色的 PP 值。若攻方 PP ≥ 防守方 PP，被攻击角色被战斗破坏送入墓地；否则无事发生。',
                 },
                 {
+                  step: '05',
                   title: '5. 伤害步骤 (Damage Step & Damage Charge)',
                   body: '攻击玩家未被阻挡时，根据攻方 DP 依次执行伤害充能，每次充能完成受伤方侵蚀 +1，翻开卡牌背面置入费用区作为暗费（信号球先触发【充能自】）。',
                   danger: true,
@@ -499,12 +521,22 @@ export default function GuidePage() {
               ].map((step) => (
                 <div
                   key={step.title}
-                  className={`p-4 border ${
+                  className={`relative p-4 border ${
                     step.danger
-                      ? 'border-crimson-500/60 bg-crimson-700/15'
+                      ? 'border-line-crimson bg-crimson-900/40'
                       : 'border-line bg-ink-900'
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-6 top-4 h-5 w-5 font-num text-hud font-bold inline-flex items-center justify-center border ${
+                      step.danger
+                        ? 'bg-crimson-500 border-crimson-500 text-fg'
+                        : 'bg-ink-950 border-line-strong text-teal-400'
+                    }`}
+                  >
+                    {step.step}
+                  </span>
                   <div className={`font-semibold ${step.danger ? 'text-crimson-400' : 'text-fg'}`}>
                     {step.title}
                   </div>
@@ -598,6 +630,26 @@ export default function GuidePage() {
               ))}
             </div>
           )}
+
+          {/* 章节连续阅读翻页栏 */}
+          <div className="pt-5 border-t border-line flex items-center justify-between gap-3">
+            {prevTab ? (
+              <Button variant="secondary" size="sm" onClick={() => selectChapter(prevTab.id)}>
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span className="font-num text-crimson-400">{prevTab.code}</span>
+                <span>{prevTab.label}</span>
+              </Button>
+            ) : (
+              <span />
+            )}
+            {nextTab && (
+              <Button variant="secondary" size="sm" onClick={() => selectChapter(nextTab.id)}>
+                <span className="font-num text-crimson-400">{nextTab.code}</span>
+                <span>{nextTab.label}</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Button>
+            )}
+          </div>
         </article>
       </div>
 

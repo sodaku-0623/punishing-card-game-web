@@ -57,6 +57,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
       subtitle={`COST ZONE · 可用 ${availableCount}/${totalCount}`}
       size="lg"
       blurBackdrop
+      allowPeekBoard
       footer={
         <div className="w-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-caption text-fg-muted">
@@ -143,7 +144,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
             </span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[55vh] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-96 overflow-y-auto pr-1">
             {cards.map((card, idx) => {
               const isHidden = !card.isFaceUp;
               const def = isHidden ? null : findCardByNumberOrId(card.cardNumber || card.cardId);

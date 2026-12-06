@@ -7,8 +7,9 @@ import { HudBrackets } from '@/components/ui';
 import { Shield, Zap, Swords, Layers, Crosshair, Users, Cpu } from 'lucide-react';
 import { sfx } from '@/lib/audio';
 import { findCardByNumberOrId } from '@/lib/cards-data';
-import { getDisplayStats } from '@/lib/card-stats';
+import { formatBonus, getDisplayStats } from '@/lib/card-stats';
 import type { ActivatedAbilityOption, SlotOccupancyKind } from '@/lib/battle-actions';
+import type { ActiveDragIntent, SlotDropHint } from '@/lib/action-prompt';
 
 interface BattlefieldSlotViewProps {
   slotIndex: number;
@@ -32,7 +33,10 @@ interface BattlefieldSlotViewProps {
   isAttacking?: boolean;
   attackDirection?: 'UP' | 'DOWN';
   isHit?: boolean;
+  dropHint?: SlotDropHint;
+  unblockableReason?: string;
   customClassName?: string;
+  onDragIntentChange?: (intent: ActiveDragIntent | null) => void;
   onSlotClick?: (slotIndex: number) => void;
   onRoleClick?: (cardId: string) => void;
   onRoleDoubleClick?: (cardId: string) => void;
@@ -72,7 +76,10 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
   isAttacking = false,
   attackDirection = 'UP',
   isHit = false,
+  dropHint,
+  unblockableReason,
   customClassName = '',
+  onDragIntentChange,
   onSlotClick,
   onRoleClick,
   onRoleDoubleClick,
@@ -92,8 +99,19 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
   const [isDragOver, setIsDragOver] = useState(false);
   const [showAbilityPicker, setShowAbilityPicker] = useState(false);
 
-  // HTML5 Drag & Drop: 拖拽到卡位释放
+  // HTML5 Drag & Drop: 严格校验拖拽载荷与目标槽位阵营一致性
   const handleDragOver = (e: React.DragEvent) => {
+    const types = e.dataTransfer?.types;
+    const isEquipDrag = types?.includes('text/standalone-equip-id');
+    const isAttackDrag = types?.includes('text/attacker-instance-id');
+    const isHandDrag = types?.includes('text/card-instance-id');
+
+    const accepted =
+      (isEquipDrag && !isOpponent && slotCardKind === 'ROLE') ||
+      (isAttackDrag && isOpponent && slotCardKind === 'ROLE') ||
+      (isHandDrag && !isOpponent);
+
+    if (!accepted) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     if (!isDragOver) setIsDragOver(true);
@@ -130,14 +148,20 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
     if (slotCardKind === 'STANDALONE_EQUIPMENT' && canEquipStandalone) {
       e.dataTransfer.setData('text/standalone-equip-id', roleCard.instanceId);
       e.dataTransfer.effectAllowed = 'move';
+      onDragIntentChange?.({ kind: 'EQUIP', cardId: roleCard.instanceId });
       sfx.playClick();
       return;
     }
     if (slotCardKind === 'ROLE' && canAttack) {
       e.dataTransfer.setData('text/attacker-instance-id', roleCard.instanceId);
       e.dataTransfer.effectAllowed = 'move';
+      onDragIntentChange?.({ kind: 'ATTACKER', cardId: roleCard.instanceId });
       sfx.playClick();
     }
+  };
+
+  const handleCardDragEnd = () => {
+    onDragIntentChange?.(null);
   };
 
   const bracketColor: 'crimson' | 'teal' | 'steel' = isLegalAttackTarget
@@ -150,10 +174,17 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
     ? (roleCard.attachedEquipmentId ? 1 : 0) + (roleCard.extraAttachedEquipmentIds?.length ?? 0)
     : 0;
 
-  const transformedStats =
-    roleCard && slotCardKind === 'ROLE' && isTransformed
-      ? getDisplayStats(roleCard, findCardByNumberOrId(roleCard.cardNumber || roleCard.cardId))
+  const roleDef = roleCard
+    ? findCardByNumberOrId(roleCard.cardNumber || roleCard.cardId)
+    : undefined;
+  const roleStats =
+    roleCard &&
+    slotCardKind === 'ROLE' &&
+    (roleCard.effectivePP !== undefined || roleDef?.basePP !== undefined)
+      ? getDisplayStats(roleCard, roleDef)
       : null;
+  const transformedStats =
+    roleStats && isTransformed ? roleStats : null;
 
   const handleActivateButtonClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -243,7 +274,14 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           {...(isOpponent && slotCardKind === 'ROLE' && isLegalAttackTarget ? { 'data-opponent-role-id': roleCard.instanceId } : {})}
           draggable={!isOpponent && ((slotCardKind === 'ROLE' && canAttack) || (slotCardKind === 'STANDALONE_EQUIPMENT' && canEquipStandalone))}
           onDragStart={handleCardDragStart}
-          className="relative w-full h-full flex items-center justify-center"
+          onDragEnd={handleCardDragEnd}
+          className={`relative w-full h-full flex items-center justify-center ${
+            roleCard.isFrozen ? 'slot-frozen-frost' : ''
+          } ${
+            roleCard.underneathCardIds && roleCard.underneathCardIds.length > 0
+              ? 'slot-underneath-stack'
+              : ''
+          } ${equipCount > 0 ? 'slot-equip-edge' : ''}`}
         >
           <CardView
             card={roleCard}
@@ -290,13 +328,45 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
             </button>
           )}
 
-          {/* 底边统一非叠压状态栏：协战 -> 变身角色/辅助机/独立装备 -> 装备/装备×N */}
-          {(roleCard.partnerCardId ||
+          {/* 底边统一非叠压状态胶囊：实时 PP/DP + 协战 + 变身 + 装备 */}
+          {(roleStats ||
+            roleCard.partnerCardId ||
             (slotCardKind === 'ROLE' && isTransformed && transformedStats) ||
             slotCardKind === 'ASSIST' ||
             slotCardKind === 'STANDALONE_EQUIPMENT' ||
             equipCount > 0) && (
             <div className="absolute -bottom-1.5 inset-x-0.5 z-20 flex items-center justify-center gap-0.5 flex-wrap pointer-events-none">
+              {roleStats && !isTransformed && (
+                <div
+                  className="bg-ink-950/95 border border-line-strong px-1.5 py-px flex items-center gap-1 text-hud font-num tabular-nums font-bold whitespace-nowrap"
+                  title={
+                    roleStats.ppBonus !== 0 || roleStats.dpBonus !== 0
+                      ? `PP ${roleStats.pp} (${formatBonus(roleStats.ppBonus)}) / DP ${roleStats.dp}`
+                      : `PP ${roleStats.pp} / DP ${roleStats.dp}`
+                  }
+                >
+                  <span
+                    className={
+                      roleStats.ppBonus > 0
+                        ? 'text-teal-400'
+                        : roleStats.ppBonus < 0
+                          ? 'text-crimson-400'
+                          : 'text-fg'
+                    }
+                  >
+                    {roleStats.pp}
+                    {roleStats.ppBonus > 0 ? '▲' : roleStats.ppBonus < 0 ? '▼' : ''}
+                  </span>
+                  <span className="text-fg-disabled">/</span>
+                  <span
+                    className={
+                      roleStats.dpBonus < 0 ? 'text-crimson-400' : 'text-gold-300'
+                    }
+                  >
+                    {roleStats.dp}
+                  </span>
+                </div>
+              )}
               {roleCard.partnerCardId && (
                 <div className="bg-ink-950/95 border border-teal-400/70 text-teal-400 text-hud px-1.5 py-px font-sans font-semibold whitespace-nowrap">
                   协战
@@ -328,6 +398,32 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                   <span>{equipCount > 1 ? `装备×${equipCount}` : '装备'}</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* 拖拽/目标引导提示条 */}
+          {dropHint && dropHint.kind !== 'NONE' && dropHint.label && (
+            <div
+              className={`absolute inset-x-1 top-1/2 -translate-y-1/2 z-30 px-1.5 py-0.5 border text-center text-hud font-sans font-semibold pointer-events-none ${
+                dropHint.tone === 'crimson'
+                  ? 'bg-ink-950/95 border-crimson-500 text-crimson-400'
+                  : dropHint.tone === 'gold'
+                    ? 'bg-ink-950/95 border-gold-300 text-gold-300'
+                    : dropHint.tone === 'teal'
+                      ? 'bg-ink-950/95 border-teal-400 text-teal-400'
+                      : 'bg-ink-950/95 border-line text-fg-muted'
+              }`}
+            >
+              {dropHint.label}
+            </div>
+          )}
+
+          {unblockableReason && (
+            <div
+              className="absolute bottom-5 inset-x-1 z-30 px-1 py-px bg-ink-950/95 border border-crimson-500/60 text-crimson-400 text-hud text-center truncate pointer-events-none"
+              title={unblockableReason}
+            >
+              {unblockableReason}
             </div>
           )}
 
@@ -484,10 +580,16 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           <span className="text-caption font-num tabular-nums font-medium text-fg-muted mt-0.5">
             0{slotIndex + 1}
           </span>
-          {isPlayTargetable && (
-            <span className="text-hud font-sans font-medium text-teal-400 mt-1 px-1.5 py-px border border-teal-400/40 bg-teal-400/10">
-              可部署
+          {dropHint && dropHint.kind !== 'NONE' && dropHint.label ? (
+            <span className="text-hud font-sans font-medium text-teal-400 mt-1 px-1.5 py-px border border-teal-400/50 bg-teal-400/15 text-center">
+              {dropHint.label}
             </span>
+          ) : (
+            isPlayTargetable && (
+              <span className="text-hud font-sans font-medium text-teal-400 mt-1 px-1.5 py-px border border-teal-400/40 bg-teal-400/10">
+                可部署
+              </span>
+            )
           )}
         </div>
       )}

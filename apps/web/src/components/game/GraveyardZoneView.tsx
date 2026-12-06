@@ -37,7 +37,7 @@ export const GraveyardZoneView: React.FC<GraveyardZoneViewProps> = React.memo(({
       }}
       aria-label={`检视${label} (${count}张)`}
       title={`点击检视${label} (${count}张)`}
-      className="group relative flex flex-col items-center justify-center p-1.5 border border-dashed border-line-strong bg-ink-900/80 hover:border-teal-400 transition-colors duration-fast cursor-pointer w-24 sm:w-28 shrink-0 select-none"
+      className="group relative flex flex-col items-center justify-center p-1.5 border border-dashed border-line-strong bg-ink-900/80 hover:border-teal-400 transition-colors duration-fast cursor-pointer w-full select-none"
     >
       <HudBrackets color="steel" size="sm" interactive />
 
@@ -46,7 +46,7 @@ export const GraveyardZoneView: React.FC<GraveyardZoneViewProps> = React.memo(({
         <span>{label}</span>
       </div>
 
-      <div className="relative w-14 sm:w-16 aspect-[63/88] rounded-card overflow-hidden border border-line bg-ink-950 flex items-center justify-center">
+      <div className="relative w-14 sm:w-16 aspect-card rounded-card overflow-hidden border border-line bg-ink-950 flex items-center justify-center">
         {topDef?.imageUrl ? (
           <img
             src={getCardThumbnailUrl(topDef.imageUrl, topDef.cardNumber)}

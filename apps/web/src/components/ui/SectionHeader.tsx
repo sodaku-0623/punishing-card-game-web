@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/cn';
+import { HudStripes } from './hud/HudStripes';
 
 export interface SectionHeaderProps {
   title: string;
@@ -31,14 +32,19 @@ export function SectionHeader({
     return (
       <div
         className={cn(
-          'relative overflow-hidden border border-line bg-steel-grid px-6 py-6',
+          'relative overflow-hidden border border-line bg-steel-grid shadow-inset-top px-6 py-5',
           className,
         )}
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 bottom-0 w-1 bg-crimson-500"
+        />
+        <HudStripes className="hidden sm:block absolute top-3 right-4 opacity-50" />
         {watermark && (
           <span
             aria-hidden="true"
-            className="pointer-events-none select-none absolute -right-4 -bottom-4 font-display font-bold uppercase text-fg/[0.04] pgr-watermark"
+            className="pointer-events-none select-none absolute -right-4 -bottom-4 font-display font-bold uppercase text-fg/5 pgr-watermark"
           >
             {watermark}
           </span>
@@ -72,7 +78,7 @@ export function SectionHeader({
         {watermark && (
           <span
             aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 font-display font-bold uppercase text-fg/[0.04] pgr-watermark overflow-hidden whitespace-nowrap"
+            className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 font-display font-bold uppercase text-fg/5 pgr-watermark overflow-hidden whitespace-nowrap"
           >
             {watermark}
           </span>
@@ -114,10 +120,22 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        'relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-4',
+        'relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-4 overflow-hidden',
         className,
       )}
     >
+      {watermark && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute right-2 -bottom-3 font-display font-bold uppercase text-fg/5 pgr-watermark whitespace-nowrap"
+        >
+          {watermark}
+        </span>
+      )}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-12 bg-crimson-500"
+      />
       <div className="relative z-10 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span aria-hidden="true" className="h-3.5 w-0.5 bg-crimson-500" />
@@ -128,7 +146,7 @@ export function SectionHeader({
           )}
           {pageLabel && (
             <>
-              <span aria-hidden="true" className="text-fg-disabled text-hud">/</span>
+              <span aria-hidden="true" className="text-fg-disabled text-hud">{'//'}</span>
               <span className="font-num text-hud text-fg-muted">{pageLabel}</span>
             </>
           )}

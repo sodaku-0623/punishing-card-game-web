@@ -35,12 +35,16 @@ import {
   LayoutGrid,
   List,
   X,
+  SlidersHorizontal,
+  ChevronUp,
+  ChevronDown,
+  ArrowUpDown,
 } from 'lucide-react';
 import { CardDetailPanel } from '@/components/game/CardDetailPanel';
 import { CardDetailModal } from '@/components/game/CardDetailModal';
 import { useLongPress } from '@/hooks/useLongPress';
 import { getCardThumbnailUrl, getCardFullImageUrl, handleThumbnailError } from '@/lib/card-image';
-import { Button, Badge, HudBrackets } from '@/components/ui';
+import { Button, Badge, Select, HudBrackets } from '@/components/ui';
 
 interface DeckEntry {
   cardId: string;
@@ -52,6 +56,8 @@ interface DeckEntry {
   variantBadge?: string;
   variantStar?: number;
 }
+
+const POOL_BATCH_SIZE = 60;
 
 function CardFallback({ card }: { card: CardData }) {
   const attr = getAttributeDisplay(card.attribute, card.attributeName);
@@ -117,16 +123,17 @@ function DeckCardGridItem({
   });
 
   const isFoil = card.variantStar > 0;
+  const inDeck = inDeckCountForThisVariant > 0;
 
   return (
     <div
       {...handlers}
-      className={`group relative aspect-[63/88] w-full rounded-card overflow-hidden border transition-all duration-fast ease-enter cursor-pointer select-none bg-ink-950 ${
+      className={`group relative aspect-card w-full rounded-card overflow-hidden border transition-all duration-fast ease-enter cursor-pointer select-none bg-ink-950 ${
         isSelected
           ? 'border-fg'
           : isMax
-            ? 'border-gold-300/60'
-            : inDeckCountForThisVariant > 0
+            ? 'border-line-gold'
+            : inDeck
               ? 'border-teal-400'
               : 'border-line hover:border-line-strong hover:-translate-y-0.5'
       }`}
@@ -138,8 +145,8 @@ function DeckCardGridItem({
         <img
           src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
           alt={card.name}
-          className={`w-full h-full object-fill block transition-transform duration-base ease-enter group-hover:scale-[1.03] ${
-            isMax ? 'brightness-[0.65]' : ''
+          className={`w-full h-full object-cover block transition-transform duration-base ease-enter group-hover:scale-105 ${
+            isMax ? 'brightness-75' : ''
           }`}
           loading="lazy"
           onError={(e) => {
@@ -151,15 +158,15 @@ function DeckCardGridItem({
       )}
 
       {/* 已投入底部 2px teal 指示条 (design-spec 6) */}
-      {inDeckCountForThisVariant > 0 && (
+      {inDeck && (
         <span aria-hidden="true" className="absolute bottom-0 inset-x-0 h-0.5 bg-teal-400 z-20" />
       )}
 
       {/* 左上角形态徽章 */}
       <div
-        className={`absolute top-2 left-2 z-20 px-1.5 h-5 border backdrop-blur-md font-num text-hud inline-flex items-center gap-1 ${
+        className={`absolute top-1.5 left-1.5 z-20 px-1.5 h-5 border backdrop-blur-md font-num text-hud inline-flex items-center gap-1 ${
           isFoil
-            ? 'bg-ink-950/90 border-gold-300/70 text-gold-300 font-semibold'
+            ? 'bg-ink-950/90 border-line-gold text-gold-300 font-semibold'
             : 'bg-ink-950/85 border-line text-fg-secondary'
         }`}
       >
@@ -170,35 +177,39 @@ function DeckCardGridItem({
       {/* 右上角投入张数角标 */}
       {totalCountForCardNumber > 0 && (
         <div
-          className={`absolute top-2 right-2 px-1.5 h-5 backdrop-blur-md border font-num tabular-nums text-hud font-semibold inline-flex items-center gap-1 z-20 ${
+          className={`absolute top-1.5 right-1.5 px-1.5 h-5 backdrop-blur-md border font-num tabular-nums text-hud font-semibold inline-flex items-center gap-1 z-20 ${
             isMax
               ? 'bg-ink-950/95 border-gold-300 text-gold-300'
               : 'bg-ink-950/90 border-teal-400 text-teal-400'
           }`}
         >
-          {inDeckCountForThisVariant > 0 && (
+          {inDeck && (
             <>
-              <span className="text-fg">{inDeckCountForThisVariant}</span>
-              <span className="text-fg-disabled">/</span>
+              <span className="text-fg">x{inDeckCountForThisVariant}</span>
+              <span className="text-fg-disabled">·</span>
             </>
           )}
-          <span>同号 {totalCountForCardNumber}/4</span>
+          <span>{totalCountForCardNumber}/4</span>
         </div>
       )}
 
       {/* 达 4 张上限标识 */}
       {isMax && (
-        <div className="absolute inset-0 bg-ink-950/45 flex items-center justify-center pointer-events-none z-20">
-          <span className="px-3 py-1 bg-ink-950/95 border border-gold-300 text-gold-300 font-num text-caption font-bold tracking-wider">
+        <div className="absolute inset-0 bg-ink-950/40 flex items-center justify-center pointer-events-none z-10">
+          <span className="px-2.5 py-0.5 bg-ink-950/95 border border-line-gold text-gold-300 font-num text-hud font-bold tracking-wider">
             MAX 4/4
           </span>
         </div>
       )}
 
-      {/* 悬浮快捷加减与放大 */}
-      <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-ink-950 via-ink-950/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-fast flex items-center justify-between gap-2 z-30">
-        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-          {inDeckCountForThisVariant > 0 && (
+      {/* 底部快捷加减条：已投入卡牌半常驻可点，未投入卡牌悬停/聚焦显露，兼容触屏与桌面端 */}
+      <div
+        className={`absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-ink-950 via-ink-950/90 to-transparent transition-opacity duration-fast flex items-center justify-between gap-1.5 z-30 ${
+          inDeck ? 'opacity-95' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+        }`}
+      >
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {inDeck && (
             <button
               type="button"
               onClick={onRemove}
@@ -212,7 +223,7 @@ function DeckCardGridItem({
             type="button"
             onClick={onAdd}
             disabled={isMax}
-            className={`h-7 px-2.5 font-medium text-caption inline-flex items-center gap-1 transition-colors cursor-pointer ${
+            className={`h-7 px-2 font-medium text-caption inline-flex items-center gap-1 transition-colors cursor-pointer ${
               isMax
                 ? 'bg-ink-600 text-fg-disabled cursor-not-allowed'
                 : 'bg-crimson-500 text-fg hover:bg-crimson-hover clip-corner-sm'
@@ -274,16 +285,16 @@ function DeckCardListItem({
         isSelected
           ? 'border-fg bg-ink-800 border-l-2 border-l-crimson-500'
           : inDeckCountForThisVariant > 0
-            ? 'border-teal-400/60 bg-ink-850'
+            ? 'border-line-teal bg-ink-850'
             : 'border-line bg-ink-850 hover:border-line-strong hover:bg-ink-800'
       }`}
     >
-      <div className="w-20 aspect-[63/88] rounded-card overflow-hidden border border-line shrink-0 bg-ink-950 relative">
+      <div className="w-20 aspect-card rounded-card overflow-hidden border border-line shrink-0 bg-ink-950 relative">
         {card.imageUrl ? (
           <img
             src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
             alt={card.name}
-            className="w-full h-full object-fill block"
+            className="w-full h-full object-cover block"
             loading="lazy"
             onError={(e) => {
               handleThumbnailError(e, card.imageUrl || `/cards/${card.cardNumber}.png`);
@@ -397,42 +408,45 @@ function DeckEntryListItem({
   return (
     <div
       {...handlers}
-      className={`flex items-center justify-between px-2.5 py-2 border transition-colors duration-fast cursor-pointer ${
+      className={`relative overflow-hidden flex items-center justify-between px-2.5 py-1.5 border transition-colors duration-fast cursor-pointer ${
         isSelected
-          ? 'border-line-strong border-l-2 border-l-crimson-500 bg-ink-700'
+          ? 'border-line-strong border-l-2 border-l-crimson-500 bg-ink-750'
           : 'border-line bg-ink-850 hover:bg-ink-800'
       }`}
     >
-      <div className="flex items-center gap-2.5 overflow-hidden flex-1 mr-2">
-        <div className="w-8 aspect-[63/88] rounded-card border border-line overflow-hidden shrink-0 bg-ink-950 flex items-center justify-center">
-          {currentImg ? (
-            <img
-              src={getCardThumbnailUrl(currentImg, entry.cardNumber)}
-              alt=""
-              className="w-full h-full object-fill block"
-              loading="lazy"
-              onError={(e) => {
-                handleThumbnailError(e, currentImg);
-              }}
-            />
-          ) : (
-            <span className="font-num text-hud text-gold-300 font-bold">{card.cost}</span>
-          )}
+      {/* 右侧淡出卡图横条纹理 */}
+      {currentImg && (
+        <div aria-hidden="true" className="pointer-events-none absolute right-14 top-0 bottom-0 w-24 opacity-20 overflow-hidden">
+          <img
+            src={getCardThumbnailUrl(currentImg, entry.cardNumber)}
+            alt=""
+            className="w-full h-full object-cover object-top"
+            onError={(e) => handleThumbnailError(e, currentImg)}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink-850 via-ink-850/40 to-ink-850" />
         </div>
+      )}
+
+      <div className="relative z-10 flex items-center gap-2 overflow-hidden flex-1 mr-2">
+        <span className="h-6 w-6 shrink-0 bg-ink-950 border border-line-gold font-num tabular-nums text-caption font-bold text-gold-300 inline-flex items-center justify-center">
+          {card.signalOrb ? '球' : card.cost}
+        </span>
 
         <div className="min-w-0 flex-1">
-          <div className="text-caption font-semibold text-fg truncate">
-            {entry.name || card.name}
+          <div className="flex items-center gap-1.5">
+            <span className="text-caption font-semibold text-fg truncate">
+              {entry.name || card.name}
+            </span>
+            {isFoil && <Sparkles className="w-3 h-3 text-gold-300 shrink-0" />}
           </div>
-          <div className="flex items-center gap-1.5 text-hud text-fg-muted mt-0.5 font-num">
+          <div className="flex items-center gap-1.5 text-hud text-fg-muted font-num">
             <span>{entry.cardNumber || card.cardNumber}</span>
             <span className={isFoil ? 'text-gold-300' : 'text-fg-disabled'}>{badge}</span>
-            <span className="text-gold-300">{card.cost}费</span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+      <div className="relative z-10 flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center bg-ink-950 border border-line">
           <button
             type="button"
@@ -485,15 +499,13 @@ const KIND_OPTIONS = [
   { id: '普通战术牌', label: '普通战术' },
   { id: '瞬时战术牌', label: '瞬时战术' },
   { id: '装备牌', label: '装备牌' },
-  { id: '辅助机牌', label: '辅助机' },
+  { id: '辅助机牌', label: '辅助机牌' },
   { id: '道具牌', label: '道具牌' },
-  { id: '普通', label: '普通' },
-  { id: '装备', label: '装备' },
-  { id: '辅助机', label: '辅助机' },
-  { id: '协战', label: '协战' },
+  { id: '普通', label: '普通角色' },
+  { id: '协战', label: '协战角色' },
 ];
 const ATTR_OPTIONS = [
-  { id: 'ALL', label: '全属性' },
+  { id: 'ALL', label: '全部' },
   { id: '物理', label: '物理' },
   { id: '暗', label: '暗' },
   { id: '火', label: '火' },
@@ -520,6 +532,12 @@ export default function DeckBuilderEditorPage() {
   const [selectedKind, setSelectedKind] = useState<string>('ALL');
   const [selectedAttr, setSelectedAttr] = useState<string>('ALL');
   const [selectedCost, setSelectedCost] = useState<string>('ALL');
+
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+  const [visiblePoolCount, setVisiblePoolCount] = useState(POOL_BATCH_SIZE);
+  const [deckSortBy, setDeckSortBy] = useState<'COST_ASC' | 'TYPE_GROUP'>('COST_ASC');
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [errorsExpanded, setErrorsExpanded] = useState(false);
 
   const [viewMode, setViewMode] = useState<'GRID' | 'LIST'>('GRID');
   const [mobileTab, setMobileTab] = useState<'POOL' | 'DECK'>('POOL');
@@ -568,6 +586,11 @@ export default function DeckBuilderEditorPage() {
       }
     }
   }, [deckId]);
+
+  // 筛选条件改变时重置分批加载游标
+  useEffect(() => {
+    setVisiblePoolCount(POOL_BATCH_SIZE);
+  }, [searchQuery, selectedPackage, selectedRarity, selectedVariant, selectedKind, selectedAttr, selectedCost]);
 
   const cardMap = useMemo(() => {
     const map = new Map<string, CardVariantEntry | CardData>();
@@ -703,6 +726,11 @@ export default function DeckBuilderEditorPage() {
     selectedCost,
   ]);
 
+  const displayedPoolCards = useMemo(
+    () => filteredCards.slice(0, visiblePoolCount),
+    [filteredCards, visiblePoolCount],
+  );
+
   const validationResult: DeckValidationResult = useMemo(() => {
     const inputs: DeckCardInput[] = [];
     for (const entry of deckEntries) {
@@ -724,29 +752,74 @@ export default function DeckBuilderEditorPage() {
     return validateDeck(inputs);
   }, [deckEntries, cardMap]);
 
-  const costCurve = useMemo(() => {
+  const { costCurve, maxCurveCount, typeBreakdown } = useMemo(() => {
     const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+    let roleCount = 0;
+    let tacticsCount = 0;
+    let itemCount = 0;
+    let orbCount = 0;
+
     for (const entry of deckEntries) {
       const card =
         cardMap.get(entry.variantKey || '') ||
         cardMap.get(entry.cardId) ||
-        (entry.imageUrl ? cardMap.get(entry.imageUrl) : undefined);
-      if (card && !card.signalOrb) {
+        (entry.imageUrl ? cardMap.get(entry.imageUrl) : undefined) ||
+        (entry.cardNumber ? cardMap.get(entry.cardNumber) : undefined);
+      if (!card) continue;
+      if (card.signalOrb) {
+        orbCount += entry.count;
+      } else {
         const idx = Math.min(card.cost ?? 0, 7);
         counts[idx] = (counts[idx] || 0) + entry.count;
+        if (card.cardType === CardType.ROLE) roleCount += entry.count;
+        else if (card.cardType === CardType.TACTICS) tacticsCount += entry.count;
+        else itemCount += entry.count;
       }
     }
-    return counts;
+    return {
+      costCurve: counts,
+      maxCurveCount: Math.max(1, ...counts),
+      typeBreakdown: { roleCount, tacticsCount, itemCount, orbCount },
+    };
   }, [deckEntries, cardMap]);
+
+  const sortedDeckEntries = useMemo(() => {
+    const resolveCard = (entry: DeckEntry) =>
+      cardMap.get(entry.variantKey || '') ||
+      cardMap.get(entry.cardId) ||
+      (entry.imageUrl ? cardMap.get(entry.imageUrl) : undefined) ||
+      (entry.cardNumber ? cardMap.get(entry.cardNumber) : undefined);
+
+    const typeOrder = (card?: CardData | CardVariantEntry) => {
+      if (!card) return 9;
+      if (card.signalOrb) return 4;
+      if (card.cardType === CardType.ROLE) return 1;
+      if (card.cardType === CardType.EQUIPMENT || card.cardType === CardType.ASSIST) return 2;
+      if (card.cardType === CardType.TACTICS) return 3;
+      return 5;
+    };
+
+    return deckEntries
+      .map((entry, originalIdx) => ({ entry, card: resolveCard(entry), originalIdx }))
+      .filter((x): x is { entry: DeckEntry; card: CardData | CardVariantEntry; originalIdx: number } => Boolean(x.card))
+      .sort((a, b) => {
+        if (deckSortBy === 'TYPE_GROUP') {
+          const td = typeOrder(a.card) - typeOrder(b.card);
+          if (td !== 0) return td;
+        } else {
+          const orbDiff = (a.card.signalOrb ? 1 : 0) - (b.card.signalOrb ? 1 : 0);
+          if (orbDiff !== 0) return orbDiff;
+        }
+        const cd = (a.card.cost ?? 0) - (b.card.cost ?? 0);
+        if (cd !== 0) return cd;
+        return a.card.cardNumber.localeCompare(b.card.cardNumber);
+      });
+  }, [deckEntries, cardMap, deckSortBy]);
 
   const activeCardForPanel: CardData | CardVariantEntry | null =
     selectedCardForDetail ||
     inspectedCard ||
-    (deckEntries[0]
-      ? cardMap.get(deckEntries[0].variantKey || '') ||
-        cardMap.get(deckEntries[0].cardId) ||
-        (deckEntries[0].imageUrl ? cardMap.get(deckEntries[0].imageUrl) : null)
-      : null) ||
+    (sortedDeckEntries[0]?.card ?? null) ||
     filteredCards[0] ||
     null;
 
@@ -886,24 +959,27 @@ export default function DeckBuilderEditorPage() {
     }
   }
 
+  const advancedFilterCount =
+    (selectedRarity !== 'ALL' ? 1 : 0) +
+    (selectedVariant !== 'ALL' ? 1 : 0) +
+    (selectedCost !== 'ALL' ? 1 : 0);
+
   const hasFilters =
     Boolean(searchQuery) ||
     selectedPackage !== 'ALL' ||
-    selectedRarity !== 'ALL' ||
-    selectedVariant !== 'ALL' ||
     selectedKind !== 'ALL' ||
     selectedAttr !== 'ALL' ||
-    selectedCost !== 'ALL';
+    advancedFilterCount > 0;
 
   const miniChip = (active: boolean) =>
-    `h-6 px-2 text-hud transition-colors cursor-pointer ${
+    `h-6 px-2 text-hud transition-colors cursor-pointer whitespace-nowrap ${
       active
         ? 'bg-crimson-500 text-fg font-semibold'
         : 'text-fg-muted hover:text-fg'
     }`;
 
   return (
-    <div className="min-h-screen h-screen bg-ink-950 text-fg flex flex-col overflow-hidden">
+    <div className="min-h-screen h-dvh bg-ink-950 text-fg flex flex-col overflow-hidden">
       {/* 顶部 56px 构筑工作台栏 */}
       <header className="h-14 px-4 md:px-6 border-b border-line bg-ink-900 flex items-center justify-between gap-3 shrink-0 z-sticky">
         <div className="flex items-center gap-3 min-w-0">
@@ -975,25 +1051,25 @@ export default function DeckBuilderEditorPage() {
       </header>
 
       {/* 主体左右工作区 */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* ================= 左侧卡池浏览区 (钢蓝微网格) ================= */}
+      <div className="flex-1 flex overflow-hidden min-h-0">
+        {/* ================= 左侧卡池浏览区 (深沉钢蓝微网格) ================= */}
         <div
-          className={`flex-1 flex-col border-r border-line bg-steel-grid overflow-hidden ${
+          className={`flex-1 flex-col border-r border-line bg-steel-grid overflow-hidden min-w-0 ${
             mobileTab === 'POOL' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          {/* 筛选工具条 */}
-          <div className="p-3 border-b border-line bg-ink-900/95 space-y-2.5 shrink-0">
+          {/* 精简筛选工具条 */}
+          <div className="p-3 border-b border-line bg-ink-900/95 space-y-2 shrink-0">
             <div className="flex gap-2 items-center flex-wrap">
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative flex-1 min-w-48">
                 <Search className="w-4 h-4 text-fg-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   aria-label="搜索卡池"
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索卡号、异画编号、角色名、特征词条..."
-                  className="w-full h-8 pl-9 pr-8 bg-ink-800 border border-line text-fg text-caption focus:border-teal-400 focus:outline-none"
+                  placeholder="搜索卡号、角色名、特征词条..."
+                  className="w-full h-9 pl-9 pr-8 bg-ink-800 border border-line text-fg text-caption focus:border-teal-400 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
@@ -1007,24 +1083,52 @@ export default function DeckBuilderEditorPage() {
                 )}
               </div>
 
-              <select
-                value={selectedPackage}
-                aria-label="筛选卡包"
-                onChange={(e) => setSelectedPackage(e.target.value)}
-                className="h-8 bg-ink-800 border border-line text-fg text-caption px-2.5 focus:border-teal-400 focus:outline-none"
+              <div className="w-44 shrink-0">
+                <Select
+                  value={selectedPackage}
+                  aria-label="筛选卡包"
+                  onChange={(e) => setSelectedPackage(e.target.value)}
+                >
+                  {PACKAGE_OPTIONS.map((pkg) => (
+                    <option key={pkg.id} value={pkg.id} className="bg-ink-900">
+                      {pkg.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="w-36 shrink-0">
+                <Select
+                  value={selectedKind}
+                  aria-label="筛选种类"
+                  onChange={(e) => setSelectedKind(e.target.value)}
+                >
+                  {KIND_OPTIONS.map((k) => (
+                    <option key={k.id} value={k.id} className="bg-ink-900">
+                      {k.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <Button
+                variant={advancedFiltersOpen || advancedFilterCount > 0 ? 'teal' : 'secondary'}
+                size="md"
+                onClick={() => setAdvancedFiltersOpen((v) => !v)}
               >
-                {PACKAGE_OPTIONS.map((pkg) => (
-                  <option key={pkg.id} value={pkg.id} className="bg-ink-900">
-                    {pkg.label}
-                  </option>
-                ))}
-              </select>
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>筛选</span>
+                {advancedFilterCount > 0 && (
+                  <span className="font-num text-hud font-bold">({advancedFilterCount})</span>
+                )}
+              </Button>
 
               <div className="inline-flex border border-line bg-ink-950">
                 <button
                   type="button"
                   onClick={() => setViewMode('GRID')}
-                  className={`h-8 px-2.5 inline-flex items-center gap-1 text-caption transition-colors cursor-pointer ${
+                  aria-label="卡图网格视图"
+                  className={`h-9 px-2.5 inline-flex items-center gap-1 text-caption transition-colors cursor-pointer ${
                     viewMode === 'GRID' ? 'bg-crimson-500 text-fg' : 'text-fg-muted hover:text-fg'
                   }`}
                 >
@@ -1034,7 +1138,8 @@ export default function DeckBuilderEditorPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode('LIST')}
-                  className={`h-8 px-2.5 inline-flex items-center gap-1 text-caption transition-colors cursor-pointer ${
+                  aria-label="清单视图"
+                  className={`h-9 px-2.5 inline-flex items-center gap-1 text-caption transition-colors cursor-pointer ${
                     viewMode === 'LIST' ? 'bg-crimson-500 text-fg' : 'text-fg-muted hover:text-fg'
                   }`}
                 >
@@ -1043,54 +1148,15 @@ export default function DeckBuilderEditorPage() {
                 </button>
               </div>
 
-              <span className="font-num tabular-nums text-caption text-fg-muted">
+              <span className="font-num tabular-nums text-caption text-fg-muted ml-auto">
                 <strong className="text-fg">{filteredCards.length}</strong> 张
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <div className="inline-flex items-center bg-ink-950 border border-line">
-                <span className="px-2 text-hud text-fg-muted">稀有度</span>
-                {RARITY_OPTIONS.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setSelectedRarity(r)}
-                    className={`${miniChip(selectedRarity === r)} font-num`}
-                  >
-                    {r === 'ALL' ? '全' : r}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex items-center bg-ink-950 border border-line">
-                <span className="px-2 text-hud text-gold-300">异画</span>
-                {VARIANT_OPTIONS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setSelectedVariant(v)}
-                    className={`${miniChip(selectedVariant === v)} font-num`}
-                  >
-                    {v === 'ALL' ? '全' : v}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={selectedKind}
-                aria-label="筛选种类"
-                onChange={(e) => setSelectedKind(e.target.value)}
-                className="h-6 bg-ink-950 border border-line text-fg text-hud px-2 focus:border-teal-400 focus:outline-none"
-              >
-                {KIND_OPTIONS.map((k) => (
-                  <option key={k.id} value={k.id} className="bg-ink-900">
-                    {k.label}
-                  </option>
-                ))}
-              </select>
-
-              <div className="inline-flex items-center bg-ink-950 border border-line">
+            {/* 常驻快捷属性条 */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex flex-wrap items-center bg-ink-950 border border-line">
+                <span className="px-2 text-hud text-fg-muted">属性</span>
                 {ATTR_OPTIONS.map((a) => (
                   <button
                     key={a.id}
@@ -1099,20 +1165,6 @@ export default function DeckBuilderEditorPage() {
                     className={miniChip(selectedAttr === a.id)}
                   >
                     {a.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex items-center bg-ink-950 border border-line">
-                <span className="px-2 text-hud text-fg-muted">费</span>
-                {COST_OPTIONS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setSelectedCost(c)}
-                    className={`${miniChip(selectedCost === c)} font-num`}
-                  >
-                    {c === 'ALL' ? '全' : c}
                   </button>
                 ))}
               </div>
@@ -1129,19 +1181,66 @@ export default function DeckBuilderEditorPage() {
                     setSelectedAttr('ALL');
                     setSelectedCost('ALL');
                   }}
-                  className="h-6 px-2 border border-crimson-500/60 text-hud text-crimson-400 hover:bg-crimson-700/20 cursor-pointer"
+                  className="h-6 px-2 border border-line-crimson text-hud text-crimson-400 hover:bg-crimson-900/50 cursor-pointer"
                 >
-                  重置
+                  重置全部筛选
                 </button>
               )}
             </div>
+
+            {/* 按需展开高级筛选（稀有度 / 异画 / 费用） */}
+            {advancedFiltersOpen && (
+              <div className="flex flex-wrap gap-1.5 items-center pt-1.5 border-t border-line animate-in fade-in duration-fast">
+                <div className="inline-flex items-center bg-ink-950 border border-line">
+                  <span className="px-2 text-hud text-fg-muted">稀有度</span>
+                  {RARITY_OPTIONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setSelectedRarity(r)}
+                      className={`${miniChip(selectedRarity === r)} font-num`}
+                    >
+                      {r === 'ALL' ? '全' : r}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex items-center bg-ink-950 border border-line">
+                  <span className="px-2 text-hud text-gold-300">异画</span>
+                  {VARIANT_OPTIONS.map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setSelectedVariant(v)}
+                      className={`${miniChip(selectedVariant === v)} font-num`}
+                    >
+                      {v === 'ALL' ? '全' : v}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex flex-wrap items-center bg-ink-950 border border-line">
+                  <span className="px-2 text-hud text-fg-muted">费</span>
+                  {COST_OPTIONS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setSelectedCost(c)}
+                      className={`${miniChip(selectedCost === c)} font-num`}
+                    >
+                      {c === 'ALL' ? '全' : c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 卡池内容滚动区 */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5 bg-ink-950/65">
+          <div className="flex-1 overflow-y-auto p-4 bg-ink-950/65">
             {viewMode === 'GRID' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                {filteredCards.map((card) => {
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-5 gap-3.5">
+                {displayedPoolCards.map((card) => {
                   const coreNum = extractCoreCardNumber(card.cardNumber);
                   const totalCount = cardNumberTotalCounts.get(coreNum) || 0;
                   const inDeckCount =
@@ -1173,7 +1272,7 @@ export default function DeckBuilderEditorPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredCards.map((card) => {
+                {displayedPoolCards.map((card) => {
                   const coreNum = extractCoreCardNumber(card.cardNumber);
                   const totalCount = cardNumberTotalCounts.get(coreNum) || 0;
                   const inDeckCount =
@@ -1204,111 +1303,201 @@ export default function DeckBuilderEditorPage() {
                 })}
               </div>
             )}
+
+            {visiblePoolCount < filteredCards.length && (
+              <div className="mt-5 flex justify-center">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setVisiblePoolCount((n) => n + POOL_BATCH_SIZE)}
+                >
+                  <span>
+                    加载更多卡牌（当前显示 {displayedPoolCards.length} / {filteredCards.length}）
+                  </span>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* ================= 右侧当前卡组编排与统计面板 ================= */}
         <aside
-          className={`w-full lg:w-[380px] xl:w-[430px] flex-col bg-ink-900 shrink-0 overflow-hidden ${
+          className={`w-full lg:w-96 xl:w-108 flex-col bg-ink-900 shrink-0 overflow-hidden min-h-0 ${
             mobileTab === 'DECK' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          {/* 5.1 规则状态与曲线 */}
-          <div className="p-4 border-b border-line bg-ink-950/70 space-y-3 shrink-0">
-            <div className="flex justify-between items-center">
+          {/* 5.1 紧凑战术仪表盘 */}
+          <div className="p-3 border-b border-line bg-ink-950/70 space-y-2.5 shrink-0">
+            <div className="flex justify-between items-center gap-2">
               <span className="font-display text-hud uppercase text-fg-muted">
-                RULE 5.1 // VALIDATOR
+                RULE 5.1 // ARCHITECT
               </span>
-              <Badge variant={validationResult.isValid ? 'teal' : 'crimson'}>
-                {validationResult.isValid ? '完全合规 LEGAL' : '构筑未完成'}
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-caption">
-              <div className="px-3 py-2 bg-ink-850 border border-line flex justify-between items-center">
-                <span className="text-fg-muted">总张数</span>
-                <span
-                  className={`font-num tabular-nums font-bold ${
-                    validationResult.totalCards === 50 ? 'text-teal-400' : 'text-crimson-400'
-                  }`}
-                >
-                  {validationResult.totalCards} / 50
-                </span>
-              </div>
-
-              <div className="px-3 py-2 bg-ink-850 border border-line flex justify-between items-center">
-                <span className="text-fg-muted">信号球</span>
-                <span className="font-num tabular-nums font-bold inline-flex items-center gap-1.5">
-                  <span className="text-orb-red">R{validationResult.redOrbCount}</span>
-                  <span className="text-orb-blue">B{validationResult.blueOrbCount}</span>
-                  <span className="text-orb-yellow">Y{validationResult.yellowOrbCount}</span>
-                </span>
+              <div className="flex items-center gap-2">
+                {!validationResult.isValid && validationResult.errors.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setErrorsExpanded((v) => !v)}
+                    className="text-hud text-crimson-400 hover:underline cursor-pointer"
+                  >
+                    {errorsExpanded ? '收起问题' : `${validationResult.errors.length} 项待调整`}
+                  </button>
+                )}
+                <Badge variant={validationResult.isValid ? 'teal' : 'crimson'}>
+                  {validationResult.isValid ? '合规 LEGAL' : `${validationResult.totalCards}/50`}
+                </Badge>
               </div>
             </div>
 
-            {/* 费用分布柱状图 */}
-            <div className="space-y-1">
-              <div className="font-display text-hud uppercase text-fg-muted flex justify-between">
-                <span>COST CURVE (0..7+)</span>
-              </div>
-              <div className="h-14 flex items-end gap-1 px-2 pt-2 pb-1 bg-ink-850 border border-line">
-                {costCurve.map((count, cost) => {
-                  const heightPercent = Math.min((count / 15) * 100, 100);
-                  return (
-                    <div
-                      key={cost}
-                      className="flex-1 flex flex-col items-center h-full justify-end"
-                      title={`${cost}费: ${count}张`}
-                    >
-                      <div
-                        style={{ height: `${heightPercent}%` }}
-                        className="w-full bg-teal-400/80 min-h-[2px] transition-all duration-base ease-enter"
-                      />
-                      <span className="font-num text-hud text-fg-muted mt-0.5">{cost}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {!validationResult.isValid && validationResult.errors.length > 0 && (
-              <div className="p-2.5 bg-crimson-700/20 border border-crimson-500/50 text-crimson-400 text-caption space-y-0.5 max-h-20 overflow-y-auto">
+            {errorsExpanded && !validationResult.isValid && validationResult.errors.length > 0 && (
+              <div className="p-2 bg-crimson-900/50 border border-line-crimson text-crimson-400 text-caption space-y-0.5 max-h-20 overflow-y-auto">
                 {validationResult.errors.map((err, i) => (
                   <div key={i}>· {err}</div>
                 ))}
               </div>
             )}
-          </div>
 
-          {/* 已投入卡单列表 */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-            <div className="flex justify-between items-center text-caption text-fg-muted pb-1.5 border-b border-line">
-              <span className="font-num">已投入卡单 ({deckEntries.length} 种)</span>
-              <button
-                type="button"
-                onClick={() => setDeckEntries([])}
-                className="text-fg-muted hover:text-crimson-400 transition-colors cursor-pointer"
-              >
-                清空卡单
-              </button>
+            {/* 张数与红蓝黄信号球独立三槽 */}
+            <div className="grid grid-cols-4 gap-1.5 text-caption">
+              <div className="px-2 py-1.5 bg-ink-850 border border-line flex flex-col justify-center">
+                <span className="text-hud text-fg-muted">总张数</span>
+                <span
+                  className={`font-num tabular-nums font-bold ${
+                    validationResult.totalCards === 50 ? 'text-teal-400' : 'text-crimson-400'
+                  }`}
+                >
+                  {validationResult.totalCards}/50
+                </span>
+              </div>
+              <div className="px-2 py-1.5 bg-ink-850 border border-line flex flex-col justify-center">
+                <span className="text-hud text-orb-red">红球 R</span>
+                <span className="font-num tabular-nums font-bold text-fg">
+                  {validationResult.redOrbCount}/4
+                </span>
+              </div>
+              <div className="px-2 py-1.5 bg-ink-850 border border-line flex flex-col justify-center">
+                <span className="text-hud text-orb-blue">蓝球 B</span>
+                <span className="font-num tabular-nums font-bold text-fg">
+                  {validationResult.blueOrbCount}/4
+                </span>
+              </div>
+              <div className="px-2 py-1.5 bg-ink-850 border border-line flex flex-col justify-center">
+                <span className="text-hud text-orb-yellow">黄球 Y</span>
+                <span className="font-num tabular-nums font-bold text-fg">
+                  {validationResult.yellowOrbCount}/4
+                </span>
+              </div>
             </div>
 
-            {deckEntries.map((entry, idx) => {
-              const card =
-                cardMap.get(entry.variantKey || '') ||
-                cardMap.get(entry.cardId) ||
-                (entry.imageUrl ? cardMap.get(entry.imageUrl) : undefined) ||
-                (entry.cardNumber ? cardMap.get(entry.cardNumber) : undefined);
-              if (!card) return null;
+            {/* 并排双微图表：动态归一化费用曲线 + 卡类分布 */}
+            <div className="grid grid-cols-12 gap-2">
+              <div className="col-span-7 bg-ink-850 border border-line px-2 pt-1.5 pb-1">
+                <div className="font-display text-hud uppercase text-fg-muted mb-1 flex justify-between">
+                  <span>COST CURVE</span>
+                  {selectedCost !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCost('ALL')}
+                      className="text-teal-400 hover:underline cursor-pointer"
+                    >
+                      清费({selectedCost})
+                    </button>
+                  )}
+                </div>
+                <div className="h-12 flex items-end gap-1">
+                  {costCurve.map((count, cost) => {
+                    const heightPercent = Math.round((count / maxCurveCount) * 100);
+                    const isCostSelected = selectedCost === String(cost);
+                    return (
+                      <button
+                        key={cost}
+                        type="button"
+                        onClick={() =>
+                          setSelectedCost(isCostSelected ? 'ALL' : String(cost))
+                        }
+                        className="flex-1 flex flex-col items-center h-full justify-end group/bar cursor-pointer"
+                        title={`点击筛选 ${cost} 费卡牌 (${count} 张)`}
+                      >
+                        <span className="font-num text-hud text-fg-secondary leading-none mb-0.5">
+                          {count > 0 ? count : ''}
+                        </span>
+                        <div
+                          style={{ height: `${Math.max(heightPercent, count > 0 ? 12 : 4)}%` }}
+                          className={`w-full min-h-0.5 transition-all duration-base ease-enter ${
+                            isCostSelected
+                              ? 'bg-crimson-500'
+                              : count > 0
+                                ? 'bg-teal-400/80 group-hover/bar:bg-teal-400'
+                                : 'bg-ink-700'
+                          }`}
+                        />
+                        <span className="font-num text-hud text-fg-muted mt-0.5 leading-none">
+                          {cost === 7 ? '7+' : cost}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
+              <div className="col-span-5 bg-ink-850 border border-line px-2.5 py-1.5 flex flex-col justify-between text-hud">
+                <span className="font-display uppercase text-fg-muted">COMPOSITION</span>
+                <div className="space-y-1 font-num tabular-nums">
+                  <div className="flex justify-between">
+                    <span className="text-teal-400">角色</span>
+                    <span className="text-fg font-semibold">{typeBreakdown.roleCount}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gold-300">道具</span>
+                    <span className="text-fg font-semibold">{typeBreakdown.itemCount}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-crimson-400">战术</span>
+                    <span className="text-fg font-semibold">{typeBreakdown.tacticsCount}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-steel-300">信号球</span>
+                    <span className="text-fg font-semibold">{typeBreakdown.orbCount}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 中间主卡单列表（65%+ 完整可滚动高度） */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-1.5 min-h-0">
+            <div className="flex justify-between items-center text-caption text-fg-muted pb-1.5 border-b border-line">
+              <span className="font-num">已投入 ({deckEntries.length} 种)</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeckSortBy((s) => (s === 'COST_ASC' ? 'TYPE_GROUP' : 'COST_ASC'))
+                  }
+                  className="inline-flex items-center gap-1 text-hud text-fg-secondary hover:text-fg cursor-pointer"
+                >
+                  <ArrowUpDown className="w-3 h-3" />
+                  <span>{deckSortBy === 'COST_ASC' ? '按费用' : '按卡类'}</span>
+                </button>
+                <span className="text-line">|</span>
+                <button
+                  type="button"
+                  onClick={() => setDeckEntries([])}
+                  className="text-hud text-fg-muted hover:text-crimson-400 transition-colors cursor-pointer"
+                >
+                  清空
+                </button>
+              </div>
+            </div>
+
+            {sortedDeckEntries.map(({ entry, card, originalIdx }) => {
               const coreNum = extractCoreCardNumber(entry.cardNumber || card.cardNumber);
               const totalCount = cardNumberTotalCounts.get(coreNum) || 0;
               const isCardNumberMax = totalCount >= 4;
-              const entryKey = entry.variantKey || entry.cardId || `${idx}`;
+              const entryKey = entry.variantKey || entry.cardId || `${originalIdx}`;
               const isSelected = activeCardForPanel?.id === card.id;
 
               return (
-                <div key={`${entryKey}_${idx}`} className="flex items-center gap-1">
+                <div key={`${entryKey}_${originalIdx}`} className="group/row flex items-center gap-1">
                   <div className="flex-1 min-w-0">
                     <DeckEntryListItem
                       card={card}
@@ -1328,7 +1517,10 @@ export default function DeckBuilderEditorPage() {
                           handleAddCard(variantEntry);
                         } else if (totalCount < 4) {
                           const next = [...deckEntries];
-                          next[idx] = { ...next[idx]!, count: next[idx]!.count + 1 };
+                          next[originalIdx] = {
+                            ...next[originalIdx]!,
+                            count: next[originalIdx]!.count + 1,
+                          };
                           setDeckEntries(next);
                         }
                       }}
@@ -1339,7 +1531,7 @@ export default function DeckBuilderEditorPage() {
                     type="button"
                     aria-label="删除该卡全部投入"
                     onClick={() => handleDeleteEntry(entry.variantKey || entry.cardId)}
-                    className="h-7 w-7 inline-flex items-center justify-center text-fg-muted hover:text-crimson-400 hover:bg-ink-800 transition-colors cursor-pointer"
+                    className="h-7 w-7 inline-flex items-center justify-center text-fg-disabled hover:text-crimson-400 hover:bg-ink-800 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1348,82 +1540,124 @@ export default function DeckBuilderEditorPage() {
             })}
           </div>
 
-          {/* 底部卡牌战术详情面板 */}
-          <div className="p-3 border-t border-line bg-ink-950 shrink-0">
-            <div className="flex items-center justify-between text-caption text-fg-secondary mb-1.5">
-              <span className="font-display text-hud uppercase text-fg-muted">
-                CARD INSPECTOR
-              </span>
+          {/* 底部可折叠卡牌检视抽屉（默认单行收起，释放卡单可视空间） */}
+          <div className="border-t border-line bg-ink-950 shrink-0">
+            <div className="px-3 py-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setInspectorOpen((v) => !v)}
+                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
+              >
+                {inspectorOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-fg-muted shrink-0" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                )}
+                {activeCardForPanel ? (
+                  <div className="min-w-0 flex items-center gap-1.5 text-caption">
+                    <span className="font-num text-hud text-crimson-400 shrink-0">
+                      {activeCardForPanel.cardNumber}
+                    </span>
+                    <span className="font-semibold text-fg truncate">
+                      {activeCardForPanel.name}
+                    </span>
+                    {activeCardForPanel.basePP !== undefined && (
+                      <span className="font-num text-hud text-fg-muted shrink-0">
+                        {activeCardForPanel.basePP}/{activeCardForPanel.baseDP ?? 0}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="font-display text-hud uppercase text-fg-muted">
+                    CARD INSPECTOR
+                  </span>
+                )}
+              </button>
+
               {activeCardForPanel && (
-                <button
-                  type="button"
-                  onClick={() => setInspectedCard(activeCardForPanel)}
-                  className="text-caption text-teal-400 hover:underline cursor-pointer"
-                >
-                  放大大图
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setInspectedCard(activeCardForPanel)}
+                    className="px-2 py-0.5 border border-line text-hud text-teal-400 hover:border-teal-400 cursor-pointer"
+                  >
+                    大图
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInspectorOpen((v) => !v)}
+                    className="px-2 py-0.5 border border-line text-hud text-fg-secondary hover:text-fg cursor-pointer"
+                  >
+                    {inspectorOpen ? '收起' : '详情'}
+                  </button>
+                </div>
               )}
             </div>
-            <CardDetailPanel
-              card={activeCardForPanel}
-              selectedImageUrl={activeCardForPanel?.imageUrl}
-              onOpenModal={() => {
-                if (activeCardForPanel) setInspectedCard(activeCardForPanel);
-              }}
-              customAction={
-                activeCardForPanel
-                  ? (() => {
-                      const coreNum = extractCoreCardNumber(activeCardForPanel.cardNumber);
-                      const totalCount = cardNumberTotalCounts.get(coreNum) || 0;
-                      const variantKey =
-                        (activeCardForPanel as any).variantKey || activeCardForPanel.id;
-                      const inDeckVariant =
-                        variantSpecificCounts.get(variantKey) ||
-                        (activeCardForPanel.imageUrl
-                          ? variantSpecificCounts.get(activeCardForPanel.imageUrl)
-                          : 0) ||
-                        0;
-                      const isMax = totalCount >= 4;
 
-                      return (
-                        <div className="flex items-center gap-1.5 font-num text-caption">
-                          {inDeckVariant > 0 && (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemoveCard(variantKey);
-                              }}
-                            >
-                              -1
-                            </Button>
-                          )}
-                          <span className="text-fg-secondary px-1">
-                            本版 {inDeckVariant} · 同号 {totalCount}/4
-                          </span>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            disabled={isMax}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              const targetVariant = (activeCardForPanel as any).variantKey
-                                ? (activeCardForPanel as CardVariantEntry)
-                                : ALL_CARD_VARIANT_ENTRIES.find(
-                                    (v) => v.cardNumber === activeCardForPanel.cardNumber,
-                                  );
-                              if (targetVariant) handleAddCard(targetVariant);
-                            }}
-                          >
-                            +1 投入
-                          </Button>
-                        </div>
-                      );
-                    })()
-                  : undefined
-              }
-            />
+            {inspectorOpen && (
+              <div className="px-3 pb-3 max-h-72 overflow-y-auto border-t border-line">
+                <CardDetailPanel
+                  card={activeCardForPanel}
+                  selectedImageUrl={activeCardForPanel?.imageUrl}
+                  onOpenModal={() => {
+                    if (activeCardForPanel) setInspectedCard(activeCardForPanel);
+                  }}
+                  customAction={
+                    activeCardForPanel
+                      ? (() => {
+                          const coreNum = extractCoreCardNumber(activeCardForPanel.cardNumber);
+                          const totalCount = cardNumberTotalCounts.get(coreNum) || 0;
+                          const variantKey =
+                            (activeCardForPanel as any).variantKey || activeCardForPanel.id;
+                          const inDeckVariant =
+                            variantSpecificCounts.get(variantKey) ||
+                            (activeCardForPanel.imageUrl
+                              ? variantSpecificCounts.get(activeCardForPanel.imageUrl)
+                              : 0) ||
+                            0;
+                          const isMax = totalCount >= 4;
+
+                          return (
+                            <div className="flex items-center gap-1.5 font-num text-caption">
+                              {inDeckVariant > 0 && (
+                                <Button
+                                  variant="danger"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveCard(variantKey);
+                                  }}
+                                >
+                                  -1
+                                </Button>
+                              )}
+                              <span className="text-fg-secondary px-1">
+                                本版 {inDeckVariant} · 同号 {totalCount}/4
+                              </span>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={isMax}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const targetVariant = (activeCardForPanel as any).variantKey
+                                    ? (activeCardForPanel as CardVariantEntry)
+                                    : ALL_CARD_VARIANT_ENTRIES.find(
+                                        (v) => v.cardNumber === activeCardForPanel.cardNumber,
+                                      );
+                                  if (targetVariant) handleAddCard(targetVariant);
+                                }}
+                              >
+                                +1 投入
+                              </Button>
+                            </div>
+                          );
+                        })()
+                      : undefined
+                  }
+                />
+              </div>
+            )}
           </div>
         </aside>
       </div>

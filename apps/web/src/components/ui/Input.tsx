@@ -58,7 +58,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               'transition-colors duration-fast ease-enter focus:outline-none',
               error
                 ? 'border-crimson-400 focus:border-crimson-400'
-                : 'border-line focus:border-teal-400',
+                : 'border-line hover:border-line-strong focus:border-teal-400 focus:bg-ink-850',
               leftSlot && 'pl-9',
               rightSlot && 'pr-9',
               className,

@@ -66,16 +66,17 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
       subtitle={`UNDERNEATH · ${underneathCards.length} 张`}
       size="lg"
       blurBackdrop
+      allowPeekBoard
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           关闭检视
         </Button>
       }
     >
-      <div className="max-h-[60vh] overflow-y-auto pr-1 select-none">
+      <div className="max-h-96 overflow-y-auto pr-1 select-none">
         {underneathCards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-fg-muted text-caption">
-            <Layers className="w-10 h-10 stroke-[1.5] mb-2 text-fg-disabled" />
+            <Layers className="w-10 h-10 stroke-1 mb-2 text-fg-disabled" />
             <span>该卡牌下方暂无卡牌</span>
           </div>
         ) : (
@@ -104,7 +105,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                   onClick={() => onInspectCard?.(uCard)}
                   className="relative group border border-line bg-ink-950 p-2 flex flex-col items-center gap-2 hover:border-teal-400/70 transition-colors duration-fast cursor-pointer"
                 >
-                  <div className="relative w-full aspect-[63/88] rounded-card overflow-hidden bg-ink-900">
+                  <div className="relative w-full aspect-card rounded-card overflow-hidden bg-ink-900">
                     {def?.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img

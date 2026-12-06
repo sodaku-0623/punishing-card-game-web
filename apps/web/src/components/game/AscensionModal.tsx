@@ -243,6 +243,19 @@ export const AscensionModal: React.FC<AscensionModalProps> = ({
     onConfirm(payload);
   };
 
+  useEffect(() => {
+    if (!isOpen || !canSubmit) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      e.preventDefault();
+      handleConfirm();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   const sourceLabel = plan?.card.zone === 'GRAVEYARD' ? '墓地' : '手牌';
 
   return (
@@ -253,6 +266,7 @@ export const AscensionModal: React.FC<AscensionModalProps> = ({
       subtitle="8.11 ASCENSION DEPLOYMENT"
       size="lg"
       blurBackdrop
+      allowPeekBoard
       footer={
         <div className="w-full flex items-center justify-between gap-3 flex-wrap">
           <div className="text-hud text-fg-muted flex items-center gap-2">
@@ -282,7 +296,7 @@ export const AscensionModal: React.FC<AscensionModalProps> = ({
         <div className="flex flex-col gap-3 select-none">
           {/* 顶部待升变卡摘要与费用 */}
           <div className="flex items-start gap-3 p-3 border border-line bg-ink-950">
-            <div className="relative w-14 aspect-[63/88] rounded-card overflow-hidden border border-teal-400/60 bg-ink-900 shrink-0">
+            <div className="relative w-14 aspect-card rounded-card overflow-hidden border border-teal-400/60 bg-ink-900 shrink-0">
               {ascDef?.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -369,7 +383,7 @@ export const AscensionModal: React.FC<AscensionModalProps> = ({
               当前没有满足升变条件的候选对象
             </div>
           ) : (
-            <div className="flex flex-col gap-3 max-h-[42vh] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-3 max-h-80 overflow-y-auto pr-1">
               {ZONE_ORDER.map((zoneKey) => {
                 const list = targetsByZone[zoneKey];
                 if (list.length === 0) return null;
@@ -404,7 +418,7 @@ export const AscensionModal: React.FC<AscensionModalProps> = ({
                                 : 'border-line bg-ink-950 text-fg-secondary hover:border-teal-400/60 hover:bg-ink-850'
                             }`}
                           >
-                            <div className="relative w-10 aspect-[63/88] rounded-card overflow-hidden border border-line bg-ink-900 shrink-0">
+                            <div className="relative w-10 aspect-card rounded-card overflow-hidden border border-line bg-ink-900 shrink-0">
                               {cDef?.imageUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img

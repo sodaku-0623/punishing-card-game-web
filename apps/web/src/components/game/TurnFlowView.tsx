@@ -8,6 +8,7 @@ import { Button, Badge } from '@/components/ui';
 interface TurnFlowViewProps {
   currentPhase: GamePhase;
   isMyTurn: boolean;
+  orientation?: 'vertical' | 'horizontal';
   onPassTiming?: () => void;
   canPassTiming?: boolean;
   passLabel?: string;
@@ -18,6 +19,7 @@ interface TurnFlowViewProps {
 export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
   currentPhase,
   isMyTurn,
+  orientation = 'vertical',
   onPassTiming,
   canPassTiming,
   passLabel,
@@ -25,10 +27,10 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
   pendingTriggers,
 }) => {
   const PHASES = [
-    { id: 'STAND_PHASE', title: '竖直阶段', subtitle: '竖直战场与费用区卡牌', code: '6.2' },
-    { id: 'DRAW_CHARGE_PHASE', title: '抽牌填充', subtitle: '抽牌并填充 1 张明费', code: '6.3' },
-    { id: 'MAIN_PHASE', title: '主要阶段', subtitle: '出场、起动、战术、攻击', code: '6.4' },
-    { id: 'END_PHASE', title: '结束阶段', subtitle: '手牌上限与暗费结算', code: '6.5' },
+    { id: 'STAND_PHASE', title: '竖直阶段', short: '竖直', subtitle: '竖直战场与费用区卡牌', code: '6.2' },
+    { id: 'DRAW_CHARGE_PHASE', title: '抽牌填充', short: '抽充', subtitle: '抽牌并填充 1 张明费', code: '6.3' },
+    { id: 'MAIN_PHASE', title: '主要阶段', short: '主要', subtitle: '出场、起动、战术、攻击', code: '6.4' },
+    { id: 'END_PHASE', title: '结束阶段', short: '结束', subtitle: '手牌上限与暗费结算', code: '6.5' },
   ];
 
   const COMBAT_STEPS = [
@@ -40,6 +42,57 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
   ];
 
   const isCombat = currentPhase.startsWith('COMBAT_');
+
+  if (orientation === 'horizontal') {
+    const activeCombat = COMBAT_STEPS.find((s) => s.id === currentPhase);
+    return (
+      <div className="flex items-center gap-1 select-none">
+        {currentPhase === 'MULLIGAN_PHASE' ? (
+          <span className="px-2 py-0.5 border border-teal-400/50 bg-teal-400/10 text-teal-400 text-hud font-semibold">
+            开局调度 5.2
+          </span>
+        ) : (
+          <div className="hidden xl:flex items-center gap-1">
+            {PHASES.map((p) => {
+              const isActive = currentPhase === p.id || (p.id === 'MAIN_PHASE' && isCombat);
+              return (
+                <span
+                  key={p.id}
+                  title={`${p.title} (${p.code})`}
+                  className={`px-2 py-0.5 border text-hud font-sans transition-colors ${
+                    isActive
+                      ? isCombat
+                        ? 'border-crimson-500/80 bg-crimson-500/20 text-crimson-400 font-semibold'
+                        : isMyTurn
+                          ? 'border-teal-400/70 bg-teal-400/15 text-teal-400 font-semibold'
+                          : 'border-crimson-500/60 bg-ink-850 text-fg font-semibold'
+                      : 'border-line bg-ink-950/60 text-fg-disabled'
+                  }`}
+                >
+                  {p.short}
+                </span>
+              );
+            })}
+            {activeCombat && (
+              <span className="px-2 py-0.5 border border-crimson-500/70 bg-crimson-500/15 text-crimson-400 text-hud font-semibold flex items-center gap-1">
+                <Swords className="w-3 h-3" />
+                <span>{activeCombat.label}</span>
+              </span>
+            )}
+          </div>
+        )}
+        {pendingTriggers && pendingTriggers.length > 0 && (
+          <span
+            className="px-1.5 py-0.5 border border-gold-300/60 bg-gold-300/15 text-gold-300 text-hud font-num font-bold flex items-center gap-0.5"
+            title={`待机自动能力：${pendingTriggers.length} 项`}
+          >
+            <Zap className="w-2.5 h-2.5 fill-current" />
+            <span>{pendingTriggers.length}</span>
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col p-3 border border-line bg-ink-900/90 select-none w-full">

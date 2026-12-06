@@ -3,7 +3,7 @@
 import React from 'react';
 import { CardInstance, ElementAttribute, SignalOrbColor } from '@zhanshuang/shared';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
-import { CardData, findCardByNumberOrId, getCardVariants, CardVariant, formatCardType } from '@/lib/cards-data';
+import { CardData, findCardByNumberOrId, getCardVariants, CardVariant, formatCardType, getAttributeDisplay } from '@/lib/cards-data';
 import { Shield, Flame, Zap, Moon, Snowflake, ZoomIn, Info, Star } from 'lucide-react';
 import { getCardThumbnailUrl, getCardFullImageUrl, handleThumbnailError } from '@/lib/card-image';
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/lib/card-stats';
 import { getEffectiveCardType } from '@/lib/battle-actions';
 import { HudBrackets } from '@/components/ui';
+import { CardRulesText } from './CardRulesText';
 
 interface CardDetailPanelProps {
   card: CardData | CardInstance | any | null;
@@ -43,55 +44,28 @@ function resolveLinkedCardDisplay(id: string, publicCards?: Record<string, CardI
 }
 
 function getElementBadge(attr: ElementAttribute | string, attrName?: string) {
+  const disp = getAttributeDisplay(attr, attrName);
   if (attrName === '空' || attr === ElementAttribute.VOID || attr === 'VOID') {
-    return {
-      label: '空',
-      icon: null,
-      badge: 'text-teal-400 border-teal-400/40 bg-teal-400/10',
-    };
+    return { label: disp.name, icon: null, badge: disp.color };
   }
   switch (attr) {
     case ElementAttribute.FIRE:
     case 'FIRE':
-      return {
-        label: '火',
-        icon: <Flame className="w-3 h-3 text-crimson-400" />,
-        badge: 'text-crimson-400 border-crimson-500/40 bg-crimson-500/10',
-      };
+      return { label: disp.name, icon: <Flame className="w-3 h-3 text-orb-red" />, badge: disp.color };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
-      return {
-        label: '雷',
-        icon: <Zap className="w-3 h-3 text-gold-300" />,
-        badge: 'text-gold-300 border-gold-300/40 bg-gold-300/10',
-      };
+      return { label: disp.name, icon: <Zap className="w-3 h-3 text-gold-300" />, badge: disp.color };
     case ElementAttribute.DARK:
     case 'DARK':
-      return {
-        label: '暗',
-        icon: <Moon className="w-3 h-3 text-steel-300" />,
-        badge: 'text-steel-300 border-steel-500/50 bg-steel-700/20',
-      };
+      return { label: disp.name, icon: <Moon className="w-3 h-3 text-crimson-400" />, badge: disp.color };
     case ElementAttribute.ICE:
     case 'ICE':
-      return {
-        label: '冰',
-        icon: <Snowflake className="w-3 h-3 text-teal-400" />,
-        badge: 'text-teal-400 border-teal-400/40 bg-teal-400/10',
-      };
+      return { label: disp.name, icon: <Snowflake className="w-3 h-3 text-teal-400" />, badge: disp.color };
     case ElementAttribute.PHYSICAL:
     case 'PHYSICAL':
-      return {
-        label: '物理',
-        icon: <Shield className="w-3 h-3 text-fg-secondary" />,
-        badge: 'text-fg-secondary border-line-strong bg-ink-800',
-      };
+      return { label: disp.name, icon: <Shield className="w-3 h-3 text-fg" />, badge: disp.color };
     default:
-      return {
-        label: '无',
-        icon: null,
-        badge: 'text-fg-muted border-line bg-ink-900',
-      };
+      return { label: disp.name, icon: null, badge: disp.color };
   }
 }
 
@@ -121,7 +95,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
           <Info className="w-4 h-4 text-teal-400/60" />
         </div>
         <span className="text-caption text-fg-secondary font-semibold">未选中卡牌</span>
-        <span className="text-hud text-fg-muted mt-1 max-w-[220px]">
+        <span className="text-hud text-fg-muted mt-1 max-w-52">
           点击手牌或战场卡牌查看战术详情，长按卡牌可查看高清大图
         </span>
       </div>
@@ -212,6 +186,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
             {cardImgSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                key={cardImgSrc}
                 src={getCardThumbnailUrl(cardImgSrc, resolvedCard.cardNumber)}
                 alt={resolvedCard.name}
                 className="w-full h-full object-fill block group-hover:scale-105 transition-transform duration-fast"
@@ -504,8 +479,8 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
       )}
 
       {/* 卡牌规则效果 */}
-      <div className="max-h-28 overflow-y-auto p-2.5 bg-ink-950 border border-line text-caption leading-relaxed text-fg-secondary whitespace-pre-wrap">
-        {resolvedCard.rulesText || '此卡牌无特殊规则文本。'}
+      <div className="max-h-32 overflow-y-auto p-2.5 bg-ink-950 border border-line text-caption">
+        <CardRulesText text={resolvedCard.rulesText} />
       </div>
 
       {/* 快捷操作区 */}

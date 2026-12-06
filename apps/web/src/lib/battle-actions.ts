@@ -2233,7 +2233,7 @@ function isFengrenTachiEquipmentDefFrontend(
   );
 }
 
-function canEquipToRoleFrontend(
+export function canEquipToRoleFrontend(
   gameState: PublicGameState,
   myUserId: string,
   equipCard: CardInstance,
@@ -2425,6 +2425,229 @@ export function isHandCardLegalToPlay(
   // 3b. 升变出场判定
   const ascPlan = getAscensionPlan(gameState, myUserId, card);
   return Boolean(ascPlan && ascPlan.canAscend);
+}
+
+export interface HandCardPlayabilityDetail {
+  canPlayNormal: boolean;
+  canAscend: boolean;
+  canUseInstant: boolean;
+  canChargeCost: boolean;
+  canActivateHandAbility: boolean;
+  isAnyPlayable: boolean;
+  normalReason?: string;
+  ascensionReason?: string;
+  effectiveCost: number;
+  minPayableCost: number;
+}
+
+/**
+ * 解析己方手牌在当前时机的完整可执行性及中文不可操作原因，供手牌操作条与右键菜单统一消费。
+ */
+export function getHandCardPlayabilityDetail(
+  gameState: PublicGameState,
+  myUserId: string,
+  card: CardInstance,
+  usableInstantCardIds?: Set<string>,
+  zoneAbilityMap?: Record<string, ActivatedAbilityOption[]>
+): HandCardPlayabilityDetail {
+  const def = findCardByNumberOrId(card.cardNumber || card.cardId);
+  const baseCost = def?.cost ?? 0;
+
+  if (!card || card.controllerPlayerId !== myUserId || card.zone !== 'HAND' || !def) {
+    return {
+      canPlayNormal: false,
+      canAscend: false,
+      canUseInstant: false,
+      canChargeCost: false,
+      canActivateHandAbility: false,
+      isAnyPlayable: false,
+      normalReason: '非我方手牌',
+      effectiveCost: baseCost,
+      minPayableCost: baseCost,
+    };
+  }
+
+  const costInfo = getCardEffectiveCostInfo(gameState, myUserId, card, { isAscension: false });
+
+  if (gameState.status && gameState.status !== 'PLAYING') {
+    return {
+      canPlayNormal: false,
+      canAscend: false,
+      canUseInstant: false,
+      canChargeCost: false,
+      canActivateHandAbility: false,
+      isAnyPlayable: false,
+      normalReason: '对局未在进行中',
+      effectiveCost: costInfo.effectiveCost,
+      minPayableCost: costInfo.minPayableCost,
+    };
+  }
+
+  const choicePending = Boolean(gameState.currentPendingChoice || gameState.opponentPendingChoice);
+  if (choicePending) {
+    return {
+      canPlayNormal: false,
+      canAscend: false,
+      canUseInstant: false,
+      canChargeCost: false,
+      canActivateHandAbility: false,
+      isAnyPlayable: false,
+      normalReason: '请先处理当前待决效果',
+      effectiveCost: costInfo.effectiveCost,
+      minPayableCost: costInfo.minPayableCost,
+    };
+  }
+
+  const timing = getTimingStatus(gameState, myUserId);
+  const player = gameState.players?.[myUserId];
+  const availCost = (player?.availableOpenCostCount ?? 0) + (player?.hiddenCostCount ?? 0);
+  const core = normalizeCoreCardNumber(card.cardNumber);
+  const isInstantTactics =
+    def.cardType === CardType.TACTICS &&
+    Boolean(def.isInstant || def.rulesText?.includes('【瞬时】'));
+
+  const canChargeCost =
+    gameState.phase === 'DRAW_CHARGE_PHASE' && gameState.activePlayerId === myUserId;
+  if (gameState.phase === 'DRAW_CHARGE_PHASE') {
+    return {
+      canPlayNormal: false,
+      canAscend: false,
+      canUseInstant: false,
+      canChargeCost,
+      canActivateHandAbility: false,
+      isAnyPlayable: canChargeCost,
+      normalReason: canChargeCost ? '抽牌填充阶段：可充能为明费' : '对手抽牌填充阶段',
+      effectiveCost: costInfo.effectiveCost,
+      minPayableCost: costInfo.minPayableCost,
+    };
+  }
+
+  const checkInstantTacticsReason = (): { ok: boolean; reason?: string } => {
+    if (!isInstantTactics) return { ok: false, reason: '该牌不具备【瞬时】能力' };
+    if (core === 'PR-014' && (player?.turnCardPlayedCountByName?.[def.name] ?? 0) >= 1) {
+      return { ok: false, reason: `本回合已使用过《${def.name}》` };
+    }
+    if (!checkInstantTimingFrontend(gameState, myUserId, def.rulesText || '')) {
+      return { ok: false, reason: '当前不满足瞬时发动条件' };
+    }
+    if (!hasMatchingAttributeForPlay(gameState, myUserId, card, false)) {
+      return { ok: false, reason: '缺少同属性明费或场地条件' };
+    }
+    if (costInfo.minPayableCost > availCost) {
+      return { ok: false, reason: `费用不足 (需 ${costInfo.minPayableCost} 费)` };
+    }
+    return { ok: true };
+  };
+
+  let canUseInstant = false;
+  let instantReason: string | undefined;
+  if (timing.hasInstantPriority) {
+    const isNonTacticsInstant = usableInstantCardIds
+      ? usableInstantCardIds.has(card.instanceId)
+      : getUsableNonTacticsInstants(gameState, myUserId).some(
+          (opt) => opt.card.instanceId === card.instanceId
+        );
+    if (isNonTacticsInstant) {
+      canUseInstant = true;
+    } else if (isInstantTactics) {
+      const res = checkInstantTacticsReason();
+      canUseInstant = res.ok;
+      instantReason = res.reason;
+    } else {
+      instantReason = '仅【瞬时】卡可在瞬时窗口使用';
+    }
+  }
+
+  const handAbilities = timing.canActMainPhase
+    ? zoneAbilityMap?.[card.instanceId] ??
+      getCardActivatedAbilityOptions(gameState, myUserId, card, 'HAND')
+    : [];
+  const canActivateHandAbility = handAbilities.some((opt) => !opt.disabled);
+
+  let canPlayNormal = false;
+  let normalReason: string | undefined;
+  if (!timing.canActMainPhase) {
+    if (timing.hasInstantPriority) {
+      normalReason = instantReason ?? '当前仅可使用【瞬时】卡牌';
+    } else {
+      normalReason = timing.canDeclareBlock ? '当前处于阻挡宣言阶段' : '仅我方主要阶段可出牌';
+    }
+  } else if (isInstantTactics) {
+    const allowInMain =
+      core === 'PR-011' || Boolean(def.rulesText?.includes('主要阶段也可以发动'));
+    if (!allowInMain) {
+      normalReason = '【瞬时】战术仅可在瞬时窗口发动';
+    } else {
+      const res = checkInstantTacticsReason();
+      canPlayNormal = res.ok;
+      normalReason = res.reason;
+    }
+  } else {
+    canPlayNormal = true;
+    if (core === 'PR-014' && (player?.turnCardPlayedCountByName?.[def.name] ?? 0) >= 1) {
+      canPlayNormal = false;
+      normalReason = `本回合已使用过《${def.name}》`;
+    } else if (wouldViolateUniqueBloodPactFrontend(gameState, myUserId, card)) {
+      canPlayNormal = false;
+      normalReason = '己方战场已存在同名契约角色';
+    } else if (!hasMatchingAttributeForPlay(gameState, myUserId, card, false)) {
+      canPlayNormal = false;
+      normalReason = '缺少同属性明费或场地条件';
+    } else {
+      const mySlots = gameState.battlefields?.[myUserId] || [];
+      const publicCards = gameState.publicCards || {};
+      if (def.cardType === CardType.ROLE) {
+        if (!mySlots.some(isBattlefieldSlotEmpty)) {
+          canPlayNormal = false;
+          normalReason = '己方战场 5 个卡位已满';
+        }
+      } else if (def.cardType === CardType.ASSIST) {
+        if (!mySlots.some((s) => canPlayAssistOnSlot(s, publicCards))) {
+          canPlayNormal = false;
+          normalReason = '无空位且无可替换辅助机卡位';
+        }
+      } else if (def.cardType === CardType.EQUIPMENT) {
+        const hasEmptySlot = mySlots.some(isBattlefieldSlotEmpty);
+        const hasValidHost = getEffectiveRoleCardsForPlayer(gameState, myUserId).some((r) =>
+          canEquipToRoleFrontend(gameState, myUserId, card, r.card)
+        );
+        if (!hasEmptySlot && !hasValidHost) {
+          canPlayNormal = false;
+          normalReason = '无空余卡位且无合法装备宿主';
+        }
+      }
+      if (canPlayNormal && costInfo.minPayableCost > availCost) {
+        canPlayNormal = false;
+        normalReason = `费用不足 (需 ${costInfo.minPayableCost} 费，当前 ${availCost})`;
+      }
+    }
+  }
+
+  let canAscend = false;
+  let ascensionReason: string | undefined;
+  if (def.cardType === CardType.ROLE) {
+    const ascPlan = timing.canActMainPhase ? getAscensionPlan(gameState, myUserId, card) : null;
+    if (ascPlan) {
+      canAscend = ascPlan.canAscend;
+      ascensionReason = ascPlan.reason;
+    } else if (!timing.canActMainPhase && def.rulesText?.includes('【升变】')) {
+      ascensionReason = '仅我方主要阶段可升变';
+    }
+  }
+
+  return {
+    canPlayNormal,
+    canAscend,
+    canUseInstant,
+    canChargeCost,
+    canActivateHandAbility,
+    isAnyPlayable:
+      canChargeCost || canUseInstant || canActivateHandAbility || canPlayNormal || canAscend,
+    normalReason,
+    ascensionReason,
+    effectiveCost: costInfo.effectiveCost,
+    minPayableCost: costInfo.minPayableCost,
+  };
 }
 
 // ==================== 2.5 手选费用支付与 BP03-080 校验 ====================
