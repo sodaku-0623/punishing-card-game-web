@@ -570,3 +570,42 @@
   animation: cost-pile-unfold 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
+
+/* 费用区堆叠卡牌：直立填满托盘高度（留微缝），已使用费用以 90° 横置物理姿态表达 */
+.cost-stack-card-upright {
+  display: block;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 63 / 88;
+}
+
+.cost-stack-card-upright:hover,
+.cost-stack-card-upright:focus-visible {
+  transform: translateY(-2px);
+}
+
+.cost-stack-card-rested {
+  display: block;
+  position: absolute;
+  top: 50%;
+  height: 71.59%;
+  width: auto;
+  aspect-ratio: 88 / 63;
+  transform: translateY(-50%);
+}
+
+.cost-stack-card-rested:hover,
+.cost-stack-card-rested:focus-visible {
+  transform: translateY(calc(-50% - 2px));
+}
+
+.cost-stack-rested-inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 71.591%;
+  height: 139.683%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}

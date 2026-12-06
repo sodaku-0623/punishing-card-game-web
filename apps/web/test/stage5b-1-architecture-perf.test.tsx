@@ -495,7 +495,6 @@ describe('Stage 5B-1 前端架构拆分与重渲染治理测试', () => {
         const makeCtx = (onPassTiming: () => void): GameHotkeyContext => ({
           hasBlockingOverlay: false,
           hasInspectableCard: false,
-          myHandCards: [],
           myOrbs: [],
           selectedOrbIds: [],
           onPassTiming,
@@ -505,7 +504,6 @@ describe('Stage 5B-1 前端架构拆分与重渲染治理测试', () => {
           onToggleRuleGuideModal: vi.fn(),
           onToggleShortcutsModal: vi.fn(),
           onToggleSound: vi.fn(),
-          onSelectHandCard: vi.fn(),
           onToggleOrbSelection: vi.fn(),
           onEliminateOrbs: vi.fn(),
         });
@@ -877,6 +875,9 @@ describe('Stage 5B-1 前端架构拆分与重渲染治理测试', () => {
       expect(html).toContain('手牌 2 / 7');
       expect(html).toContain('露西亚·红莲');
       expect(html).toContain('取消 [Esc]');
+      expect(html).not.toContain('1~7');
+      expect(html).toContain('data-hand-cost-badge="true"');
+      expect(html).toContain('费用 4');
     });
 
     it('GameClient 在含手牌/信号球/费用区/战场角色的完整对局态下正常完成 SSR 渲染', async () => {

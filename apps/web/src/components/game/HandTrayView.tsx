@@ -31,7 +31,8 @@ interface TouchDragInfo {
 
 interface HandCardItemProps {
   card: CardInstance;
-  index: number;
+  effectiveCost: number;
+  baseCost: number;
   isSelected: boolean;
   isLegalPlay: boolean;
   isDimmed: boolean;
@@ -54,7 +55,8 @@ interface HandCardItemProps {
  */
 const HandCardItem: React.FC<HandCardItemProps> = React.memo(({
   card,
-  index,
+  effectiveCost,
+  baseCost,
   isSelected,
   isLegalPlay,
   isDimmed,
@@ -132,9 +134,23 @@ const HandCardItem: React.FC<HandCardItemProps> = React.memo(({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={onTouchCancel}
     >
-      {/* 数字键序号提示角标 */}
-      <div className="absolute -top-2 left-1.5 z-20 px-1 py-px rounded-xs bg-elevated border border-hairline-primary text-hud font-num text-fg-muted group-hover:text-cobalt-ink group-hover:border-cobalt-border shadow-ceramic transition-colors">
-        {index + 1}
+      {/* 左上角费用角标 */}
+      <div
+        data-hand-cost-badge="true"
+        title={
+          effectiveCost !== baseCost
+            ? `当前费用 ${effectiveCost} (原费 ${baseCost})`
+            : `费用 ${effectiveCost}`
+        }
+        className={`absolute top-1 left-1 z-20 min-w-5 h-5 px-1 rounded-sm border flex items-center justify-center text-hud font-num tabular-nums font-bold leading-none shadow-ceramic pointer-events-none transition-colors ${
+          effectiveCost < baseCost
+            ? 'bg-cobalt text-fg-on-accent border-cobalt-border'
+            : effectiveCost > baseCost
+              ? 'bg-vermilion text-fg-on-accent border-vermilion-border'
+              : 'bg-elevated/95 text-amber-ink border-amber-border'
+        }`}
+      >
+        {effectiveCost}
       </div>
 
       <CardView
@@ -580,9 +596,8 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                   ? '瞬时窗口开启：高亮手牌可用作【瞬时】响应，非瞬时卡牌已暂暗'
                   : isMyTurn && gameState.phase === 'MAIN_PHASE'
                     ? '我方主要阶段：点击或拖放手牌至对应区域完成部署 / 战术发动'
-                    : '手牌待命 · 数字键 1~7 选牌 / 右键菜单 / 悬停检视规则'}
+                    : '手牌待命 · 点击或拖拽出牌 / 右键菜单 / 悬停检视规则'}
             </span>
-            <span className="font-num text-fg-disabled hidden sm:inline shrink-0">1~7</span>
           </div>
         )}
       </div>
@@ -590,13 +605,14 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
       {/* 己方手牌行 */}
       <div className="flex flex-col gap-0.5">
         <div className="flex justify-between items-center text-hud text-fg-muted px-3">
-          <span>我方手牌 · 1~7 选择 / 右键菜单 / 双击或拖拽出牌</span>
+          <span>我方手牌 · 点击选牌 / 右键菜单 / 双击或拖拽出牌</span>
           <span className="font-num tabular-nums">手牌 {myHandCards.length} / 7</span>
         </div>
 
         <div className="flex gap-2.5 overflow-x-auto py-1 px-3 rounded-panel bg-surface-2/85 border border-hairline-primary shadow-inset-well min-h-30 max-h-32 items-center touch-pan-x">
-          {myHandCards.map((card, idx) => {
+          {myHandCards.map((card) => {
             const isSelected = selectedHandCardId === card.instanceId;
+            const costInfo = getCardEffectiveCostInfo(gameState, resolvedMyUserId, card);
             const isLegalHandPlay = isHandCardLegalToPlay(
               gameState,
               resolvedMyUserId,
@@ -609,7 +625,8 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
               <HandCardItem
                 key={card.instanceId}
                 card={card}
-                index={idx}
+                effectiveCost={costInfo.effectiveCost}
+                baseCost={costInfo.baseCost}
                 isSelected={isSelected}
                 isLegalPlay={isLegalHandPlay}
                 isDimmed={isInstantDimmed}

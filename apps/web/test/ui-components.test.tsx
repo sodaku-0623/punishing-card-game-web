@@ -495,8 +495,13 @@ describe('PGR UI Design System Components', () => {
     expect(stackedHtml).toContain('data-cost-stack-index="0"');
     expect(stackedHtml).toContain('data-cost-stack-index="2"');
     expect(stackedHtml).toContain('data-cost-stack-top="true"');
+    expect(stackedHtml).toContain('data-cost-rested="true"');
+    expect(stackedHtml).toContain('cost-stack-card-rested');
+    expect(stackedHtml).toContain('cost-stack-card-upright');
+    expect(stackedHtml).toContain('cost-stack-rested-inner');
     expect(stackedHtml).toContain('最上方费用牌 露西亚·红莲，点击展开费用区');
-    expect(stackedHtml).toContain('已用');
+    expect(stackedHtml).not.toContain('已用');
+    expect(stackedHtml).not.toContain('已使用');
     expect(stackedHtml).toContain('暗');
 
     const fanModalHtml = renderToString(
@@ -516,6 +521,8 @@ describe('PGR UI Design System Components', () => {
     expect(fanModalHtml).toContain('底层');
     expect(fanModalHtml).toContain('#3');
     expect(fanModalHtml).toContain('顶层');
+    expect(fanModalHtml).not.toContain('已横置');
+    expect(fanModalHtml).not.toContain('已用');
     expect(fanModalHtml.indexOf('data-cost-fan-index="0"')).toBeLessThan(
       fanModalHtml.indexOf('data-cost-fan-index="2"')
     );

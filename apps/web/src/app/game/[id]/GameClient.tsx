@@ -1842,12 +1842,11 @@ export default function GameTabletopPage() {
     handleAttackClick,
   ]);
 
-  // 全局键盘快捷键监听 (Space/Enter, Esc, F/Tab, 1~7, Q~Y, X, H, ?, M)
+  // 全局键盘快捷键监听 (Space/Enter, Esc, F/Tab, Q~Y, X, D, H, ?, M)
   const hotkeyContext = useMemo<UseGameHotkeysContext>(
     () => ({
       hasBlockingOverlay: !gameState || hasBlockingOverlay,
       hasInspectableCard: Boolean(hoveredCard || inspectedCard),
-      myHandCards,
       myOrbs,
       selectedOrbIds,
       onPassTiming: handlePrimaryAction,
@@ -1858,7 +1857,6 @@ export default function GameTabletopPage() {
       onToggleShortcutsModal: handleToggleShortcutsModal,
       onToggleSound: toggleSound,
       onToggleTheme: toggleTheme,
-      onSelectHandCard: handleSelectHandCard,
       onToggleOrbSelection: handleToggleOrbSelection,
       onEliminateOrbs: handleEliminateOrbs,
     }),
@@ -1867,7 +1865,6 @@ export default function GameTabletopPage() {
       hasBlockingOverlay,
       hoveredCard,
       inspectedCard,
-      myHandCards,
       myOrbs,
       selectedOrbIds,
       handlePrimaryAction,
@@ -1878,7 +1875,6 @@ export default function GameTabletopPage() {
       handleToggleShortcutsModal,
       toggleSound,
       toggleTheme,
-      handleSelectHandCard,
       handleToggleOrbSelection,
       handleEliminateOrbs,
     ]

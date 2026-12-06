@@ -26,8 +26,6 @@ export interface GameHotkeyContext {
   hasDomOverlay?: boolean;
   /** 当前是否存在悬停或固定检视中的卡牌 */
   hasInspectableCard: boolean;
-  /** 己方当前手牌列表 */
-  myHandCards: CardInstance[];
   /** 己方当前信号球区卡牌列表 */
   myOrbs: CardInstance[];
   /** 当前已选中的信号球实例 ID 列表 */
@@ -40,7 +38,6 @@ export interface GameHotkeyContext {
   onToggleShortcutsModal: () => void;
   onToggleSound: () => void;
   onToggleTheme?: () => void;
-  onSelectHandCard: (card: CardInstance) => void;
   onToggleOrbSelection: (orbId: string) => void;
   onEliminateOrbs: (sortedOrbIds: string[]) => void;
 }
@@ -138,16 +135,6 @@ export function dispatchGameHotkey(
 
   if ((event.key === 'd' || event.key === 'D') && ctx.onToggleTheme) {
     ctx.onToggleTheme();
-    return true;
-  }
-
-  if (/^[1-7]$/.test(event.key)) {
-    const index = Number.parseInt(event.key, 10) - 1;
-    const card = ctx.myHandCards[index];
-    if (!card) {
-      return false;
-    }
-    ctx.onSelectHandCard(card);
     return true;
   }
 

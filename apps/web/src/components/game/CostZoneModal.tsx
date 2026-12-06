@@ -225,11 +225,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                         <span className="px-1.5 py-px rounded-full bg-cobalt-soft text-cobalt-ink border border-cobalt-border font-medium flex items-center gap-0.5 whitespace-nowrap">
                           <CheckCircle2 className="w-2.5 h-2.5" /> 可用明费
                         </span>
-                      ) : (
-                        <span className="px-1.5 py-px rounded-full bg-surface text-fg-muted border border-hairline-subtle font-medium whitespace-nowrap">
-                          已横置
-                        </span>
-                      )}
+                      ) : null}
                     </div>
 
                     {/* 卡牌视图 */}

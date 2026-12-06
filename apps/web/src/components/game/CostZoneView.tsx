@@ -45,13 +45,26 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
   onCardLongPress,
   onHoverCard,
 }) => {
-  // 战场左翼显眼堆叠展示模式：高存在感瓷面框架 + 缩小卡牌物理叠堆 + 顶牌点击展开 + 任意牌悬停看卡
+  // 战场左翼显眼堆叠展示模式：高存在感瓷面框架 + 等高填满堆叠卡牌 + 已使用 90° 横置 + 顶牌点击展开 + 任意牌悬停看卡
   if (stacked) {
-    const cardW = 44;
-    const availW = 192;
-    const stepX =
-      cards.length <= 1 ? 0 : Math.min(20, Math.floor((availW - cardW) / (cards.length - 1)));
-    const stackWidth = cardW + Math.max(0, cards.length - 1) * stepX;
+    const isRestedInStack = (c: CardInstance) => c.isFaceUp && !c.isReady;
+    const uprightEstW = 92;
+    const restedEstW = 128;
+    const availW = 198;
+    let stepX = 0;
+    if (cards.length > 1) {
+      stepX = 24;
+      for (let i = 1; i < cards.length; i++) {
+        const cardW = isRestedInStack(cards[i]!) ? restedEstW : uprightEstW;
+        const maxAllowedStep = Math.floor((availW - cardW) / i);
+        stepX = Math.min(stepX, Math.max(0, maxAllowedStep));
+      }
+    }
+    const stackWidth = cards.reduce(
+      (maxW, c, idx) =>
+        Math.max(maxW, idx * stepX + (isRestedInStack(c) ? restedEstW : uprightEstW)),
+      0
+    );
 
     return (
       <div
@@ -88,7 +101,7 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
         />
 
         {/* 头部高识别标题与可用统计 */}
-        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-caption">
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1 text-caption">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-5 h-5 rounded-xs bg-amber-soft border border-amber-border flex items-center justify-center text-amber-ink shrink-0">
               <Coins className="w-3 h-3" />
@@ -131,21 +144,21 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
           </div>
         </div>
 
-        {/* 费用牌物理堆叠展示槽 */}
-        <div className="relative flex-1 h-20 mx-2 mb-2 px-2 py-1.5 rounded-sm bg-board-zone/85 border border-hairline-subtle shadow-inset-well flex items-center overflow-hidden">
+        {/* 费用牌物理堆叠展示槽（卡牌等高填满托盘，保留微缝，已用费用 90° 横置） */}
+        <div className="relative flex-1 min-h-28 mx-1.5 mb-1.5 px-1.5 py-1 rounded-sm bg-board-zone/85 border border-hairline-subtle shadow-inset-well flex items-center overflow-hidden">
           {cards.length === 0 ? (
             <div className="w-full text-center text-hud text-fg-muted leading-tight px-1">
               {isChargeDropTarget ? '拖放手牌至此充能明费' : '暂无费用牌 · 抽充阶段可充能'}
             </div>
           ) : (
             <>
-              <div className="relative h-16 shrink-0" style={{ width: `${stackWidth}px` }}>
+              <div className="relative h-full shrink-0" style={{ width: `${stackWidth}px` }}>
                 {cards.map((c, idx) => {
                   const isTop = idx === cards.length - 1;
                   const isHidden = !c.isFaceUp;
+                  const isRested = isRestedInStack(c);
                   const def = findCardByNumberOrId(c.cardNumber || c.cardId);
                   const isPreselected = !isOpponent && selectedCostCardIds.includes(c.instanceId);
-                  const depthOffsetY = Math.min(3, cards.length - 1 - idx);
                   const displayName =
                     isHidden && isOpponent
                       ? '暗费'
@@ -158,12 +171,13 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                       data-cost-stack-card="true"
                       data-cost-stack-index={idx}
                       data-cost-stack-top={isTop ? 'true' : undefined}
+                      data-cost-rested={isRested ? 'true' : undefined}
                       aria-label={
                         isTop
                           ? `最上方费用牌 ${displayName}，点击展开费用区`
                           : `费用牌 #${idx + 1} ${isHidden ? '暗费 ' : ''}${displayName}`
                       }
-                      style={{ left: `${idx * stepX}px`, top: `${depthOffsetY}px`, zIndex: idx + 1 }}
+                      style={{ left: `${idx * stepX}px`, zIndex: idx + 1 }}
                       onMouseEnter={(e) => onHoverCard?.(c, { x: e.clientX, y: e.clientY })}
                       onMouseLeave={() => onHoverCard?.(null)}
                       onClick={() => {
@@ -177,55 +191,58 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                         e.preventDefault();
                         onCardLongPress?.(c);
                       }}
-                      className={`w-11 aspect-card absolute rounded-card overflow-hidden border shadow-card-physical transition-transform duration-fast cursor-pointer hover:-translate-y-1 focus-visible:-translate-y-1 ${
+                      className={`${
+                        isRested ? 'cost-stack-card-rested' : 'cost-stack-card-upright'
+                      } rounded-card overflow-hidden border shadow-card-physical transition-transform duration-fast cursor-pointer ${
                         isPreselected
                           ? 'ring-2 ring-amber border-amber'
                           : isTop
-                          ? 'border-cobalt ring-1 ring-cobalt/70 bg-surface'
+                          ? isRested
+                            ? 'border-cobalt-border ring-1 ring-cobalt/50 bg-surface-2 opacity-85 saturate-75'
+                            : 'border-cobalt ring-1 ring-cobalt/70 bg-surface'
                           : isHidden
                           ? 'border-airborne/70 bg-sunken'
-                          : c.isReady
-                          ? 'border-cobalt-border bg-surface'
-                          : 'border-hairline-strong bg-surface-2 opacity-65 saturate-50'
+                          : isRested
+                          ? 'border-hairline-strong bg-surface-2 opacity-80 saturate-75'
+                          : 'border-cobalt-border bg-surface'
                       }`}
                     >
-                      {isHidden ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-sunken p-0.5">
-                          <Moon className="w-3.5 h-3.5 text-airborne" />
-                          <span className="text-micro font-sans font-semibold text-airborne mt-0.5">
-                            暗
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="relative w-full h-full flex flex-col items-center justify-center bg-surface-2 p-0.5 text-micro font-sans text-center">
-                          <span className="font-num text-cobalt-ink font-semibold leading-none truncate max-w-full">
-                            {c.cardNumber}
-                          </span>
-                          <span className="text-fg font-medium leading-tight mt-0.5 line-clamp-2">
-                            {def?.name || c.cardNumber}
-                          </span>
-                          {def?.imageUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={getCardThumbnailUrl(def.imageUrl, def.cardNumber)}
-                              onError={(e) => handleThumbnailError(e, def.imageUrl)}
-                              alt={def.name}
-                              className="absolute inset-0 w-full h-full object-cover"
-                            />
-                          )}
-                        </div>
-                      )}
+                      <div className={isRested ? 'cost-stack-rested-inner' : 'w-full h-full'}>
+                        {isHidden ? (
+                          <div className="w-full h-full flex flex-col items-center justify-center bg-sunken p-0.5">
+                            <Moon className="w-4 h-4 text-airborne" />
+                            <span className="text-micro font-sans font-semibold text-airborne mt-0.5">
+                              暗
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="relative w-full h-full flex flex-col items-center justify-center bg-surface-2 p-1 text-micro font-sans text-center">
+                            <span className="font-num text-cobalt-ink font-semibold leading-none truncate max-w-full">
+                              {c.cardNumber}
+                            </span>
+                            <span className="text-fg font-medium leading-tight mt-0.5 line-clamp-2">
+                              {def?.name || c.cardNumber}
+                            </span>
+                            {def?.imageUrl && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={getCardThumbnailUrl(def.imageUrl, def.cardNumber)}
+                                onError={(e) => handleThumbnailError(e, def.imageUrl)}
+                                alt={def.name}
+                                className="absolute inset-0 w-full h-full object-cover"
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
 
                       {isTop ? (
-                        <span className="absolute bottom-0 inset-x-0 bg-cobalt text-fg-on-accent text-micro text-center font-sans font-semibold leading-tight py-px">
+                        <span className="absolute bottom-1 right-1 z-10 px-1.5 py-px rounded-xs bg-cobalt text-fg-on-accent text-micro font-sans font-semibold leading-tight shadow-ceramic">
                           展开
                         </span>
-                      ) : !c.isReady && !isHidden ? (
-                        <span className="absolute bottom-0 inset-x-0 bg-elevated/95 border-t border-hairline-primary text-micro text-center font-sans text-fg-muted leading-tight py-px">
-                          已用
-                        </span>
                       ) : (
-                        !isHidden && (
+                        !isHidden &&
+                        c.isReady && (
                           <span
                             aria-hidden="true"
                             className="absolute bottom-0 inset-x-0 h-0.5 bg-cobalt"
@@ -237,7 +254,7 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                 })}
               </div>
 
-              {cards.length <= 4 && (
+              {cards.length <= 2 && stackWidth <= 132 && (
                 <div className="ml-auto pl-2 text-right text-micro text-fg-muted leading-tight hidden sm:block pointer-events-none">
                   <div>点击顶牌</div>
                   <div className="text-cobalt-ink font-medium">向右展开</div>
@@ -313,7 +330,7 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                       ? 'bg-cobalt'
                       : 'bg-sunken border border-hairline-strong'
                   }`}
-                  title={isDark ? '暗费' : isAvailable ? '可用明费' : '已横置已用'}
+                  title={isDark ? '暗费' : isAvailable ? '可用明费' : '已横置明费'}
                 />
               );
             })}
@@ -450,9 +467,12 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                         <span className="text-fg-muted">{c.cardNumber}</span>
                       </div>
                     )}
-                    <div className="absolute bottom-0 inset-x-0 bg-elevated/95 border-t border-hairline-primary text-hud text-center font-sans text-cobalt-ink leading-tight py-px">
-                      {c.isReady ? '可用' : '已用'}
-                    </div>
+                    {c.isReady && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 inset-x-0 h-0.5 bg-cobalt"
+                      />
+                    )}
                   </>
                 )}
               </div>
