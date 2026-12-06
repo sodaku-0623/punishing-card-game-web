@@ -44,7 +44,6 @@ import {
   List,
   Swords,
   X,
-  ArrowUpDown,
   ArrowUp,
 } from 'lucide-react';
 import {
@@ -52,8 +51,8 @@ import {
   Button,
   Badge,
   Input,
+  Select,
   SectionHeader,
-  HudBrackets,
   HudCounter,
 } from '@/components/ui';
 
@@ -99,23 +98,23 @@ function PaginationBar({
   const endItem = pageSize === 0 ? totalCards : Math.min(currentPage * pageSize, totalCards);
 
   return (
-    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 py-3 px-4 border border-line bg-ink-850 text-caption">
-      <div className="flex flex-wrap items-center gap-3 text-fg-muted">
-        <span className="font-num tabular-nums">
+    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 py-2.5 px-4 rounded-panel border border-hairline-primary bg-surface shadow-xs text-label-sm">
+      <div className="flex flex-wrap items-center gap-3 text-fg-secondary">
+        <span className="font-mono tabular-nums">
           显示 <strong className="text-fg">{startItem}-{endItem}</strong> / 共{' '}
           <strong className="text-fg">{totalCards}</strong> 张
         </span>
-        <div className="flex items-center gap-1 pl-3 border-l border-line">
+        <div className="flex items-center gap-1 pl-3 border-l border-hairline-subtle">
           <span>每页</span>
           {[24, 48, 96, 0].map((size) => (
             <button
               key={size}
               type="button"
               onClick={() => onPageSizeChange(size)}
-              className={`h-6 px-2 border font-num transition-colors cursor-pointer ${
+              className={`h-6 px-2.5 rounded-full border font-mono text-micro transition-colors cursor-pointer ${
                 pageSize === size
-                  ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                  : 'border-line bg-ink-900 text-fg-muted hover:text-fg'
+                  ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+                  : 'border-hairline-subtle bg-surface-2 text-fg-muted hover:text-fg'
               }`}
             >
               {size === 0 ? '全部' : size}
@@ -150,7 +149,7 @@ function PaginationBar({
             {getPageNumbers().map((p, idx) => {
               if (p === '...') {
                 return (
-                  <span key={`dots-${idx}`} className="px-1.5 text-fg-muted font-num">
+                  <span key={`dots-${idx}`} className="px-1.5 text-fg-muted font-mono">
                     …
                   </span>
                 );
@@ -162,10 +161,10 @@ function PaginationBar({
                   key={num}
                   type="button"
                   onClick={() => onPageChange(num)}
-                  className={`h-7 min-w-7 px-1.5 border font-num tabular-nums text-caption transition-colors cursor-pointer ${
+                  className={`h-7 min-w-7 px-1.5 rounded-sm border font-mono tabular-nums text-label-sm transition-colors cursor-pointer ${
                     isCurrent
-                      ? 'border-crimson-500 bg-crimson-500 text-fg font-semibold'
-                      : 'border-line bg-ink-900 text-fg-secondary hover:border-line-strong hover:text-fg'
+                      ? 'border-cobalt bg-cobalt text-fg-on-accent font-semibold shadow-xs'
+                      : 'border-hairline-primary bg-surface text-fg-secondary hover:border-hairline-strong hover:text-fg'
                   }`}
                 >
                   {num}
@@ -250,6 +249,14 @@ function CardsBrowserContent() {
     // 仅在首次挂载时检查并消费返回快照
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const displayKindOptions = useMemo(
+    () =>
+      KIND_OPTIONS.filter(
+        (k) => (k.id !== '装备' && k.id !== '辅助机') || k.id === selectedKind,
+      ),
+    [selectedKind],
+  );
 
   const filteredCards = useMemo(() => {
     return ALL_CARD_VARIANT_ENTRIES.filter((card) => {
@@ -407,7 +414,6 @@ function CardsBrowserContent() {
   );
 
   // State → URL：使用 replaceState 原地更新查询参数，不产生 RSC 网络请求也不干扰浏览器后退栈
-  // 注意第一参数传 null，以便 Next.js App Router 补丁正常同步 useSearchParams
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentWindowQuery = new URLSearchParams(window.location.search).toString();
@@ -417,7 +423,7 @@ function CardsBrowserContent() {
     window.history.replaceState(null, '', nextUrl);
   }, [currentQuery]);
 
-  // 外部导航（如浏览器前进/后退或顶栏重新进入 /cards）→ State
+  // 外部导航 → State
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const spQuery = searchParams.toString();
@@ -434,7 +440,7 @@ function CardsBrowserContent() {
     setState((prev) => (areCardsBrowserStatesEqual(prev, parsed) ? prev : parsed));
   }, [searchParams]);
 
-  // 在目标列表渲染完成后恢复离开前的滚动位置（双层 rAF 确保列表高度已稳定且兼容 StrictMode）
+  // 恢复离开前的滚动位置
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const targetScrollY = pendingScrollYRef.current;
@@ -473,7 +479,7 @@ function CardsBrowserContent() {
   const handlePageChange = (targetPage: number) => {
     const page = Math.max(1, Math.min(targetPage, totalPages));
     setState((prev) => ({ ...prev, currentPage: page }));
-    window.scrollTo({ top: 280, behavior: 'smooth' });
+    window.scrollTo({ top: 240, behavior: 'smooth' });
   };
 
   const handlePageSizeChange = (size: number) => {
@@ -492,26 +498,25 @@ function CardsBrowserContent() {
   };
 
   const chipClass = (active: boolean) =>
-    `h-7 px-2.5 border text-caption transition-colors duration-fast whitespace-nowrap cursor-pointer ${
+    `h-6 px-2.5 rounded-full border text-label-sm transition-colors duration-fast whitespace-nowrap cursor-pointer ${
       active
-        ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-        : 'border-line bg-ink-900 text-fg-muted hover:border-line-strong hover:text-fg'
+        ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+        : 'border-hairline-subtle bg-surface-2 text-fg-secondary hover:border-hairline-strong hover:text-fg'
     }`;
 
   return (
-    <AppShell wide className="space-y-6">
+    <AppShell wide className="space-y-5">
       <SectionHeader
         variant="card"
-        code="SECTOR 03 // OFFICIAL ARCHIVE"
-        title="全维卡牌图鉴"
-        subtitle={`CARD DATABASE · ${ALL_CARD_VARIANT_ENTRIES.length} ARTWORK VARIANTS`}
-        watermark="ARCHIVE"
+        code="SECTOR 03 // CARD ARCHIVE"
+        title="全维卡牌档案"
+        subtitle={`OFFICIAL CARD DATABASE · ${ALL_CARD_VARIANT_ENTRIES.length} VARIANTS`}
         action={
           <>
             <Link href="/decks">
               <Button variant="secondary" size="md">
                 <Layers className="w-4 h-4" />
-                <span>卡组构筑</span>
+                <span>卡组工坊</span>
               </Button>
             </Link>
             <Link href="/rooms">
@@ -524,9 +529,9 @@ function CardsBrowserContent() {
         }
       />
 
-      {/* 多维筛选面板 */}
-      <div className="border border-line bg-ink-850 p-4 md:p-5 space-y-4 pgr-enter">
-        <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+      {/* 多维筛选工具栏 */}
+      <div className="rounded-panel border border-hairline-primary bg-surface p-4 space-y-3 shadow-ceramic">
+        <div className="flex flex-col lg:flex-row gap-2.5 lg:items-center justify-between">
           <div className="flex-1">
             <Input
               value={searchQuery}
@@ -549,20 +554,20 @@ function CardsBrowserContent() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-caption">
-            <span className="font-num tabular-nums text-fg-muted">
+          <div className="flex flex-wrap items-center gap-2 text-label-sm">
+            <span className="font-mono tabular-nums text-fg-secondary">
               命中 <strong className="text-fg">{filteredCards.length}</strong> /{' '}
               {ALL_CARD_VARIANT_ENTRIES.length}
             </span>
 
             {activeFilterCount > 0 && (
-              <Button variant="danger" size="sm" onClick={resetFilters}>
+              <Button variant="danger-subtle" size="sm" onClick={resetFilters}>
                 重置筛选 ({activeFilterCount})
               </Button>
             )}
 
             <Button
-              variant="secondary"
+              variant={filtersOpen ? 'teal' : 'secondary'}
               size="sm"
               onClick={() => setState((prev) => ({ ...prev, filtersOpen: !prev.filtersOpen }))}
             >
@@ -570,32 +575,30 @@ function CardsBrowserContent() {
               <span>{filtersOpen ? '收起筛选' : '展开筛选'}</span>
             </Button>
 
-            <div className="inline-flex items-center gap-1.5 border border-line bg-ink-900 px-2 h-8">
-              <ArrowUpDown className="w-3.5 h-3.5 text-fg-muted" />
-              <select
+            <div className="w-36">
+              <Select
                 value={sortBy}
                 aria-label="排序方式"
                 onChange={(e) => updateFilter({ sortBy: e.target.value as CardsSortBy })}
-                className="bg-transparent text-caption text-fg focus:outline-none cursor-pointer"
               >
-                <option value="NUMBER_ASC" className="bg-ink-900">卡号升序</option>
-                <option value="NUMBER_DESC" className="bg-ink-900">卡号降序</option>
-                <option value="COST_ASC" className="bg-ink-900">费用从低到高</option>
-                <option value="COST_DESC" className="bg-ink-900">费用从高到低</option>
-                <option value="PP_DESC" className="bg-ink-900">基础 PP 最高</option>
-                <option value="DP_DESC" className="bg-ink-900">基础 DP 最高</option>
-              </select>
+                <option value="NUMBER_ASC" className="bg-surface text-fg">卡号升序</option>
+                <option value="NUMBER_DESC" className="bg-surface text-fg">卡号降序</option>
+                <option value="COST_ASC" className="bg-surface text-fg">费用从低到高</option>
+                <option value="COST_DESC" className="bg-surface text-fg">费用从高到低</option>
+                <option value="PP_DESC" className="bg-surface text-fg">基础 PP 最高</option>
+                <option value="DP_DESC" className="bg-surface text-fg">基础 DP 最高</option>
+              </Select>
             </div>
 
-            <div className="inline-flex border border-line bg-ink-900">
+            <div className="inline-flex rounded-full border border-hairline-subtle bg-sunken p-0.5 shadow-inset-well">
               <button
                 type="button"
                 onClick={() => setState((prev) => ({ ...prev, viewMode: 'GRID' }))}
                 aria-label="网格图鉴视图"
                 title="网格图鉴"
-                className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`h-8 w-8 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'GRID'
-                    ? 'bg-crimson-500 text-fg'
+                    ? 'bg-surface text-cobalt-ink shadow-ceramic'
                     : 'text-fg-muted hover:text-fg'
                 }`}
               >
@@ -606,9 +609,9 @@ function CardsBrowserContent() {
                 onClick={() => setState((prev) => ({ ...prev, viewMode: 'TABLE' }))}
                 aria-label="紧凑表格视图"
                 title="紧凑表格"
-                className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`h-8 w-8 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'TABLE'
-                    ? 'bg-crimson-500 text-fg'
+                    ? 'bg-surface text-cobalt-ink shadow-ceramic'
                     : 'text-fg-muted hover:text-fg'
                 }`}
               >
@@ -619,47 +622,49 @@ function CardsBrowserContent() {
         </div>
 
         {filtersOpen && (
-          <div className="space-y-3.5 pt-3 border-t border-line animate-in fade-in duration-fast">
-            <div className="space-y-1.5">
-              <div className="font-display text-hud uppercase text-fg-muted">
-                PACKAGE // 卡包与预组
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {PACKAGE_OPTIONS.map((pkg) => (
-                  <button
-                    key={pkg.id}
-                    type="button"
-                    onClick={() => updateFilter({ selectedPackage: pkg.id })}
-                    className={chipClass(selectedPackage === pkg.id)}
-                  >
-                    {pkg.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 pt-2 border-t border-line">
-              <div className="font-display text-hud uppercase text-fg-muted">
-                CARD KIND // 卡牌种类
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {KIND_OPTIONS.map((k) => (
-                  <button
-                    key={k.id}
-                    type="button"
-                    onClick={() => updateFilter({ selectedKind: k.id })}
-                    className={chipClass(selectedKind === k.id)}
-                  >
-                    {k.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2 border-t border-line">
+          <div className="space-y-3 pt-3 border-t border-hairline-subtle animate-in fade-in duration-fast">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  RARITY // 稀有度
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  PACKAGE · 卡包与预组
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PACKAGE_OPTIONS.map((pkg) => (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => updateFilter({ selectedPackage: pkg.id })}
+                      className={chipClass(selectedPackage === pkg.id)}
+                    >
+                      {pkg.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  CARD KIND · 卡牌种类
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {displayKindOptions.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => updateFilter({ selectedKind: k.id })}
+                      className={chipClass(selectedKind === k.id)}
+                    >
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-3 border-t border-hairline-subtle">
+              <div className="space-y-1.5">
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  RARITY · 稀有度
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {RARITY_OPTIONS.map((r) => (
@@ -667,7 +672,7 @@ function CardsBrowserContent() {
                       key={r}
                       type="button"
                       onClick={() => updateFilter({ selectedRarity: r })}
-                      className={`${chipClass(selectedRarity === r)} font-num`}
+                      className={`${chipClass(selectedRarity === r)} font-mono`}
                     >
                       {r === 'ALL' ? '全部' : r}
                     </button>
@@ -676,9 +681,9 @@ function CardsBrowserContent() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-gold-300" />
-                  <span>VARIANT // 异画形态</span>
+                <div className="font-mono text-eyebrow uppercase text-fg-muted flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-amber-ink" />
+                  <span>VARIANT · 异画形态</span>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {VARIANT_OPTIONS.map((v) => (
@@ -686,7 +691,7 @@ function CardsBrowserContent() {
                       key={v}
                       type="button"
                       onClick={() => updateFilter({ selectedVariant: v })}
-                      className={`${chipClass(selectedVariant === v)} font-num`}
+                      className={`${chipClass(selectedVariant === v)} font-mono`}
                     >
                       {v === 'ALL' ? '全部' : v}
                     </button>
@@ -695,8 +700,8 @@ function CardsBrowserContent() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  ATTRIBUTE // 属性
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  ATTRIBUTE · 属性
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {ATTR_OPTIONS.map((a) => (
@@ -713,8 +718,8 @@ function CardsBrowserContent() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  COST // 出场费用
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  COST · 出场费用
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {COST_OPTIONS.map((c) => (
@@ -722,7 +727,7 @@ function CardsBrowserContent() {
                       key={c}
                       type="button"
                       onClick={() => updateFilter({ selectedCost: c })}
-                      className={`${chipClass(selectedCost === c)} font-num min-w-7 text-center`}
+                      className={`${chipClass(selectedCost === c)} font-mono min-w-6 text-center`}
                     >
                       {c === 'ALL' ? '全部' : c}
                     </button>
@@ -744,7 +749,7 @@ function CardsBrowserContent() {
       />
 
       {filteredCards.length === 0 ? (
-        <div className="border border-dashed border-line-strong bg-ink-900/60 py-16 px-6 flex flex-col items-center text-center">
+        <div className="rounded-panel border border-dashed border-hairline-strong bg-surface/80 bg-vitrine-grid py-16 px-6 flex flex-col items-center text-center">
           <SlidersHorizontal className="w-10 h-10 text-fg-muted mb-3" />
           <h2 className="text-title-sm font-semibold text-fg">未检索到匹配的卡牌档案</h2>
           <p className="text-body-sm text-fg-secondary mt-1 max-w-md mb-5">
@@ -759,6 +764,7 @@ function CardsBrowserContent() {
           {displayedCards.map((card) => {
             const isFoil = card.variantStar > 0;
             const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
+            const approx = isCardApproximatelyImplemented(card.cardNumber, card.rulesText);
             return (
               <Link
                 key={card.id}
@@ -767,85 +773,99 @@ function CardsBrowserContent() {
                   returnQuery: currentQuery,
                 })}
                 onClick={handleCardDetailClick}
-                className="group relative flex flex-col border border-line bg-ink-850 transition-all duration-fast ease-enter hover:-translate-y-1 hover:border-line-strong"
+                className="group relative flex flex-col rounded-panel border border-hairline-primary bg-surface shadow-ceramic overflow-hidden transition-all duration-fast ease-enter hover:-translate-y-1 hover:border-cobalt-border hover:shadow-float"
               >
-                <HudBrackets color="steel" size="sm" interactive />
+                {/* 白瓷留白展框（卡面零黑罩） */}
+                <div className="p-2 pb-1.5 bg-surface-2">
+                  <div className="relative aspect-card w-full bg-sunken overflow-hidden rounded-sm">
+                    <img
+                      src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
+                      alt={card.name}
+                      className="w-full h-full object-cover transition-transform duration-base ease-enter group-hover:scale-105"
+                      loading="lazy"
+                      onError={(e) => {
+                        handleThumbnailError(
+                          e,
+                          card.imageUrl || `/cards/${card.cardNumber}.png`,
+                        );
+                      }}
+                    />
 
-                <div className="relative aspect-[7/10] w-full bg-ink-950 overflow-hidden rounded-t-card">
-                  <img
-                    src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
-                    alt={card.name}
-                    className="w-full h-full object-cover transition-transform duration-base ease-enter group-hover:scale-105"
-                    loading="lazy"
-                    onError={(e) => {
-                      handleThumbnailError(
-                        e,
-                        card.imageUrl || `/cards/${card.cardNumber}.png`,
-                      );
-                    }}
-                  />
+                    <span className="absolute top-1.5 left-1.5 h-5 min-w-5 px-1.5 rounded-full bg-surface/92 border border-hairline-primary shadow-xs inline-flex items-center justify-center font-mono tabular-nums text-micro font-bold text-amber-ink">
+                      {card.cost}
+                    </span>
 
-                  <span className="absolute top-2 left-2 h-6 min-w-6 px-1 bg-ink-950/90 border border-line-strong inline-flex items-center justify-center font-num tabular-nums text-caption font-bold text-gold-300">
-                    {card.cost}
-                  </span>
-
-                  <span
-                    className={`absolute top-2 right-2 px-1.5 h-5 inline-flex items-center gap-1 bg-ink-950/90 border font-num text-hud ${
-                      isFoil
-                        ? 'border-gold-300/70 text-gold-300 font-semibold'
-                        : 'border-line text-fg-secondary'
-                    }`}
-                  >
-                    {isFoil && <Sparkles className="w-2.5 h-2.5" />}
-                    <span>{card.variantBadge || card.variantRarity || card.rarity || '原画'}</span>
-                  </span>
-
-                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-hud">
-                      <span className="font-num text-fg-muted">{card.cardNumber}</span>
-                      <div className="flex items-center gap-1">
-                        {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && (
+                    {(isFoil || approx) && (
+                      <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                        {approx && (
                           <span
-                            className="px-1 bg-gold-300/15 border border-gold-300/50 text-gold-300 font-semibold"
-                            title="该卡效果当前为关键字近似实现（未迁移卡牌将逐步补齐精确实现）"
+                            className="px-1.5 h-5 rounded-full inline-flex items-center bg-surface/92 border border-amber-border text-amber-ink text-micro font-semibold shadow-xs"
+                            title="该卡效果当前为关键字近似实现"
                           >
                             近似
                           </span>
                         )}
-                        <span className={`px-1 border ${attrInfo.tagColor}`}>
-                          {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-caption font-semibold text-fg truncate">
-                      {card.name}
-                    </div>
-                    {card.cardType === CardType.ROLE && (
-                      <div className="flex items-center justify-between pt-0.5 border-t border-line font-num tabular-nums text-hud">
-                        <span className="text-fg">{card.basePP ?? 0} PP</span>
-                        <span className="text-crimson-400">{card.baseDP ?? 0} DP</span>
+                        {isFoil && (
+                          <span className="px-1.5 h-5 rounded-full inline-flex items-center gap-0.5 bg-surface/92 border border-amber-border font-mono text-micro text-amber-ink font-semibold shadow-xs">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            <span>{card.variantBadge || card.variantRarity}</span>
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="px-2.5 py-2 flex items-center justify-between border-t border-line bg-ink-900 text-hud">
-                  <span className="text-fg-muted truncate">
-                    {formatCardType(card.cardType, card.isInstant)}
-                  </span>
-                  <span className="text-fg-secondary group-hover:text-fg inline-flex items-center gap-0.5 shrink-0">
-                    详情 <ChevronRight className="w-3 h-3" />
-                  </span>
+                {/* 下部独立白瓷档案铭牌 */}
+                <div className="px-2.5 py-2 border-t border-hairline-subtle bg-surface space-y-1 flex-1 flex flex-col justify-between">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1 text-micro">
+                      <span className="font-mono text-fg-muted truncate">
+                        {card.cardNumber}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`px-1 rounded-xs border ${attrInfo.tagColor}`}>
+                          {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
+                        </span>
+                        {!isFoil && (
+                          <span className="font-mono text-fg-subtle">
+                            {card.variantRarity || card.rarity || 'N'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-label-sm font-bold text-fg truncate">
+                      {card.name}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1.5 border-t border-hairline-subtle text-micro">
+                    <span className="text-fg-muted truncate">
+                      {formatCardType(card.cardType, card.isInstant)}
+                    </span>
+                    {card.cardType === CardType.ROLE ? (
+                      <span className="font-mono tabular-nums shrink-0">
+                        <strong className="text-fg">{card.basePP ?? 0}</strong>
+                        <span className="text-fg-subtle">/</span>
+                        <strong className="text-vermilion-ink">{card.baseDP ?? 0}</strong>
+                      </span>
+                    ) : (
+                      <span className="text-fg-secondary group-hover:text-cobalt-ink inline-flex items-center shrink-0">
+                        详情 <ChevronRight className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
                 </div>
               </Link>
             );
           })}
         </div>
       ) : (
-        <div className="w-full overflow-x-auto border border-line bg-ink-850">
+        <div className="w-full overflow-x-auto rounded-panel border border-hairline-primary bg-surface shadow-ceramic">
           <table className="w-full text-left text-body-sm border-collapse">
             <thead>
-              <tr className="border-b border-line bg-ink-900 text-fg-muted text-caption">
+              <tr className="border-b border-hairline-primary bg-surface-2 text-fg-muted text-label-sm">
                 <th className="py-3 px-3">卡图</th>
                 <th className="py-3 px-3">卡号</th>
                 <th className="py-3 px-3">形态</th>
@@ -858,7 +878,7 @@ function CardsBrowserContent() {
                 <th className="py-3 px-3 text-center">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-hairline-subtle">
               {displayedCards.map((card, idx) => {
                 const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
                 const detailHref = buildCardDetailUrl(card.cardNumber, {
@@ -868,12 +888,12 @@ function CardsBrowserContent() {
                 return (
                   <tr
                     key={card.id}
-                    className={`transition-colors duration-fast hover:bg-ink-700 ${
-                      idx % 2 === 1 ? 'bg-ink-800/60' : 'bg-ink-850'
+                    className={`transition-colors duration-fast hover:bg-cobalt-soft/40 ${
+                      idx % 2 === 1 ? 'bg-surface-2/50' : 'bg-surface'
                     }`}
                   >
                     <td className="py-2 px-3">
-                      <div className="w-9 h-12 rounded-card overflow-hidden border border-line bg-ink-950">
+                      <div className="w-9 aspect-card rounded-card overflow-hidden border border-hairline-primary bg-sunken">
                         <img
                           src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
                           alt={card.name}
@@ -888,12 +908,12 @@ function CardsBrowserContent() {
                         />
                       </div>
                     </td>
-                    <td className="py-2 px-3 font-num text-caption text-crimson-400 font-semibold whitespace-nowrap">
+                    <td className="py-2 px-3 font-mono text-label-sm text-cobalt-ink font-semibold whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span>{card.cardNumber}</span>
                         {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && (
                           <span
-                            className="px-1 py-px text-hud font-sans bg-gold-300/15 border border-gold-300/50 text-gold-300"
+                            className="px-1.5 py-px rounded-full text-micro font-sans bg-amber-soft border border-amber-border text-amber-ink"
                             title="该卡效果当前为关键字近似实现"
                           >
                             近似
@@ -902,43 +922,43 @@ function CardsBrowserContent() {
                       </div>
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
-                      <Badge variant={card.variantStar > 0 ? 'gold' : 'neutral'} className="font-num">
+                      <Badge variant={card.variantStar > 0 ? 'amber' : 'neutral'} className="font-mono">
                         {card.variantBadge || card.variantName}
                       </Badge>
                     </td>
-                    <td className="py-2 px-3 font-medium text-fg whitespace-nowrap">
+                    <td className="py-2 px-3 font-semibold text-fg whitespace-nowrap">
                       <Link
                         href={detailHref}
                         onClick={handleCardDetailClick}
-                        className="hover:text-teal-400 transition-colors"
+                        className="hover:text-cobalt-ink transition-colors"
                       >
                         {card.name}
                       </Link>
                     </td>
-                    <td className="py-2 px-3 whitespace-nowrap text-caption text-fg-secondary">
+                    <td className="py-2 px-3 whitespace-nowrap text-label-sm text-fg-secondary">
                       {formatCardType(card.cardType, card.isInstant)}
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
-                      <span className={`px-1.5 py-0.5 border text-caption ${attrInfo.tagColor}`}>
+                      <span className={`px-1.5 py-0.5 rounded-xs border text-micro ${attrInfo.tagColor}`}>
                         {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-center font-num tabular-nums text-gold-300 font-semibold">
+                    <td className="py-2 px-3 text-center font-mono tabular-nums text-amber-ink font-semibold">
                       {card.cost}
                     </td>
-                    <td className="py-2 px-3 text-right font-num tabular-nums whitespace-nowrap text-caption">
+                    <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap text-label-sm">
                       {card.cardType === CardType.ROLE ? (
                         <span>
                           <strong className="text-fg">{card.basePP ?? 0}</strong>
-                          <span className="text-fg-disabled mx-1">/</span>
-                          <strong className="text-crimson-400">{card.baseDP ?? 0}</strong>
+                          <span className="text-fg-subtle mx-1">/</span>
+                          <strong className="text-vermilion-ink">{card.baseDP ?? 0}</strong>
                         </span>
                       ) : (
-                        <span className="text-fg-disabled">—</span>
+                        <span className="text-fg-subtle">—</span>
                       )}
                     </td>
                     <td
-                      className="py-2 px-3 text-caption text-fg-secondary max-w-xs truncate"
+                      className="py-2 px-3 text-label-sm text-fg-secondary max-w-xs truncate"
                       title={card.rulesText}
                     >
                       {card.rulesText}
@@ -973,7 +993,7 @@ function CardsBrowserContent() {
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="回到页面顶部"
         title="回到顶部"
-        className="fixed bottom-6 right-6 z-overlay h-10 w-10 bg-ink-900 border border-line-strong clip-corner-sm text-fg-secondary hover:text-fg hover:border-crimson-500 transition-colors inline-flex items-center justify-center shadow-overlay cursor-pointer"
+        className="fixed bottom-6 right-6 z-overlay h-10 w-10 rounded-full bg-surface border border-hairline-primary text-fg-secondary hover:text-cobalt-ink hover:border-cobalt-border transition-colors inline-flex items-center justify-center shadow-float cursor-pointer"
       >
         <ArrowUp className="w-4 h-4" />
       </button>
@@ -984,7 +1004,7 @@ function CardsBrowserContent() {
 function CardsBrowserFallback() {
   return (
     <AppShell wide className="space-y-6">
-      <div className="border border-line bg-ink-850 p-6 text-body-sm text-fg-muted">
+      <div className="rounded-panel border border-hairline-primary bg-surface p-6 text-body-sm text-fg-muted shadow-ceramic">
         正在检索卡牌图鉴数据库...
       </div>
     </AppShell>

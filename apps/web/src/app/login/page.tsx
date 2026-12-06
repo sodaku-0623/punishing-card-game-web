@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -12,6 +12,9 @@ import {
   ShieldAlert,
   ArrowLeft,
   Sparkles,
+  Eye,
+  EyeOff,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -19,10 +22,7 @@ import {
   Input,
   Tabs,
   Badge,
-  HudBrackets,
-  HudRule,
-  HudStripes,
-  HudCaution,
+  ThemeToggle,
 } from '@/components/ui';
 
 function LoginFormContent() {
@@ -35,12 +35,12 @@ function LoginFormContent() {
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [nickname, setNickname] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // 如果已经登录且角色正确，直接跳转
   useEffect(() => {
     if (isLoggedIn && user) {
       if (redirectPath === '/admin' && user.role !== 'ADMIN') {
@@ -66,10 +66,10 @@ function LoginFormContent() {
       if (activeTab === 'login') {
         const result = await login(username.trim(), password);
         if (result.success) {
-          setSuccessMsg('接入成功，正在同步战术终端...');
+          setSuccessMsg('接入成功，正在同步巴比伦尼亚终端...');
           setTimeout(() => {
             router.push(redirectPath);
-          }, 600);
+          }, 500);
         } else {
           setErrorMsg(result.error || '登录失败');
         }
@@ -81,10 +81,10 @@ function LoginFormContent() {
         }
         const result = await register(username.trim(), password, nickname.trim() || undefined);
         if (result.success) {
-          setSuccessMsg('指挥官档案建立成功，正在接入空中花园通讯网络...');
+          setSuccessMsg('指挥官档案建立成功，正在接入终端网络...');
           setTimeout(() => {
             router.push(redirectPath);
-          }, 800);
+          }, 700);
         } else {
           setErrorMsg(result.error || '注册失败');
         }
@@ -95,193 +95,206 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 border border-line bg-ink-900 relative pgr-enter">
-      <HudBrackets color="steel" />
-
-      {/* 左侧战术终端视觉说明面板 */}
-      <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 border-r border-line bg-ink-950 relative overflow-hidden">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute -left-4 -bottom-4 font-display font-bold uppercase text-fg/[0.04] pgr-watermark"
-        >
-          AUTH
-        </span>
-
-        <div className="space-y-6 relative z-10">
-          <div className="flex items-center gap-2.5">
-            <span className="h-7 w-7 bg-crimson-500 clip-corner-sm inline-flex items-center justify-center font-display text-caption font-bold text-fg">
-              PR
-            </span>
-            <div>
-              <div className="text-body-sm font-bold text-fg tracking-wider">
-                战双帕弥什 卡牌对战
+    <div className="w-full max-w-4xl rounded-dialog border border-hairline-primary bg-surface shadow-float overflow-hidden pgr-enter">
+      <div className="h-1 w-full bg-cobalt" aria-hidden="true" />
+      <div className="grid grid-cols-1 lg:grid-cols-12">
+        {/* 左侧 5 列：巴比伦尼亚建筑档案识别台 */}
+        <div className="hidden lg:flex lg:col-span-5 flex-col justify-between p-8 border-r border-hairline-subtle bg-vitrine-grid">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="h-9 w-9 rounded-sm bg-fg text-fg-inverse inline-flex items-center justify-center shadow-ceramic"
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <circle cx="9" cy="9" r="6.2" stroke="currentColor" strokeWidth="1.4" />
+                  <circle cx="9" cy="9" r="2.2" fill="currentColor" />
+                  <path d="M9 1.2V4M9 14V16.8M1.2 9H4M14 9H16.8" stroke="currentColor" strokeWidth="1.3" />
+                </svg>
+              </span>
+              <div>
+                <div className="font-display text-body-md font-bold text-fg">
+                  战双帕弥什 卡牌对战
+                </div>
+                <div className="font-mono text-eyebrow uppercase text-fg-muted">
+                  BABYLONIA ARCHIVE
+                </div>
               </div>
-              <div className="font-display text-hud uppercase text-fg-muted">
-                BABYLONIA AUTH SYSTEM
+            </div>
+
+            <div className="h-px bg-hairline-primary" />
+
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-1.5 font-mono text-eyebrow uppercase text-cobalt-ink">
+                <span className="h-1.5 w-1.5 rounded-full bg-cobalt" />
+                <span>IDENTITY PROTOCOL</span>
               </div>
-            </div>
-          </div>
-
-          <HudRule code="IDENTIFICATION" />
-
-          <div className="space-y-3">
-            <h1 className="text-display font-bold text-fg leading-snug">
-              指挥官身份
-              <br />
-              安全接入协议
-            </h1>
-            <p className="text-body-sm text-fg-secondary leading-relaxed">
-              登录后可云端同步自定义卡组、保存个人战绩与完整对局回放，并以专属指挥官代号进入实时对战房间。
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-4 relative z-10">
-          <div className="border-l-2 border-crimson-500 pl-3 py-1 space-y-1">
-            <div className="font-display text-hud uppercase text-fg-muted">
-              SECURITY LEVEL
-            </div>
-            <div className="text-caption text-fg-secondary">
-              加密口令校验 · 会话签名验证 · 权限隔离保护
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between pt-2">
-            <HudCaution label="AUTHORIZED ACCESS" />
-            <HudStripes className="w-16 h-2.5" />
-          </div>
-        </div>
-      </div>
-
-      {/* 右侧登录 / 注册表单区 */}
-      <div className="lg:col-span-7 p-6 sm:p-8 md:p-10 flex flex-col justify-between">
-        <div>
-          {/* 后台重定向安全警示 */}
-          {redirectPath.startsWith('/admin') && (
-            <div
-              role="alert"
-              className="mb-6 p-3.5 border border-crimson-500/60 bg-crimson-700/20 text-caption text-crimson-400 flex items-center gap-2.5"
-            >
-              <ShieldAlert className="w-4 h-4 shrink-0" />
-              <span>后台管理系统受最高安全协议限制，请使用管理员账号登录以继续。</span>
-            </div>
-          )}
-
-          {/* 标题栏 */}
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <p className="font-display text-hud uppercase text-fg-muted">
-                COMMANDER ACCESS TERMINAL
+              <h1 className="font-display text-display-lg font-bold text-fg leading-snug">
+                指挥官身份
+                <br />
+                安全接入协议
+              </h1>
+              <p className="text-body-sm text-fg-secondary leading-relaxed">
+                登录后可云端同步 50 张自定构筑、保留完整战绩与回放档案，并以专属代号随时接入实时对战席位。
               </p>
-              <h2 className="text-title font-bold text-fg mt-0.5">
-                {activeTab === 'login' ? '指挥官登录' : '建立新指挥官档案'}
-              </h2>
             </div>
-            <Badge variant="neutral" className="font-num">
-              AUTH-V2
-            </Badge>
           </div>
 
-          {/* 官网风格标签页 */}
-          <Tabs
-            items={[
-              { id: 'login', label: '指挥官登录' },
-              { id: 'register', label: '新指挥官注册' },
-            ]}
-            value={activeTab}
-            onChange={(val) => {
-              setActiveTab(val);
-              setErrorMsg(null);
-              setSuccessMsg(null);
-            }}
-            className="mb-6"
-          />
-
-          {/* 错误与成功反馈 */}
-          {errorMsg && (
-            <div
-              role="alert"
-              className="mb-5 p-3 border border-crimson-500/60 bg-crimson-700/20 text-caption text-crimson-400 flex items-center gap-2 animate-in fade-in duration-fast"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+          <div className="space-y-3 pt-6 border-t border-hairline-primary">
+            <div className="rounded-sm bg-surface border border-hairline-subtle p-3.5 shadow-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-mono text-micro uppercase text-cobalt-ink">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>SECURITY LEVEL · VERIFIED</span>
+              </div>
+              <div className="text-label-sm text-fg-secondary">
+                随机盐口令散列 · 会话签名隔离 · 访客身份大厅可用
+              </div>
             </div>
-          )}
+          </div>
+        </div>
 
-          {successMsg && (
-            <div className="mb-5 p-3 border border-success/50 bg-success/10 text-caption text-success flex items-center gap-2 animate-in fade-in duration-fast">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{successMsg}</span>
+        {/* 右侧 7 列：白瓷 / 碳黑登录与注册面板 */}
+        <div className="lg:col-span-7 p-6 sm:p-8 md:p-10 flex flex-col justify-between bg-surface">
+          <div>
+            {/* 移动端紧凑标头 */}
+            <div className="flex lg:hidden items-center justify-between pb-4 mb-5 border-b border-hairline-subtle">
+              <div>
+                <div className="font-display text-body-md font-bold text-fg">
+                  战双帕弥什 卡牌对战
+                </div>
+                <div className="font-mono text-micro uppercase text-fg-muted">
+                  BABYLONIA TCG TERMINAL
+                </div>
+              </div>
+              <Badge variant="cobalt">AUTH</Badge>
             </div>
-          )}
 
-          {/* 表单本体 */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              label="账号 / 用户名"
-              required
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="请输入账号代号（至少 3 位）"
-              leftSlot={<User className="w-4 h-4" />}
-              className="font-num"
-            />
-
-            <Input
-              label="身份验证密码"
-              type="password"
-              required
-              autoComplete={activeTab === 'login' ? 'current-password' : 'new-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={activeTab === 'login' ? '请输入身份验证密码' : '请设置密码（至少 6 位）'}
-              leftSlot={<KeyRound className="w-4 h-4" />}
-              className="font-num"
-            />
-
-            {activeTab === 'register' && (
-              <div className="animate-in fade-in slide-in-from-top-1 duration-fast">
-                <Input
-                  label="指挥官自定义昵称（选填，留空则同用户名）"
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="例如：灰鸦小队·里 / 露西亚"
-                  leftSlot={<Sparkles className="w-4 h-4" />}
-                  hint="此名称将在大厅对战、战绩记录与对战房间中公开显示。"
-                />
+            {redirectPath.startsWith('/admin') && (
+              <div
+                role="alert"
+                className="mb-6 p-3.5 rounded-sm border border-vermilion-border bg-vermilion-soft text-label-sm text-vermilion-ink flex items-center gap-2.5"
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>后台管理系统受管理员权限限制，请使用管理员账号登录。</span>
               </div>
             )}
 
-            <div className="pt-2">
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                loading={submitting}
-                className="w-full"
-              >
-                <span>
-                  {activeTab === 'login' ? '接入作战终端' : '建立作战档案并接入'}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <p className="font-mono text-eyebrow uppercase text-fg-muted">
+                  COMMANDER ACCESS
+                </p>
+                <h2 className="font-display text-title-md font-bold text-fg mt-0.5">
+                  {activeTab === 'login' ? '指挥官登录' : '建立新指挥官档案'}
+                </h2>
+              </div>
+              <Badge variant="neutral">AUTH-V2</Badge>
             </div>
-          </form>
-        </div>
 
-        {/* 底部返回链接 */}
-        <div className="mt-8 pt-4 border-t border-line flex items-center justify-between text-caption">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg transition-colors duration-fast"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>返回终端首页</span>
-          </Link>
-          <span className="font-display text-hud uppercase text-fg-disabled">
-            GUEST MODE AVAILABLE IN LOBBY
-          </span>
+            <Tabs
+              variant="underline"
+              items={[
+                { id: 'login', label: '指挥官登录' },
+                { id: 'register', label: '新指挥官注册' },
+              ]}
+              value={activeTab}
+              onChange={(val) => {
+                setActiveTab(val);
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              className="mb-6"
+            />
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="mb-5 p-3 rounded-sm border border-vermilion-border bg-vermilion-soft text-label-sm text-vermilion-ink flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="mb-5 p-3 rounded-sm border border-emerald-border bg-emerald-soft text-label-sm text-emerald-ink flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input
+                label="账号 / 用户名"
+                required
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="请输入账号代号（至少 3 位）"
+                leftSlot={<User className="w-4 h-4" />}
+                className="font-mono"
+              />
+
+              <Input
+                label="身份验证密码"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete={activeTab === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={activeTab === 'login' ? '请输入登录密码' : '请设置密码（至少 6 位）'}
+                leftSlot={<KeyRound className="w-4 h-4" />}
+                rightSlot={
+                  <button
+                    type="button"
+                    aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="text-fg-muted hover:text-fg transition-colors cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                }
+                className="font-mono"
+              />
+
+              {activeTab === 'register' && (
+                <Input
+                  label="指挥官显示昵称（选填）"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="例如：露西亚·鸦羽 / 灰鸦队长"
+                  leftSlot={<Sparkles className="w-4 h-4" />}
+                  hint="留空将默认使用账号名，随时可在顶部身份栏修改。"
+                />
+              )}
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={submitting}
+                  className="w-full"
+                >
+                  <span>{activeTab === 'login' ? '接入对战终端' : '建立档案并接入'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          <div className="mt-8 pt-4 border-t border-hairline-subtle flex flex-wrap items-center justify-between gap-2 text-label-sm">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-fg-secondary hover:text-cobalt-ink transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>返回首页</span>
+            </Link>
+            <Link href="/rooms" className="text-cobalt-ink hover:underline font-medium">
+              以游客身份直接前往大厅 →
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -290,13 +303,16 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-screen bg-tactical-grid text-fg flex flex-col items-center justify-center p-4 sm:p-6">
+    <main className="min-h-screen bg-orbital-grid text-fg flex flex-col items-center justify-center p-4 sm:p-6 relative">
+      <div className="w-full max-w-4xl flex items-center justify-end mb-4">
+        <ThemeToggle />
+      </div>
       <Suspense
         fallback={
-          <div className="border border-line bg-ink-900 px-6 py-4 text-body-sm text-fg-secondary flex items-center gap-3">
+          <div className="rounded-panel border border-hairline-primary bg-surface px-6 py-4 text-body-sm text-fg-secondary shadow-ceramic flex items-center gap-3">
             <span
               aria-hidden="true"
-              className="h-4 w-4 border border-crimson-500 border-t-transparent rounded-full animate-spin"
+              className="h-4 w-4 border-2 border-cobalt border-t-transparent rounded-full animate-spin"
             />
             <span>正在建立安全信道...</span>
           </div>

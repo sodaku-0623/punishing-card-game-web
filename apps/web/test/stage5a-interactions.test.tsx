@@ -666,7 +666,6 @@ describe('Stage 5A (§5.3) 前端关键交互与互斥回归测试', () => {
         onToggleRuleGuideModal: ReturnType<typeof vi.fn>;
         onToggleShortcutsModal: ReturnType<typeof vi.fn>;
         onToggleSound: ReturnType<typeof vi.fn>;
-        onSelectHandCard: ReturnType<typeof vi.fn>;
         onToggleOrbSelection: ReturnType<typeof vi.fn>;
         onEliminateOrbs: ReturnType<typeof vi.fn>;
       };
@@ -679,7 +678,6 @@ describe('Stage 5A (§5.3) 前端关键交互与互斥回归测试', () => {
         onToggleRuleGuideModal: vi.fn(),
         onToggleShortcutsModal: vi.fn(),
         onToggleSound: vi.fn(),
-        onSelectHandCard: vi.fn(),
         onToggleOrbSelection: vi.fn(),
         onEliminateOrbs: vi.fn(),
       };
@@ -687,10 +685,6 @@ describe('Stage 5A (§5.3) 前端关键交互与互斥回归测试', () => {
         hasBlockingOverlay: false,
         hasDomOverlay: false,
         hasInspectableCard: true,
-        myHandCards: [
-          makeCard({ instanceId: 'h1', cardNumber: 'ST01-001', zone: 'HAND' }),
-          makeCard({ instanceId: 'h2', cardNumber: 'ST01-002', zone: 'HAND' }),
-        ],
         myOrbs: [
           makeCard({
             instanceId: 'o1',
@@ -860,13 +854,14 @@ describe('Stage 5A (§5.3) 前端关键交互与互斥回归测试', () => {
         expect(spies.onToggleSound).toHaveBeenCalledTimes(1);
       }
 
-      // 1~7 选择手牌（存在手牌消费，空槽不消费）
+      // 已移除 1~7 选择手牌快捷键，按数字键不再消费也不拦截
       {
-        const { ctx, spies } = makeHotkeyContext();
-        expect(dispatchGameHotkey(makeKeyEvent('2'), ctx)).toBe(true);
-        expect(spies.onSelectHandCard).toHaveBeenCalledWith(ctx.myHandCards[1]);
-        expect(dispatchGameHotkey(makeKeyEvent('7'), ctx)).toBe(false);
-        expect(spies.onSelectHandCard).toHaveBeenCalledTimes(1);
+        const { ctx } = makeHotkeyContext();
+        for (const digit of ['1', '2', '3', '4', '5', '6', '7']) {
+          const evt = makeKeyEvent(digit);
+          expect(dispatchGameHotkey(evt, ctx)).toBe(false);
+          expect(evt.preventDefault).not.toHaveBeenCalled();
+        }
       }
 
       // Q~Y 选择信号球（正面可消球消费，背面球不消费）与 X 触发相邻三消

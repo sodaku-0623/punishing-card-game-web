@@ -218,8 +218,8 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       expect(html).not.toContain('PACKAGE // 卡包与预组');
       expect(html).toContain('<table');
       expect(html).toContain('显示 <strong class="text-fg">25-');
-      expect(html).toContain('>PAGE</span><span class="font-semibold text-crimson-500">02</span>');
-      expect(html).toContain('border-crimson-500 bg-crimson-500 text-fg font-semibold">2</button>');
+      expect(html).toContain('>PAGE</span><span class="font-semibold text-cobalt-ink">02</span>');
+      expect(html).toContain('border-cobalt bg-cobalt text-fg-on-accent font-semibold shadow-xs">2</button>');
       expect(html).toContain('from=q%3D%25E9%259C%25B2%25E8%25A5%25BF%25E4%25BA%259A');
       expect(html).toContain('page%3D2');
 

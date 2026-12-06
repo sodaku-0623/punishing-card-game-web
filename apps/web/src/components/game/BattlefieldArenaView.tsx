@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useState } from 'react';
 import { getTimingStatus } from '@/lib/timing';
 import {
   BattlefieldSlot,
@@ -12,7 +12,7 @@ import { BattlefieldSlotView } from './BattlefieldSlotView';
 import { ProcessingZoneView } from './ProcessingZoneView';
 import { DeckZoneView } from './DeckZoneView';
 import { GraveyardZoneView } from './GraveyardZoneView';
-import { Swords, Clock, Shield, Zap } from 'lucide-react';
+import { Swords, Shield, Zap, X } from 'lucide-react';
 import { findCardByNumberOrId } from '@/lib/cards-data';
 import {
   getSlotOccupancy,
@@ -28,6 +28,11 @@ import {
   ActivatedAbilityOption,
   NonTacticsInstantOption,
 } from '@/lib/battle-actions';
+import {
+  resolveFrontlinePrompt,
+  resolveSlotDropHint,
+  type ActiveDragIntent,
+} from '@/lib/action-prompt';
 
 const EMPTY_SLOTS: BattlefieldSlot[] = [];
 const EMPTY_ABILITY_OPTIONS: ActivatedAbilityOption[] = [];
@@ -53,6 +58,11 @@ interface BattlefieldArenaViewProps {
   myGraveyardCards: CardInstance[];
   opponentGraveyardCards: CardInstance[];
   usableNonTacticsInstants?: NonTacticsInstantOption[];
+  targetingMode?: 'NONE' | 'ATTACK' | 'EQUIP';
+  activeDragIntent?: ActiveDragIntent | null;
+  onDragIntentChange?: (intent: ActiveDragIntent | null) => void;
+  onDropTacticsCenter?: (cardInstanceId: string) => void;
+  onCancelTargeting?: () => void;
   onRoleClick: (cardId: string) => void;
   onRoleDoubleClick: (cardId: string) => void;
   onRoleContextMenu: (e: React.MouseEvent, card: CardInstance) => void;
@@ -103,6 +113,11 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
   myGraveyardCards,
   opponentGraveyardCards,
   usableNonTacticsInstants = [],
+  targetingMode = 'NONE',
+  activeDragIntent = null,
+  onDragIntentChange,
+  onDropTacticsCenter,
+  onCancelTargeting,
   onRoleClick,
   onRoleDoubleClick,
   onRoleContextMenu,
@@ -199,176 +214,241 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
     [gameState, resolvedMyUserId, selectedHandCard]
   );
 
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [arenaStyle, setArenaStyle] = useState<React.CSSProperties>({
-    aspectRatio: '2560 / 1440',
-    maxWidth: '100%',
-    maxHeight: '100%',
-    width: 'auto',
-    height: '100%',
-  });
+  const selectedEquipCard = isSelectedStandaloneEquip && selectedBattlefieldCardId
+    ? gameState.publicCards?.[selectedBattlefieldCardId]
+    : undefined;
 
-  useEffect(() => {
-    const parent = wrapperRef.current?.parentElement;
-    if (!parent) return;
+  const effectiveSlotIntent = useMemo<ActiveDragIntent | null>(() => {
+    if (activeDragIntent) return activeDragIntent;
+    if (selectedAttackerCard) {
+      return { kind: 'ATTACKER', cardId: selectedAttackerCard.instanceId };
+    }
+    if (isSelectedStandaloneEquip && selectedBattlefieldCardId) {
+      return { kind: 'EQUIP', cardId: selectedBattlefieldCardId };
+    }
+    if (selectedHandCard) {
+      return {
+        kind: 'HAND_CARD',
+        cardId: selectedHandCard.instanceId,
+        cardType: selectedHandDef?.cardType,
+      };
+    }
+    return null;
+  }, [
+    activeDragIntent,
+    selectedAttackerCard,
+    isSelectedStandaloneEquip,
+    selectedBattlefieldCardId,
+    selectedHandCard,
+    selectedHandDef?.cardType,
+  ]);
 
-    const updateDimensions = () => {
-      const { clientWidth, clientHeight } = parent;
-      if (clientWidth <= 0 || clientHeight <= 0) return;
+  const frontline = useMemo(
+    () =>
+      resolveFrontlinePrompt(gameState, resolvedMyUserId, {
+        targetingMode,
+        selectedHandCard,
+        selectedAttackerCard,
+        selectedEquipCard,
+        activeDragIntent,
+        timing,
+      }),
+    [
+      gameState,
+      resolvedMyUserId,
+      targetingMode,
+      selectedHandCard,
+      selectedAttackerCard,
+      selectedEquipCard,
+      activeDragIntent,
+      timing,
+    ]
+  );
 
-      const targetRatio = 2560 / 1440;
-      const currentRatio = clientWidth / clientHeight;
+  const [isCenterDragOver, setIsCenterDragOver] = useState(false);
 
-      let w: number;
-      let h: number;
+  const handleCenterDragOver = useCallback(
+    (e: React.DragEvent) => {
+      if (!onDropTacticsCenter || !frontline.canCenterDropTactics) return;
+      if (!e.dataTransfer?.types?.includes('text/card-instance-id')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (!isCenterDragOver) setIsCenterDragOver(true);
+    },
+    [onDropTacticsCenter, frontline.canCenterDropTactics, isCenterDragOver]
+  );
 
-      if (currentRatio > targetRatio) {
-        h = clientHeight;
-        w = Math.floor(h * targetRatio);
-      } else {
-        w = clientWidth;
-        h = Math.floor(w / targetRatio);
-      }
-
-      setArenaStyle({
-        width: `${w}px`,
-        height: `${h}px`,
-        maxWidth: '100%',
-        maxHeight: '100%',
-        aspectRatio: '2560 / 1440',
-      });
-    };
-
-    updateDimensions();
-    const observer = new ResizeObserver(updateDimensions);
-    observer.observe(parent);
-    window.addEventListener('resize', updateDimensions);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateDimensions);
-    };
+  const handleCenterDragLeave = useCallback(() => {
+    setIsCenterDragOver(false);
   }, []);
 
+  const handleCenterDrop = useCallback(
+    (e: React.DragEvent) => {
+      setIsCenterDragOver(false);
+      if (!onDropTacticsCenter || !frontline.canCenterDropTactics) return;
+      const cardId = e.dataTransfer?.getData('text/card-instance-id');
+      if (!cardId) return;
+      e.preventDefault();
+      onDropTacticsCenter(cardId);
+      onDragIntentChange?.(null);
+    },
+    [onDropTacticsCenter, frontline.canCenterDropTactics, onDragIntentChange]
+  );
+
+  const mirroredOpponentSlots = useMemo(
+    () => [...opponentSlots.slice(0, 5)].reverse(),
+    [opponentSlots]
+  );
+
   return (
-    <div
-      ref={wrapperRef}
-      className="relative mx-auto select-none border border-line-strong overflow-hidden ygo-battlefield-mat flex-shrink-0"
-      style={arenaStyle}
-    >
-      {/* 顶/底阵营边线与微暗边缘过渡 */}
-      <div className="absolute inset-x-0 top-0 h-px bg-crimson-500/40 pointer-events-none z-20" />
-      <div className="absolute inset-x-0 bottom-0 h-px bg-teal-400/40 pointer-events-none z-20" />
-      <div className="absolute inset-0 bg-gradient-to-b from-ink-950/35 via-transparent to-ink-950/40 pointer-events-none" />
+    <div className="relative w-full max-w-shell-wide h-full max-h-full mx-auto select-none rounded-panel border border-hairline-primary bg-surface-2/80 shadow-ceramic overflow-hidden ygo-battlefield-mat flex items-stretch gap-2 p-2 sm:p-2.5">
+      {/* 顶/底阵营建筑指示细线 */}
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-vermilion/35 pointer-events-none z-20" />
+      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-cobalt/40 pointer-events-none z-20" />
 
-      {/* ================= 敌方战场 5 个绝对卡位 ================= */}
-      {opponentSlots.slice(0, 5).map((slot, index) => {
-        const pos = OPPONENT_SLOT_POSITIONS[index] || OPPONENT_SLOT_POSITIONS[0];
-        const occupancy = getSlotOccupancy(slot, gameState.publicCards);
-        const slotCard = occupancy.card;
-        const isLegalAttackTarget = Boolean(
-          selectedAttackerCard &&
-            occupancy.kind === 'ROLE' &&
-            slotCard &&
-            isLegalRoleAttackTarget(gameState, resolvedMyUserId, selectedAttackerCard, slotCard)
-        );
+      {/* ================= 左翼：双方战术处理与浮空区 ================= */}
+      <div className="relative z-10 w-24 sm:w-28 shrink-0 flex flex-col justify-between gap-2 min-h-0">
+        <div className="flex-1 min-h-0 flex items-stretch">
+          <ProcessingZoneView
+            gameState={gameState}
+            playerId={opponentUserId}
+            isMyZone={false}
+            compact={true}
+            onCardClick={onInspectCard}
+            onCardLongPress={onRoleLongPress}
+            onCardHover={onRoleHover}
+          />
+        </div>
+        <div className="flex-1 min-h-0 flex items-stretch">
+          <ProcessingZoneView
+            gameState={gameState}
+            playerId={resolvedMyUserId}
+            isMyZone={true}
+            compact={true}
+            onCardClick={onInspectCard}
+            onCardLongPress={onRoleLongPress}
+            onCardHover={onRoleHover}
+          />
+        </div>
+      </div>
 
-        const isAttacking =
-          !!attackAnim && occupancy.kind === 'ROLE' && !!slotCard && attackAnim.attackerCardId === slotCard.instanceId;
-        const isHit =
-          !!attackAnim &&
-          occupancy.kind === 'ROLE' &&
-          !!slotCard &&
-          attackAnim.targetCardId === slotCard.instanceId &&
-          attackAnim.isClashing;
+      {/* ================= 中央主战区：5×2 战场格与战术交战前线 ================= */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col justify-between gap-1.5 min-h-0">
+        {/* 敌方战场 5 个对位卡位 (面对面 180° 镜像排列) */}
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 flex-1 min-h-0 items-center">
+          {mirroredOpponentSlots.map((slot) => {
+            const occupancy = getSlotOccupancy(slot, gameState.publicCards);
+            const slotCard = occupancy.card;
+            const isLegalAttackTarget = Boolean(
+              selectedAttackerCard &&
+                occupancy.kind === 'ROLE' &&
+                slotCard &&
+                isLegalRoleAttackTarget(gameState, resolvedMyUserId, selectedAttackerCard, slotCard)
+            );
+            const slotDropHint = resolveSlotDropHint(
+              gameState,
+              resolvedMyUserId,
+              slot.slotIndex,
+              true,
+              effectiveSlotIntent
+            );
 
-        return (
-          <div
-            key={`opp-slot-${slot.slotIndex}`}
-            className="absolute z-10"
-            style={{
-              left: pos.left,
-              top: '11.11%',
-              width: pos.width,
-              height: '33.33%',
-            }}
-          >
-            <BattlefieldSlotView
-              slotIndex={slot.slotIndex}
-              roleCard={slotCard}
-              slotCardKind={occupancy.kind}
-              isTransformed={occupancy.isTransformed}
-              isOpponent
-              isSelected={selectedBattlefieldCardId === slotCard?.instanceId}
-              isLegalAttackTarget={isLegalAttackTarget}
-              isAttacking={isAttacking}
-              attackDirection={isAttacking ? attackAnim?.direction : undefined}
-              isHit={isHit}
-              onRoleClick={onRoleClick}
-              onRoleDoubleClick={onRoleDoubleClick}
-              onRoleContextMenu={onRoleContextMenu}
-              onRoleLongPress={onRoleLongPress}
-              onRoleHover={onRoleHover}
-              onOpenUnderneath={onOpenUnderneath}
-              onDropAttackTarget={onDropAttackTarget}
-            />
-          </div>
-        );
-      })}
+            const isAttacking =
+              !!attackAnim &&
+              occupancy.kind === 'ROLE' &&
+              !!slotCard &&
+              attackAnim.attackerCardId === slotCard.instanceId;
+            const isHit =
+              !!attackAnim &&
+              occupancy.kind === 'ROLE' &&
+              !!slotCard &&
+              attackAnim.targetCardId === slotCard.instanceId &&
+              attackAnim.isClashing;
 
-      {/* ================= 战术交战中线与对决状态指示 (MIDFIELD) ================= */}
-      <div
-        className="absolute z-20 flex items-center justify-between px-3"
-        style={{
-          left: '14.0%',
-          right: '17.0%',
-          top: '46.5%',
-          height: '7.0%',
-        }}
-      >
+            return (
+              <div
+                key={`opp-slot-${slot.slotIndex}`}
+                className="h-full min-h-0 flex items-center justify-center"
+              >
+                <div className="h-full max-h-44 aspect-card max-w-full">
+                  <BattlefieldSlotView
+                    slotIndex={slot.slotIndex}
+                    roleCard={slotCard}
+                    slotCardKind={occupancy.kind}
+                    isTransformed={occupancy.isTransformed}
+                    isOpponent
+                    isSelected={selectedBattlefieldCardId === slotCard?.instanceId}
+                    isLegalAttackTarget={isLegalAttackTarget}
+                    isAttacking={isAttacking}
+                    attackDirection={isAttacking ? attackAnim?.direction : undefined}
+                    isHit={isHit}
+                    dropHint={slotDropHint}
+                    onRoleClick={onRoleClick}
+                    onRoleDoubleClick={onRoleDoubleClick}
+                    onRoleContextMenu={onRoleContextMenu}
+                    onRoleLongPress={onRoleLongPress}
+                    onRoleHover={onRoleHover}
+                    onOpenUnderneath={onOpenUnderneath}
+                    onDropAttackTarget={onDropAttackTarget}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 固定高度战术交战区中线 */}
         <div
-          className={`w-full flex items-center justify-center gap-2 border-y bg-ink-950/80 backdrop-blur-sm py-1 text-caption font-sans text-fg-secondary transition-colors duration-fast ${
-            gameState.currentCombat || timing.hasInstantPriority ? 'border-crimson-500/60' : 'border-line'
+          onDragOver={handleCenterDragOver}
+          onDragLeave={handleCenterDragLeave}
+          onDrop={handleCenterDrop}
+          className={`shrink-0 min-h-9 px-3 py-1 rounded-panel border backdrop-blur-sm flex items-center justify-between gap-2 text-caption transition-colors duration-fast shadow-ceramic ${
+            isCenterDragOver || frontline.canCenterDropTactics
+              ? 'border-cobalt bg-cobalt-soft ring-1 ring-cobalt/40 shadow-float'
+              : frontline.tone === 'crimson'
+                ? 'border-vermilion-border bg-elevated/95'
+                : frontline.tone === 'gold'
+                  ? 'border-amber-border bg-elevated/95'
+                  : 'border-hairline-primary bg-glass-board/95'
           }`}
         >
-          <div className="h-px bg-line flex-1" />
-          <div className="flex items-center gap-2 flex-wrap justify-center">
-            <Swords className={`w-3.5 h-3.5 ${gameState.currentCombat ? 'text-crimson-400' : 'text-teal-400'}`} />
-            <span className="font-semibold tracking-wider text-fg">
-              战术交战区
+          <div className="flex items-center gap-2 min-w-0">
+            <Swords
+              className={`w-3.5 h-3.5 shrink-0 ${
+                frontline.tone === 'crimson'
+                  ? 'text-vermilion-ink'
+                  : frontline.tone === 'gold'
+                    ? 'text-amber-ink'
+                    : 'text-cobalt-ink'
+              }`}
+            />
+            <span className="font-semibold tracking-wider text-fg shrink-0">战术交战区</span>
+            <span className="text-hairline-strong shrink-0">|</span>
+            <span className="text-hud text-fg-secondary truncate" title={frontline.detail}>
+              {frontline.headline}
             </span>
-            <span className="font-display text-hud tracking-widest text-fg-muted uppercase hidden sm:inline">
-              5V5 TACTICAL GRID
-            </span>
+          </div>
 
-            {gameState.currentCombat && (
-              <span className="ml-1 px-2 py-0.5 bg-crimson-500/20 text-crimson-400 border border-crimson-500/60 font-semibold text-hud">
-                交战中 · 目标：{gameState.currentCombat.targetType === 'PLAYER' ? '对方玩家' : '角色卡'}
-              </span>
-            )}
-
-            {timing.waitingHint &&
-              (gameState.phase === 'COMBAT_FREE_TIMING' ||
-                gameState.phase === 'END_PHASE' ||
-                Boolean(gameState.timingWindow)) && (
-              <span className="px-2 py-0.5 bg-gold-300/15 text-gold-300 border border-gold-300/40 text-hud font-medium flex items-center gap-1">
-                <Clock className="w-3 h-3 text-gold-300" />
-                <span>{timing.waitingHint}</span>
-              </span>
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            {frontline.showCancelTargeting && onCancelTargeting && (
+              <button
+                type="button"
+                onClick={onCancelTargeting}
+                className="px-2 py-0.5 rounded-sm bg-surface-2 hover:bg-sunken border border-hairline-strong text-fg-secondary hover:text-fg text-hud flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <X className="w-3 h-3" />
+                <span>取消目标</span>
+              </button>
             )}
 
             {(timing.canDeclareBlock || timing.hasInstantPriority) && (
-              <div className="flex items-center gap-1.5 ml-1 flex-wrap justify-center">
-                <span className="px-2 py-0.5 bg-crimson-500/20 text-fg border border-crimson-500/60 text-hud font-medium flex items-center gap-1">
-                  <Shield className="w-3 h-3 text-gold-300" />
-                  <span>
-                    {timing.canDeclareBlock
-                      ? '请选择角色【阻挡】，或：'
-                      : gameState.timingWindow?.kind === 'END_PHASE' || gameState.phase === 'END_PHASE'
-                      ? '结束阶段【瞬时】窗口：'
-                      : '自由时点可使用【瞬时】/【协战】：'}
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {timing.canDeclareBlock && (
+                  <span className="px-2 py-0.5 rounded-full bg-vermilion-soft text-vermilion-ink border border-vermilion-border text-hud font-medium hidden sm:flex items-center gap-1">
+                    <Shield className="w-3 h-3" />
+                    <span>选择阻挡角色</span>
                   </span>
-                </span>
+                )}
                 {timing.hasInstantPriority &&
                   onUseInstant &&
                   usableNonTacticsInstants.map((inst) => (
@@ -376,7 +456,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
                       key={inst.card.instanceId}
                       type="button"
                       onClick={() => onUseInstant(inst.card.instanceId)}
-                      className="px-2 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                       title={`从${inst.sourceLabel}发动非战术【瞬时】(${inst.costLabel})`}
                     >
                       <Zap className="w-3 h-3 fill-current" />
@@ -388,7 +468,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
                 <button
                   type="button"
                   onClick={onPassTiming}
-                  className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud font-sans active:scale-95 transition-all duration-fast cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud font-sans active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                   title="快捷键: Space"
                 >
                   {timing.passLabel} [Space]
@@ -396,211 +476,162 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
               </div>
             )}
           </div>
-          <div className="h-px bg-line flex-1" />
+        </div>
+
+        {/* 己方战场 5 个绝对卡位 */}
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 flex-1 min-h-0 items-center">
+          {mySlots.slice(0, 5).map((slot, index) => {
+            const occupancy = getSlotOccupancy(slot, gameState.publicCards);
+            const slotCard = occupancy.card;
+            const isEmptySlot = isBattlefieldSlotEmpty(slot);
+
+            const isAscensionTargetSlot = Boolean(
+              handAscensionPlan &&
+                slotCard &&
+                handAscensionPlan.targets.some(
+                  (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === slotCard.instanceId
+                )
+            );
+
+            const isPlayTargetable = Boolean(
+              selectedHandCardId &&
+                (isAscensionTargetSlot ||
+                  (selectedHandDef?.cardType === CardType.ASSIST
+                    ? canPlayAssistOnSlot(slot, gameState.publicCards)
+                    : selectedHandDef?.cardType === CardType.EQUIPMENT
+                      ? isEmptySlot || occupancy.kind === 'ROLE'
+                      : isEmptySlot))
+            );
+            const isEquipTargetable = isSelectedStandaloneEquip && occupancy.kind === 'ROLE';
+
+            const activateOptions = mySlotActivateOptions[index] || EMPTY_ABILITY_OPTIONS;
+            const hasAbility = activateOptions.length > 0;
+            const canActivateAbility = activateOptions.some((o) => !o.disabled);
+            const canEquipStandalone =
+              isMyTurn &&
+              gameState.phase === 'MAIN_PHASE' &&
+              !gameState.currentCombat &&
+              occupancy.kind === 'STANDALONE_EQUIPMENT' &&
+              hasFriendlyRole;
+            const canPerformAssist =
+              occupancy.kind === 'ROLE' && canRolePerformAssist(gameState, resolvedMyUserId, slotCard);
+
+            const attackerCaps =
+              occupancy.kind === 'ROLE' && slotCard
+                ? getAttackerCapabilities(gameState, resolvedMyUserId, slotCard)
+                : undefined;
+            const canAttack = Boolean(attackerCaps?.canAttack);
+            const canAttackPlayer = Boolean(attackerCaps?.canAttackPlayer);
+            const canBlock = Boolean(
+              occupancy.kind === 'ROLE' &&
+                slotCard &&
+                canRoleBlockAttacker(gameState, resolvedMyUserId, slotCard)
+            );
+            const isLegalPlay = Boolean(
+              canAttack || canBlock || canActivateAbility || canEquipStandalone || canPerformAssist
+            );
+
+            const slotDropHint = resolveSlotDropHint(
+              gameState,
+              resolvedMyUserId,
+              slot.slotIndex,
+              false,
+              effectiveSlotIntent
+            );
+
+            const isAttacking =
+              !!attackAnim &&
+              occupancy.kind === 'ROLE' &&
+              !!slotCard &&
+              attackAnim.attackerCardId === slotCard.instanceId;
+            const isHit =
+              !!attackAnim &&
+              occupancy.kind === 'ROLE' &&
+              !!slotCard &&
+              attackAnim.targetCardId === slotCard.instanceId &&
+              attackAnim.isClashing;
+
+            return (
+              <div
+                key={`my-slot-${slot.slotIndex}`}
+                className="h-full min-h-0 flex items-center justify-center"
+              >
+                <div className="h-full max-h-44 aspect-card max-w-full">
+                  <BattlefieldSlotView
+                    slotIndex={slot.slotIndex}
+                    roleCard={slotCard}
+                    slotCardKind={occupancy.kind}
+                    isTransformed={occupancy.isTransformed}
+                    isSelected={selectedBattlefieldCardId === slotCard?.instanceId}
+                    isLegalPlay={isLegalPlay}
+                    isPlayTargetable={isPlayTargetable}
+                    isEquipTargetable={isEquipTargetable}
+                    canActivateAbility={canActivateAbility}
+                    activateOptions={activateOptions}
+                    canAttack={canAttack}
+                    canAttackPlayer={canAttackPlayer}
+                    canBlock={canBlock}
+                    canEquipStandalone={canEquipStandalone}
+                    canPerformAssist={canPerformAssist}
+                    hasAbility={hasAbility}
+                    isAttacking={isAttacking}
+                    attackDirection={isAttacking ? attackAnim?.direction : undefined}
+                    isHit={isHit}
+                    dropHint={slotDropHint}
+                    onDragIntentChange={onDragIntentChange}
+                    onSlotClick={onSlotClick}
+                    onRoleClick={onRoleClick}
+                    onRoleDoubleClick={onRoleDoubleClick}
+                    onRoleContextMenu={onRoleContextMenu}
+                    onRoleLongPress={onRoleLongPress}
+                    onRoleHover={onRoleHover}
+                    onActivateAbility={onActivateAbility}
+                    onOpenUnderneath={onOpenUnderneath}
+                    onAttackClick={onAttackClick}
+                    onBlockClick={onBlockClick}
+                    onEquipStartClick={onEquipStartClick}
+                    onPerformAssistClick={onPerformAssistClick}
+                    onDropCard={onDropCardToSlot}
+                    onDropEquipToRole={onDropEquipToRole}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* ================= 己方战场 5 个绝对卡位 ================= */}
-      {mySlots.slice(0, 5).map((slot, index) => {
-        const pos = MY_SLOT_POSITIONS[index] || MY_SLOT_POSITIONS[0];
-        const occupancy = getSlotOccupancy(slot, gameState.publicCards);
-        const slotCard = occupancy.card;
-        const isEmptySlot = isBattlefieldSlotEmpty(slot);
+      {/* ================= 右翼：双方牌库与墓地栈道 ================= */}
+      <div className="relative z-10 w-20 xl:w-24 shrink-0 flex flex-col justify-between gap-1 min-h-0">
+        <div className="flex flex-col gap-1">
+          <GraveyardZoneView
+            cards={opponentGraveyardCards}
+            label="敌方墓地"
+            isOpponent={true}
+            onClick={handleOpenOpponentGraveyard}
+            onCardHover={onRoleHover}
+          />
+          <DeckZoneView
+            cardCount={gameState.opponentDeckCount}
+            label="敌方牌组"
+            isMyDeck={false}
+          />
+        </div>
 
-        const isAscensionTargetSlot = Boolean(
-          handAscensionPlan &&
-            slotCard &&
-            handAscensionPlan.targets.some(
-              (t) => t.zone === 'BATTLEFIELD' && t.card.instanceId === slotCard.instanceId
-            )
-        );
-
-        const isPlayTargetable = Boolean(
-          selectedHandCardId &&
-            (isAscensionTargetSlot ||
-              (selectedHandDef?.cardType === CardType.ASSIST
-                ? canPlayAssistOnSlot(slot, gameState.publicCards)
-                : selectedHandDef?.cardType === CardType.EQUIPMENT
-                ? isEmptySlot || occupancy.kind === 'ROLE'
-                : isEmptySlot))
-        );
-        const isEquipTargetable = isSelectedStandaloneEquip && occupancy.kind === 'ROLE';
-
-        const activateOptions = mySlotActivateOptions[index] || EMPTY_ABILITY_OPTIONS;
-        const hasAbility = activateOptions.length > 0;
-        const canActivateAbility = activateOptions.some((o) => !o.disabled);
-        const canEquipStandalone =
-          isMyTurn &&
-          gameState.phase === 'MAIN_PHASE' &&
-          !gameState.currentCombat &&
-          occupancy.kind === 'STANDALONE_EQUIPMENT' &&
-          hasFriendlyRole;
-        const canPerformAssist =
-          occupancy.kind === 'ROLE' && canRolePerformAssist(gameState, resolvedMyUserId, slotCard);
-
-        const attackerCaps =
-          occupancy.kind === 'ROLE' && slotCard
-            ? getAttackerCapabilities(gameState, resolvedMyUserId, slotCard)
-            : undefined;
-        const canAttack = Boolean(attackerCaps?.canAttack);
-        const canAttackPlayer = Boolean(attackerCaps?.canAttackPlayer);
-        const canBlock = Boolean(
-          occupancy.kind === 'ROLE' &&
-            slotCard &&
-            canRoleBlockAttacker(gameState, resolvedMyUserId, slotCard)
-        );
-        const isLegalPlay = Boolean(
-          canAttack || canBlock || canActivateAbility || canEquipStandalone || canPerformAssist
-        );
-
-        const isAttacking =
-          !!attackAnim && occupancy.kind === 'ROLE' && !!slotCard && attackAnim.attackerCardId === slotCard.instanceId;
-        const isHit =
-          !!attackAnim &&
-          occupancy.kind === 'ROLE' &&
-          !!slotCard &&
-          attackAnim.targetCardId === slotCard.instanceId &&
-          attackAnim.isClashing;
-
-        return (
-          <div
-            key={`my-slot-${slot.slotIndex}`}
-            className="absolute z-10"
-            style={{
-              left: pos.left,
-              top: '54.86%',
-              width: pos.width,
-              height: '33.33%',
-            }}
-          >
-            <BattlefieldSlotView
-              slotIndex={slot.slotIndex}
-              roleCard={slotCard}
-              slotCardKind={occupancy.kind}
-              isTransformed={occupancy.isTransformed}
-              isSelected={selectedBattlefieldCardId === slotCard?.instanceId}
-              isLegalPlay={isLegalPlay}
-              isPlayTargetable={isPlayTargetable}
-              isEquipTargetable={isEquipTargetable}
-              canActivateAbility={canActivateAbility}
-              activateOptions={activateOptions}
-              canAttack={canAttack}
-              canAttackPlayer={canAttackPlayer}
-              canBlock={canBlock}
-              canEquipStandalone={canEquipStandalone}
-              canPerformAssist={canPerformAssist}
-              hasAbility={hasAbility}
-              isAttacking={isAttacking}
-              attackDirection={isAttacking ? attackAnim?.direction : undefined}
-              isHit={isHit}
-              onSlotClick={onSlotClick}
-              onRoleClick={onRoleClick}
-              onRoleDoubleClick={onRoleDoubleClick}
-              onRoleContextMenu={onRoleContextMenu}
-              onRoleLongPress={onRoleLongPress}
-              onRoleHover={onRoleHover}
-              onActivateAbility={onActivateAbility}
-              onOpenUnderneath={onOpenUnderneath}
-              onAttackClick={onAttackClick}
-              onBlockClick={onBlockClick}
-              onEquipStartClick={onEquipStartClick}
-              onPerformAssistClick={onPerformAssistClick}
-              onDropCard={onDropCardToSlot}
-              onDropEquipToRole={onDropEquipToRole}
-            />
-          </div>
-        );
-      })}
-
-      {/* ================= 左翼：官方战术处理区 ================= */}
-      <div
-        className="absolute z-10 flex flex-col items-center justify-center"
-        style={{
-          left: '2.34%',
-          top: '38.88%',
-          width: '10.15%',
-          height: '22.22%',
-        }}
-      >
-        <ProcessingZoneView
-          gameState={gameState}
-          playerId={resolvedMyUserId}
-          isMyZone={true}
-          compact={true}
-          onCardClick={onInspectCard}
-          onCardLongPress={onRoleLongPress}
-          onCardHover={onRoleHover}
-        />
-      </div>
-
-      {/* ================= 敌方牌库与墓地 (右侧上方) ================= */}
-      <div
-        className="absolute z-10 flex flex-col items-center justify-center gap-1"
-        style={{
-          left: '85.15%',
-          top: '11.11%',
-          width: '10.94%',
-          height: '15.97%',
-        }}
-      >
-        <GraveyardZoneView
-          cards={opponentGraveyardCards}
-          label="敌方墓地"
-          isOpponent={true}
-          onClick={handleOpenOpponentGraveyard}
-          onCardHover={onRoleHover}
-        />
-      </div>
-
-      <div
-        className="absolute z-10 flex flex-col items-center justify-center gap-1"
-        style={{
-          left: '85.15%',
-          top: '28.47%',
-          width: '10.94%',
-          height: '15.97%',
-        }}
-      >
-        <DeckZoneView
-          cardCount={gameState.opponentDeckCount}
-          label="敌方牌组"
-          isMyDeck={false}
-        />
-      </div>
-
-      {/* ================= 我方牌库与墓地 (右侧下方) ================= */}
-      <div
-        className="absolute z-10 flex flex-col items-center justify-center gap-1"
-        style={{
-          left: '85.15%',
-          top: '54.86%',
-          width: '10.94%',
-          height: '15.97%',
-        }}
-      >
-        <DeckZoneView
-          cardCount={gameState.myDeckCount}
-          label="我方牌组"
-          isMyDeck={true}
-        />
-      </div>
-
-      <div
-        className="absolute z-10 flex flex-col items-center justify-center gap-1"
-        style={{
-          left: '85.15%',
-          top: '72.22%',
-          width: '10.94%',
-          height: '15.97%',
-        }}
-      >
-        <GraveyardZoneView
-          cards={myGraveyardCards}
-          label="我方墓地"
-          isOpponent={false}
-          onClick={handleOpenMyGraveyard}
-          onCardHover={onRoleHover}
-        />
+        <div className="flex flex-col gap-1">
+          <DeckZoneView
+            cardCount={gameState.myDeckCount}
+            label="我方牌组"
+            isMyDeck={true}
+          />
+          <GraveyardZoneView
+            cards={myGraveyardCards}
+            label="我方墓地"
+            isOpponent={false}
+            onClick={handleOpenMyGraveyard}
+            onCardHover={onRoleHover}
+          />
+        </div>
       </div>
 
       {/* ================= 攻击碰撞闪光与刀光特效图层 (单次爆发) ================= */}
@@ -613,10 +644,10 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           }}
         >
           <div className="relative flex items-center justify-center">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-r from-crimson-500 via-gold-300 to-fg opacity-90 blur-[2px] shadow-glow-crimson" />
-            <div className="absolute w-32 h-32 border border-fg/80 rotate-45" />
-            <div className="absolute w-44 h-0.5 bg-fg transform rotate-45 ring-1 ring-fg/60 shadow-overlay" />
-            <div className="absolute w-44 h-0.5 bg-fg transform -rotate-45 ring-1 ring-fg/60 shadow-overlay" />
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-r from-vermilion via-amber to-elevated opacity-85 shadow-float" />
+            <div className="absolute w-32 h-32 border border-elevated rotate-45" />
+            <div className="absolute w-44 h-0.5 bg-elevated transform rotate-45 ring-1 ring-vermilion/60 shadow-float" />
+            <div className="absolute w-44 h-0.5 bg-elevated transform -rotate-45 ring-1 ring-vermilion/60 shadow-float" />
           </div>
         </div>
       )}

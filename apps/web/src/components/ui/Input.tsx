@@ -13,7 +13,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 /**
- * 直角战术表单输入框 (docs/design/design-spec.md 5.6)
+ * 巴比伦尼亚 V2.0 精密仪器输入框
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   function Input(
@@ -38,7 +38,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-caption text-fg-muted mb-1.5 font-medium"
+            className="block text-label-sm text-fg-secondary mb-1.5 font-medium"
           >
             {label}
           </label>
@@ -54,11 +54,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             aria-invalid={error ? 'true' : undefined}
             className={cn(
-              'w-full h-9 px-3 bg-ink-800 border text-body text-fg placeholder:text-fg-disabled rounded-none',
-              'transition-colors duration-fast ease-enter focus:outline-none',
+              'w-full h-9 px-3 rounded-sm bg-surface dark:bg-sunken border text-body-md text-fg placeholder:text-fg-disabled shadow-inset-well select-text',
+              'transition-colors duration-fast ease-enter focus:outline-none focus:ring-2',
               error
-                ? 'border-crimson-400 focus:border-crimson-400'
-                : 'border-line focus:border-teal-400',
+                ? 'border-vermilion focus:border-vermilion focus:ring-vermilion/20'
+                : 'border-hairline-primary hover:border-hairline-strong focus:border-cobalt focus:ring-cobalt/20',
               leftSlot && 'pl-9',
               rightSlot && 'pr-9',
               className,
@@ -72,9 +72,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p className="mt-1 text-caption text-crimson-400">{error}</p>
+          <p role="alert" className="mt-1 text-label-sm text-vermilion-ink">
+            {error}
+          </p>
         ) : hint ? (
-          <p className="mt-1 text-caption text-fg-muted">{hint}</p>
+          <p className="mt-1 text-label-sm text-fg-muted">{hint}</p>
         ) : null}
       </div>
     );

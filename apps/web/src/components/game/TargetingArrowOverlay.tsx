@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { HudBrackets } from '@/components/ui';
 
 interface TargetingArrowOverlayProps {
   attackerCardId: string | null;
@@ -286,12 +285,12 @@ export const TargetingArrowOverlay: React.FC<TargetingArrowOverlayProps> = React
           style={{ left: endX, top: endY }}
         >
           <div className="relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center">
-            <HudBrackets size="md" color="crimson" />
-            <div className="absolute inset-3 border border-crimson-500/70 rotate-45" />
-            <div className="w-2 h-2 bg-crimson-500 shadow-glow-crimson" />
+            <div className="absolute inset-0 rounded-full border-2 border-vermilion/80" />
+            <div className="absolute inset-3 border border-vermilion-border rotate-45" />
+            <div className="w-2.5 h-2.5 rounded-full bg-vermilion shadow-float" />
           </div>
 
-          <div className="px-2.5 py-0.5 clip-corner-sm bg-ink-950/95 border border-crimson-500 text-crimson-400 font-sans text-hud font-semibold uppercase tracking-wider">
+          <div className="px-2.5 py-0.5 rounded-full bg-elevated/95 border border-vermilion-border text-vermilion-ink shadow-float font-sans text-hud font-semibold uppercase tracking-wider">
             {hoveredTarget.type === 'PLAYER' ? '锁定 · 对手玩家（点击攻击）' : '锁定 · 目标角色（点击攻击）'}
           </div>
         </div>

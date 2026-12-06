@@ -20624,7 +20624,7 @@ export function formatCardType(type: CardType | string | undefined, isInstant?: 
 }
 
 /**
- * 获取属性的中文名称与徽章显示样式
+ * 获取属性的中文名称与徽章显示样式（全站七属性唯一语义色源，零紫色）
  */
 export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?: string) {
   if (attrName === '空' || attr === ElementAttribute.VOID || attr === 'VOID') {
@@ -20633,8 +20633,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
       fullName: '空属性',
       text: '空 VOID',
       badgeText: '空 VOID',
-      color: 'text-steel-300 border-steel-500/60 bg-steel-700/30',
-      tagColor: 'text-steel-300 border-steel-500/50 bg-steel-700/40',
+      color: 'text-airborne border-airborne/45 bg-airborne/10',
+      tagColor: 'text-airborne border-airborne/45 bg-airborne/10',
+      dotColor: 'bg-airborne',
     };
   }
   switch (attr) {
@@ -20645,8 +20646,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '物理属性',
         text: '物理 PHYSICAL',
         badgeText: '物理 PHYSICAL',
-        color: 'text-gold-300 border-gold-300/50 bg-gold-300/10',
-        tagColor: 'text-gold-300 border-gold-300/40 bg-ink-850',
+        color: 'text-fg border-hairline-strong bg-surface-2',
+        tagColor: 'text-fg-secondary border-hairline-primary bg-surface-2',
+        dotColor: 'bg-fg',
       };
     case ElementAttribute.DARK:
     case 'DARK':
@@ -20655,8 +20657,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '暗属性',
         text: '暗 DARK',
         badgeText: '暗 DARK',
-        color: 'text-crimson-400 border-crimson-500/50 bg-crimson-700/20',
-        tagColor: 'text-crimson-400 border-crimson-500/40 bg-ink-850',
+        color: 'text-vermilion-ink border-vermilion-border bg-vermilion-soft',
+        tagColor: 'text-vermilion-ink border-vermilion-border bg-vermilion-soft',
+        dotColor: 'bg-vermilion',
       };
     case ElementAttribute.FIRE:
     case 'FIRE':
@@ -20665,8 +20668,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '火属性',
         text: '火 FIRE',
         badgeText: '火 FIRE',
-        color: 'text-orb-red border-orb-red/50 bg-orb-red/10',
-        tagColor: 'text-orb-red border-orb-red/40 bg-ink-850',
+        color: 'text-orbTint-red-ink border-orbTint-red-border bg-orbTint-red-soft',
+        tagColor: 'text-orbTint-red-ink border-orbTint-red-border bg-orbTint-red-soft',
+        dotColor: 'bg-orb-red',
       };
     case ElementAttribute.ICE:
     case 'ICE':
@@ -20675,8 +20679,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '冰属性',
         text: '冰 ICE',
         badgeText: '冰 ICE',
-        color: 'text-teal-400 border-teal-400/50 bg-teal-400/10',
-        tagColor: 'text-teal-400 border-teal-400/40 bg-ink-850',
+        color: 'text-cobalt-ink border-cobalt-border bg-cobalt-soft',
+        tagColor: 'text-cobalt-ink border-cobalt-border bg-cobalt-soft',
+        dotColor: 'bg-cobalt',
       };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
@@ -20685,8 +20690,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '雷属性',
         text: '雷 LIGHTNING',
         badgeText: '雷 LIGHTNING',
-        color: 'text-orb-yellow border-orb-yellow/50 bg-orb-yellow/10',
-        tagColor: 'text-orb-yellow border-orb-yellow/40 bg-ink-850',
+        color: 'text-amber-ink border-amber-border bg-amber-soft',
+        tagColor: 'text-amber-ink border-amber-border bg-amber-soft',
+        dotColor: 'bg-amber',
       };
     default:
       return {
@@ -20694,8 +20700,9 @@ export function getAttributeDisplay(attr?: ElementAttribute | string, attrName?:
         fullName: '无属性',
         text: '无属性 NONE',
         badgeText: '无属性 NONE',
-        color: 'text-fg-secondary border-line-strong bg-ink-800',
-        tagColor: 'text-fg-secondary border-line bg-ink-850',
+        color: 'text-fg-muted border-hairline-primary bg-sunken',
+        tagColor: 'text-fg-muted border-hairline-primary bg-sunken',
+        dotColor: 'bg-fg-muted',
       };
   }
 }

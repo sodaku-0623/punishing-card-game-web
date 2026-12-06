@@ -14,51 +14,47 @@ export interface SectionHeaderProps {
 }
 
 /**
- * 战双标志性区块标题 (docs/design/design-spec.md 5.3)
+ * 瑞士建筑标尺级章节页头 (docs/design/design-spec.md)
  */
 export function SectionHeader({
   title,
   subtitle,
   code,
   pageLabel,
-  watermark,
+  watermark: _watermark,
   variant = 'default',
   align = 'left',
   action,
   className,
 }: SectionHeaderProps) {
+  void _watermark;
+
   if (variant === 'card') {
     return (
       <div
         className={cn(
-          'relative overflow-hidden border border-line bg-steel-grid px-6 py-6',
+          'relative overflow-hidden rounded-panel border border-hairline-primary bg-surface shadow-ceramic',
           className,
         )}
       >
-        {watermark && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute -right-4 -bottom-4 font-display font-bold uppercase text-fg/[0.04] pgr-watermark"
-          >
-            {watermark}
-          </span>
-        )}
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            {code && (
-              <div className="flex items-center gap-2 mb-1.5">
-                <span aria-hidden="true" className="h-0.5 w-5 bg-crimson-500" />
-                <span className="font-display text-hud uppercase text-steel-300">
-                  {code}
-                </span>
+        <span aria-hidden="true" className="block h-0.5 w-full bg-cobalt" />
+        <div className="bg-vitrine-grid px-6 py-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="min-w-0">
+            {(code || subtitle) && (
+              <div className="inline-flex items-center gap-2 font-mono text-eyebrow uppercase text-fg-muted mb-1.5">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-cobalt shrink-0" />
+                <span>{code || subtitle}</span>
+                {code && subtitle && (
+                  <>
+                    <span className="text-hairline-strong">/</span>
+                    <span>{subtitle}</span>
+                  </>
+                )}
               </div>
             )}
-            <h1 className="text-display font-bold italic tracking-wide text-fg title-offset">
+            <h1 className="font-display text-display-lg font-bold tracking-tight text-fg">
               {title}
             </h1>
-            <p className="mt-1 font-display text-hud uppercase text-steel-300">
-              {subtitle}
-            </p>
           </div>
           {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
         </div>
@@ -69,44 +65,11 @@ export function SectionHeader({
   if (align === 'center') {
     return (
       <div className={cn('relative py-4 text-center', className)}>
-        {watermark && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 font-display font-bold uppercase text-fg/[0.04] pgr-watermark overflow-hidden whitespace-nowrap"
-          >
-            {watermark}
-          </span>
-        )}
-        <div className="relative z-10">
-          <div className="flex items-center justify-center gap-3">
-            <span aria-hidden="true" className="h-px flex-1 max-w-28 bg-line" />
-            {code && (
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline font-display text-hud uppercase text-fg-muted"
-              >
-                · {code} ╲
-              </span>
-            )}
-            <h2 className="text-title font-bold text-fg tracking-wider">{title}</h2>
-            {code && (
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline font-display text-hud uppercase text-fg-muted"
-              >
-                ╱ {code} ·
-              </span>
-            )}
-            <span aria-hidden="true" className="h-px flex-1 max-w-28 bg-line" />
-          </div>
-          <div className="mt-1.5 flex items-center justify-center gap-2.5">
-            <span aria-hidden="true" className="h-0.5 w-6 bg-crimson-500" />
-            <span className="font-display text-hud uppercase text-fg-muted">
-              {subtitle}
-            </span>
-            <span aria-hidden="true" className="h-0.5 w-6 bg-crimson-500" />
-          </div>
+        <div className="inline-flex items-center justify-center gap-2 font-mono text-eyebrow uppercase text-fg-muted mb-1.5">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-cobalt" />
+          <span>{code ? `${code} · ${subtitle}` : subtitle}</span>
         </div>
+        <h2 className="font-display text-title-md font-bold tracking-tight text-fg">{title}</h2>
       </div>
     );
   }
@@ -114,34 +77,27 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        'relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-4',
+        'relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline-subtle pb-4',
         className,
       )}
     >
-      <div className="relative z-10 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <span aria-hidden="true" className="h-3.5 w-0.5 bg-crimson-500" />
-          {code && (
-            <span className="font-display text-hud uppercase text-fg-muted">
-              {code}
-            </span>
-          )}
+      <div className="min-w-0">
+        <div className="inline-flex items-center gap-2 font-mono text-eyebrow uppercase text-fg-muted mb-1">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-cobalt shrink-0" />
+          <span>{code || 'ARCHIVE'}</span>
           {pageLabel && (
             <>
-              <span aria-hidden="true" className="text-fg-disabled text-hud">/</span>
-              <span className="font-num text-hud text-fg-muted">{pageLabel}</span>
+              <span aria-hidden="true" className="text-hairline-strong">/</span>
+              <span>{pageLabel}</span>
             </>
           )}
         </div>
         <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="text-display font-bold text-fg tracking-wide">{title}</h1>
-          <span className="font-display text-hud uppercase text-fg-muted flex items-center gap-2">
-            <span aria-hidden="true" className="h-px w-4 bg-crimson-500" />
-            {subtitle}
-          </span>
+          <h1 className="font-display text-display-lg font-bold tracking-tight text-fg">{title}</h1>
+          <span className="font-mono text-eyebrow uppercase text-fg-muted">{subtitle}</span>
         </div>
       </div>
-      {action && <div className="relative z-10 shrink-0 flex items-center gap-2">{action}</div>}
+      {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
     </div>
   );
 }

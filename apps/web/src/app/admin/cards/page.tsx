@@ -30,7 +30,6 @@ import {
   Input,
   SectionHeader,
   Dialog,
-  HudBrackets,
 } from '@/components/ui';
 
 interface CardVersionItem {
@@ -289,7 +288,7 @@ export default function AdminCardsPage() {
   if (authLoading) {
     return (
       <AppShell className="flex flex-col items-center justify-center py-24 text-center">
-        <Cpu className="w-8 h-8 text-crimson-500 animate-spin mb-4" />
+        <Cpu className="w-8 h-8 text-cobalt-ink animate-spin mb-4" />
         <p className="text-body-sm text-fg-secondary">正在验证总控安全授权凭证...</p>
       </AppShell>
     );
@@ -298,9 +297,8 @@ export default function AdminCardsPage() {
   if (!isLoggedIn || !isAdmin) {
     return (
       <AppShell className="flex items-center justify-center py-16">
-        <div className="max-w-md w-full border border-crimson-500/60 bg-ink-900 p-8 text-center relative">
-          <HudBrackets color="crimson" />
-          <div className="h-14 w-14 mx-auto mb-5 border border-crimson-500/60 bg-crimson-700/20 flex items-center justify-center text-crimson-400">
+        <div className="max-w-md w-full rounded-panel border border-vermilion-border bg-surface p-8 text-center shadow-ceramic">
+          <div className="h-14 w-14 mx-auto mb-5 rounded-panel border border-vermilion-border bg-vermilion-soft flex items-center justify-center text-vermilion-ink">
             <ShieldAlert className="w-7 h-7" />
           </div>
           <h1 className="text-title font-bold text-fg mb-2">安全防护阻断：需要管理员权限</h1>
@@ -352,10 +350,10 @@ export default function AdminCardsPage() {
       {notification && (
         <div
           role="status"
-          className={`px-4 py-3 border text-body-sm flex items-center gap-2 animate-in fade-in duration-fast ${
+          className={`px-4 py-3 rounded-sm border text-body-sm flex items-center gap-2 animate-in fade-in duration-fast ${
             notification.type === 'success'
-              ? 'border-success/50 bg-success/10 text-success'
-              : 'border-crimson-500/60 bg-crimson-700/20 text-crimson-400'
+              ? 'border-emerald-border bg-emerald-soft text-emerald-ink'
+              : 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
           }`}
         >
           {notification.type === 'success' ? (
@@ -368,7 +366,7 @@ export default function AdminCardsPage() {
       )}
 
       {/* 搜索与过滤控制条 */}
-      <div className="border border-line bg-ink-850 p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
+      <div className="rounded-panel border border-hairline-primary bg-surface p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between shadow-ceramic">
         <Input
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -378,12 +376,12 @@ export default function AdminCardsPage() {
           containerClassName="flex-1"
         />
 
-        <div className="flex flex-wrap items-center gap-2 text-caption">
+        <div className="flex flex-wrap items-center gap-2 text-label-sm">
           <select
             value={filterType}
             aria-label="筛选卡牌类型"
             onChange={(e) => setFilterType(e.target.value)}
-            className="h-9 px-3 bg-ink-800 border border-line text-body-sm text-fg focus:outline-none focus:border-teal-400"
+            className="h-9 px-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm text-fg shadow-inset-well focus:outline-none focus:border-cobalt"
           >
             <option value="ALL">全部类型</option>
             <option value={CardType.ROLE}>角色牌</option>
@@ -396,7 +394,7 @@ export default function AdminCardsPage() {
             value={filterAttr}
             aria-label="筛选卡牌属性"
             onChange={(e) => setFilterAttr(e.target.value)}
-            className="h-9 px-3 bg-ink-800 border border-line text-body-sm text-fg focus:outline-none focus:border-teal-400"
+            className="h-9 px-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm text-fg shadow-inset-well focus:outline-none focus:border-cobalt"
           >
             <option value="ALL">全部属性</option>
             <option value={ElementAttribute.PHYSICAL}>物理</option>
@@ -411,10 +409,10 @@ export default function AdminCardsPage() {
       </div>
 
       {/* 卡牌管理表格 */}
-      <div className="border border-line bg-ink-850 overflow-x-auto">
+      <div className="rounded-panel border border-hairline-primary bg-surface shadow-ceramic overflow-x-auto">
         <table className="w-full text-left text-body-sm border-collapse">
           <thead>
-            <tr className="border-b border-line bg-ink-900 text-caption text-fg-muted">
+            <tr className="border-b border-hairline-primary bg-surface-2 text-label-sm text-fg-muted">
               <th className="py-3 px-3">卡图</th>
               <th className="py-3 px-3">卡号</th>
               <th className="py-3 px-3">名称</th>
@@ -426,18 +424,18 @@ export default function AdminCardsPage() {
               <th className="py-3 px-3 text-center">运维操作</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-hairline-subtle">
             {filteredCards.map((card, idx) => {
               const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
               return (
                 <tr
                   key={card.id || card.cardNumber}
-                  className={`transition-colors duration-fast hover:bg-ink-700 ${
-                    idx % 2 === 1 ? 'bg-ink-800/60' : 'bg-ink-850'
+                  className={`transition-colors duration-fast hover:bg-cobalt-soft/40 ${
+                    idx % 2 === 1 ? 'bg-surface-2/50' : 'bg-surface'
                   }`}
                 >
                   <td className="py-2 px-3">
-                    <div className="w-9 h-12 rounded-card overflow-hidden border border-line bg-ink-950">
+                    <div className="w-9 h-12 rounded-card overflow-hidden border border-hairline-primary bg-sunken">
                       <img
                         src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
                         onError={(e) =>
@@ -452,38 +450,38 @@ export default function AdminCardsPage() {
                       />
                     </div>
                   </td>
-                  <td className="py-2 px-3 font-num text-caption text-crimson-400 font-semibold whitespace-nowrap">
+                  <td className="py-2 px-3 font-mono text-label-sm text-cobalt-ink font-semibold whitespace-nowrap">
                     {card.cardNumber}
                   </td>
                   <td className="py-2 px-3 font-medium text-fg whitespace-nowrap">
                     <Link
                       href={`/cards/${card.cardNumber}`}
                       target="_blank"
-                      className="hover:text-teal-400 transition-colors"
+                      className="hover:text-cobalt-ink transition-colors"
                     >
                       {card.name}
                     </Link>
                   </td>
-                  <td className="py-2 px-3 text-caption text-fg-secondary whitespace-nowrap">
+                  <td className="py-2 px-3 text-label-sm text-fg-secondary whitespace-nowrap">
                     {formatCardType(card.cardType, card.isInstant)}
                   </td>
                   <td className="py-2 px-3 whitespace-nowrap">
-                    <span className={`px-1.5 py-0.5 border text-caption ${attrInfo.tagColor}`}>
+                    <span className={`px-1.5 py-0.5 rounded-xs border text-micro ${attrInfo.tagColor}`}>
                       {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
                     </span>
                   </td>
-                  <td className="py-2 px-2 text-center font-num tabular-nums text-gold-300 font-semibold">
+                  <td className="py-2 px-2 text-center font-mono tabular-nums text-amber-ink font-semibold">
                     {card.cost}
                   </td>
-                  <td className="py-2 px-3 text-right font-num tabular-nums whitespace-nowrap text-caption">
+                  <td className="py-2 px-3 text-right font-mono tabular-nums whitespace-nowrap text-label-sm">
                     {card.cardType === CardType.ROLE ? (
                       <span>
                         <strong className="text-fg">{card.basePP ?? 0}</strong>
-                        <span className="text-fg-disabled mx-1">/</span>
-                        <strong className="text-crimson-400">{card.baseDP ?? 0}</strong>
+                        <span className="text-fg-subtle mx-1">/</span>
+                        <strong className="text-vermilion-ink">{card.baseDP ?? 0}</strong>
                       </span>
                     ) : (
-                      <span className="text-fg-disabled">—</span>
+                      <span className="text-fg-subtle">—</span>
                     )}
                   </td>
                   <td
@@ -548,11 +546,11 @@ export default function AdminCardsPage() {
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           />
           <div>
-            <label className="block text-caption text-fg-muted mb-1.5">卡牌类型 *</label>
+            <label className="block text-label-sm text-fg-muted mb-1.5">卡牌类型 *</label>
             <select
               value={formData.cardType}
               onChange={(e) => setFormData({ ...formData, cardType: e.target.value as CardType })}
-              className="w-full h-9 px-3 bg-ink-800 border border-line text-body text-fg focus:border-teal-400 focus:outline-none"
+              className="w-full h-9 px-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-md text-fg shadow-inset-well focus:border-cobalt focus:outline-none"
             >
               <option value={CardType.ROLE}>角色牌</option>
               <option value={CardType.TACTICS}>战术牌</option>
@@ -561,13 +559,13 @@ export default function AdminCardsPage() {
             </select>
           </div>
           <div>
-            <label className="block text-caption text-fg-muted mb-1.5">元素属性 *</label>
+            <label className="block text-label-sm text-fg-muted mb-1.5">元素属性 *</label>
             <select
               value={formData.attribute}
               onChange={(e) =>
                 setFormData({ ...formData, attribute: e.target.value as ElementAttribute })
               }
-              className="w-full h-9 px-3 bg-ink-800 border border-line text-body text-fg focus:border-teal-400 focus:outline-none"
+              className="w-full h-9 px-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-md text-fg shadow-inset-well focus:border-cobalt focus:outline-none"
             >
               <option value={ElementAttribute.PHYSICAL}>物理</option>
               <option value={ElementAttribute.DARK}>暗</option>
@@ -616,22 +614,22 @@ export default function AdminCardsPage() {
             placeholder="结构体, 灰鸦小队, 太刀"
           />
           <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">规则效果文本 *</label>
+            <label className="block text-label-sm text-fg-muted mb-1.5">规则效果文本 *</label>
             <textarea
               rows={3}
               required
               value={formData.rulesText}
               onChange={(e) => setFormData({ ...formData, rulesText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg focus:border-teal-400 focus:outline-none rounded-none"
+              className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm text-fg shadow-inset-well focus:border-cobalt focus:outline-none"
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">背景风味描述</label>
+            <label className="block text-label-sm text-fg-muted mb-1.5">背景风味描述</label>
             <textarea
               rows={2}
               value={formData.flavorText}
               onChange={(e) => setFormData({ ...formData, flavorText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg-secondary focus:border-teal-400 focus:outline-none rounded-none italic"
+              className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm text-fg-secondary shadow-inset-well focus:border-cobalt focus:outline-none italic"
             />
           </div>
         </form>
@@ -699,13 +697,13 @@ export default function AdminCardsPage() {
             </>
           )}
           <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">规则效果文本</label>
+            <label className="block text-label-sm text-fg-muted mb-1.5">规则效果文本</label>
             <textarea
               rows={4}
               required
               value={formData.rulesText}
               onChange={(e) => setFormData({ ...formData, rulesText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg focus:border-teal-400 focus:outline-none rounded-none"
+              className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm text-fg shadow-inset-well focus:border-cobalt focus:outline-none"
             />
           </div>
           <div className="sm:col-span-2">
@@ -749,22 +747,22 @@ export default function AdminCardsPage() {
             {versionsHistory.map((ver) => (
               <div
                 key={ver.id || ver.versionNumber}
-                className="p-4 border border-line bg-ink-950 space-y-2 text-caption"
+                className="p-4 rounded-panel border border-hairline-primary bg-surface-2 space-y-2 text-label-sm"
               >
                 <div className="flex justify-between items-center">
-                  <Badge variant="gold" className="font-num">
+                  <Badge variant="amber" className="font-mono">
                     VERSION {ver.versionNumber}
                   </Badge>
-                  <span className="font-num text-fg-muted">
+                  <span className="font-mono text-fg-muted">
                     {new Date(ver.createdAt).toLocaleString()}
                   </span>
                 </div>
                 {ver.snapshotData?.errataReason && (
-                  <div className="text-gold-300">
+                  <div className="text-amber-ink">
                     调整理由：{ver.snapshotData.errataReason}
                   </div>
                 )}
-                <div className="font-num text-fg-secondary bg-ink-900 p-2 border border-line">
+                <div className="font-mono text-fg-secondary bg-sunken rounded-sm p-2 border border-hairline-subtle">
                   费用 {ver.snapshotData?.cost ?? selectedCard?.cost} · PP{' '}
                   {ver.snapshotData?.basePP ?? '—'} · DP {ver.snapshotData?.baseDP ?? '—'}
                 </div>

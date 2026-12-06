@@ -16,10 +16,18 @@ function safeDecodeSegment(segment: string): string {
  * 统一的图片错误降级赋值：确保每个图片元素只触发一次 fallback，防止目标同样不可用时无限请求循环。
  */
 function applyImageFallbackOnce(img: HTMLImageElement, targetUrl: string): void {
-  if (!targetUrl || img.dataset.fallbackTried) return;
+  if (!targetUrl || img.dataset.fallbackTried) {
+    if (img.style) {
+      img.style.display = 'none';
+    }
+    return;
+  }
   const isAlreadyTarget =
     img.src === targetUrl || (targetUrl.startsWith('/') && img.src.endsWith(targetUrl));
   if (isAlreadyTarget) {
+    if (img.style) {
+      img.style.display = 'none';
+    }
     return;
   }
   img.dataset.fallbackTried = 'true';

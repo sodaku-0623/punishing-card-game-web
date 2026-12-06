@@ -152,46 +152,46 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
 
   const lineColor =
     currentBanner.accent === 'crimson'
-      ? 'bg-crimson-500'
+      ? 'bg-vermilion'
       : currentBanner.accent === 'gold'
-        ? 'bg-gold-300'
-        : 'bg-teal-400';
+        ? 'bg-amber'
+        : 'bg-cobalt';
 
   const subColor =
     currentBanner.accent === 'crimson'
-      ? 'text-crimson-400'
+      ? 'text-vermilion-ink'
       : currentBanner.accent === 'gold'
-        ? 'text-gold-300'
-        : 'text-teal-400';
+        ? 'text-amber-ink'
+        : 'text-cobalt-ink';
 
   return (
     <div
       key={currentBanner.id}
       aria-live="polite"
-      className="fixed inset-x-0 top-1/2 -translate-y-1/2 z-banner pointer-events-none select-none flex justify-center"
+      className="fixed inset-x-0 top-1/2 -translate-y-1/2 z-banner pointer-events-none select-none flex justify-center px-4"
     >
-      <div className="pgr-phase-banner relative w-full max-w-3xl bg-ink-950/95 backdrop-blur-md border-y border-line-strong py-5 px-8 overflow-hidden shadow-overlay">
+      <div className="pgr-phase-banner relative w-full max-w-3xl rounded-panel bg-elevated/95 backdrop-blur-md border border-hairline-primary py-5 px-8 overflow-hidden shadow-float">
         {/* 一次性高速扫光线 */}
         <div
           aria-hidden="true"
-          className="pgr-phase-scan pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-fg/15 to-transparent"
+          className="pgr-phase-scan pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-cobalt/15 to-transparent"
         />
 
         <div className="relative z-10 flex flex-col items-center gap-2">
           <div className="flex items-center justify-center gap-4 w-full">
-            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 ${lineColor}`} />
+            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 rounded-full ${lineColor}`} />
             <span className="text-display sm:text-banner font-bold tracking-widest text-fg whitespace-nowrap">
               {currentBanner.title}
             </span>
-            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 ${lineColor}`} />
+            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 rounded-full ${lineColor}`} />
           </div>
 
           <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="h-px w-8 bg-line-strong" />
+            <span aria-hidden="true" className="h-px w-8 bg-hairline-strong" />
             <span className={`font-display text-hud uppercase font-semibold ${subColor}`}>
               {currentBanner.en}
             </span>
-            <span aria-hidden="true" className="h-px w-8 bg-line-strong" />
+            <span aria-hidden="true" className="h-px w-8 bg-hairline-strong" />
           </div>
         </div>
       </div>

@@ -24,7 +24,6 @@ import {
   Badge,
   Panel,
   SectionHeader,
-  HudBrackets,
 } from '@/components/ui';
 
 export interface SystemMetrics {
@@ -94,7 +93,7 @@ export default function AdminMonitorPage() {
   if (!authLoading && (!isAdmin || accessDenied)) {
     return (
       <AppShell className="flex flex-col items-center justify-center py-24 text-center gap-4">
-        <AlertTriangle className="w-10 h-10 text-gold-300" />
+        <AlertTriangle className="w-10 h-10 text-amber-ink" />
         <h1 className="text-title font-bold text-fg">运维监控仅对系统管理员开放</h1>
         <p className="text-body-sm text-fg-secondary">请使用管理员账号登录后再访问此页面。</p>
         <div className="flex gap-3">
@@ -134,7 +133,7 @@ export default function AdminMonitorPage() {
               variant="secondary"
               size="md"
               onClick={() => setAutoRefresh((v) => !v)}
-              className={autoRefresh ? 'border-teal-400 text-teal-400' : undefined}
+              className={autoRefresh ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink' : undefined}
             >
               <Radio className="w-4 h-4" />
               <span>自动刷新 (1.5s) {autoRefresh ? '开' : '关'}</span>
@@ -149,64 +148,60 @@ export default function AdminMonitorPage() {
 
       {/* 顶排核心数字指标 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pgr-enter">
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
+        <div className="rounded-panel border border-hairline-primary bg-surface p-4 flex flex-col justify-between shadow-ceramic">
+          <div className="flex justify-between items-center text-label-sm text-fg-muted">
             <span>在线连接客户端</span>
-            <Users className="w-4 h-4 text-teal-400" />
+            <Users className="w-4 h-4 text-cobalt-ink" />
           </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg mt-2">
             {metrics?.connectedPlayers ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1.5">Sockets</span>
+            <span className="text-label-sm font-normal text-fg-muted ml-1.5">Sockets</span>
           </div>
-          <div className="text-caption text-fg-muted mt-2 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+          <div className="text-label-sm text-fg-muted mt-2 flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-ink" />
             <span>全双工链路就绪</span>
           </div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
+        <div className="rounded-panel border border-hairline-primary bg-surface p-4 flex flex-col justify-between shadow-ceramic">
+          <div className="flex justify-between items-center text-label-sm text-fg-muted">
             <span>活跃房间 / 对局</span>
-            <Swords className="w-4 h-4 text-gold-300" />
+            <Swords className="w-4 h-4 text-amber-ink" />
           </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg mt-2">
             {metrics?.activeRooms ?? 0}
-            <span className="text-fg-disabled mx-1.5">/</span>
-            <span className="text-teal-400">{metrics?.activeGames ?? 0}</span>
+            <span className="text-fg-subtle mx-1.5">/</span>
+            <span className="text-cobalt-ink">{metrics?.activeGames ?? 0}</span>
           </div>
-          <div className="text-caption text-fg-muted mt-2">对局会话独立隔离</div>
+          <div className="text-label-sm text-fg-muted mt-2">对局会话独立隔离</div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
+        <div className="rounded-panel border border-hairline-primary bg-surface p-4 flex flex-col justify-between shadow-ceramic">
+          <div className="flex justify-between items-center text-label-sm text-fg-muted">
             <span>WebSocket 吞吐率</span>
-            <Network className="w-4 h-4 text-steel-300" />
+            <Network className="w-4 h-4 text-fg-muted" />
           </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg mt-2">
             {metrics?.messagesPerSec ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1.5">msg/s</span>
+            <span className="text-label-sm font-normal text-fg-muted ml-1.5">msg/s</span>
           </div>
-          <div className="text-caption text-fg-muted mt-2 flex justify-between font-num">
+          <div className="text-label-sm text-fg-muted mt-2 flex justify-between font-mono">
             <span>均包体 {metrics?.avgWebSocketMessageSizeBytes ?? 0}B</span>
             <span>累计 {metrics?.totalMessagesSent ?? 0}</span>
           </div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
+        <div className="rounded-panel border border-hairline-primary bg-surface p-4 flex flex-col justify-between shadow-ceramic">
+          <div className="flex justify-between items-center text-label-sm text-fg-muted">
             <span>终端运行时长</span>
-            <Clock className="w-4 h-4 text-success" />
+            <Clock className="w-4 h-4 text-emerald-ink" />
           </div>
-          <div className="font-num tabular-nums text-title font-bold text-fg mt-3">
+          <div className="font-mono tabular-nums text-title-md font-bold text-fg mt-3">
             {metrics ? formatUptime(metrics.uptimeSeconds) : '0h 0m 0s'}
           </div>
-          <div className="text-caption text-fg-muted mt-2 flex justify-between font-num">
+          <div className="text-label-sm text-fg-muted mt-2 flex justify-between font-mono">
             <span>重连 {metrics?.reconnectRate ?? 0}</span>
-            <span className={metrics?.errorRate ? 'text-crimson-400' : 'text-success'}>
+            <span className={metrics?.errorRate ? 'text-vermilion-ink' : 'text-emerald-ink'}>
               异常 {metrics?.errorRate ?? 0}
             </span>
           </div>
@@ -218,29 +213,29 @@ export default function AdminMonitorPage() {
         <Panel
           title="行动调度总延迟"
           subtitle="ACTION END-TO-END LATENCY"
-          headerRight={<Zap className="w-4 h-4 text-gold-300" />}
+          headerRight={<Zap className="w-4 h-4 text-amber-ink" />}
         >
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">AVG</div>
-              <div className="font-num tabular-nums text-title font-bold text-teal-400 mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">AVG</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-cobalt-ink mt-1">
                 {metrics?.avgActionLatencyMs ?? 0} ms
               </div>
             </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P95</div>
-              <div className="font-num tabular-nums text-title font-bold text-success mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">P95</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-emerald-ink mt-1">
                 {metrics?.p95ActionLatencyMs ?? 0} ms
               </div>
             </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P99</div>
-              <div className="font-num tabular-nums text-title font-bold text-gold-300 mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">P99</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-amber-ink mt-1">
                 {metrics?.p99ActionLatencyMs ?? 0} ms
               </div>
             </div>
           </div>
-          <p className="text-caption text-fg-muted mt-3">
+          <p className="text-label-sm text-fg-muted mt-3">
             包含身份校验、限流判定、引擎解算、流水归档与脱敏组播的完整闭环耗时。
           </p>
         </Panel>
@@ -248,29 +243,29 @@ export default function AdminMonitorPage() {
         <Panel
           title="规则引擎纯解算耗时"
           subtitle="GAME ENGINE RESOLUTION"
-          headerRight={<Cpu className="w-4 h-4 text-teal-400" />}
+          headerRight={<Cpu className="w-4 h-4 text-cobalt-ink" />}
         >
           <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">AVG</div>
-              <div className="font-num tabular-nums text-title font-bold text-teal-400 mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">AVG</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-cobalt-ink mt-1">
                 {metrics?.avgEngineResolutionMs ?? 0} ms
               </div>
             </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P95</div>
-              <div className="font-num tabular-nums text-title font-bold text-success mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">P95</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-emerald-ink mt-1">
                 {metrics?.p95EngineResolutionMs ?? 0} ms
               </div>
             </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P99</div>
-              <div className="font-num tabular-nums text-title font-bold text-gold-300 mt-1">
+            <div className="p-3 rounded-sm bg-surface-2 border border-hairline-subtle">
+              <div className="text-label-sm text-fg-muted">P99</div>
+              <div className="font-mono tabular-nums text-title-md font-bold text-amber-ink mt-1">
                 {metrics?.p99EngineResolutionMs ?? 0} ms
               </div>
             </div>
           </div>
-          <p className="text-caption text-fg-muted mt-3">
+          <p className="text-label-sm text-fg-muted mt-3">
             基于确定性事务状态机与 O(1) 区域索引，单步规则裁定保持亚毫秒级响应。
           </p>
         </Panel>
@@ -278,30 +273,30 @@ export default function AdminMonitorPage() {
 
       {/* CPU / 内存 / Event Loop */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pgr-enter pgr-delay-2">
-        <Panel title="CPU 占用率" headerRight={<Cpu className="w-4 h-4 text-teal-400" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
+        <Panel title="CPU 占用率" headerRight={<Cpu className="w-4 h-4 text-cobalt-ink" />}>
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg">
             {metrics?.cpuPercent ?? 0}%
           </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-sunken mt-3 overflow-hidden shadow-inset-well">
             <div
-              className="h-full bg-teal-400 transition-all duration-base"
+              className="h-full bg-cobalt transition-all duration-base"
               style={{ width: `${Math.min(100, metrics?.cpuPercent ?? 0)}%` }}
             />
           </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2">
+          <div className="flex justify-between text-label-sm text-fg-muted mt-2">
             <span>Node.js 主进程</span>
-            <span className="font-num">目标 &lt; 35%</span>
+            <span className="font-mono">目标 &lt; 35%</span>
           </div>
         </Panel>
 
-        <Panel title="内存占用 (RSS / Heap)" headerRight={<HardDrive className="w-4 h-4 text-success" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
+        <Panel title="内存占用 (RSS / Heap)" headerRight={<HardDrive className="w-4 h-4 text-emerald-ink" />}>
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg">
             {metrics?.memoryRssMb ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1">MB</span>
+            <span className="text-label-sm font-normal text-fg-muted ml-1">MB</span>
           </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-sunken mt-3 overflow-hidden shadow-inset-well">
             <div
-              className="h-full bg-success transition-all duration-base"
+              className="h-full bg-emerald transition-all duration-base"
               style={{
                 width: `${Math.min(
                   100,
@@ -310,32 +305,32 @@ export default function AdminMonitorPage() {
               }}
             />
           </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2 font-num">
+          <div className="flex justify-between text-label-sm text-fg-muted mt-2 font-mono">
             <span>Heap {metrics?.memoryHeapUsedMb ?? 0} MB</span>
             <span>Total {metrics?.memoryHeapTotalMb ?? 0} MB</span>
           </div>
         </Panel>
 
-        <Panel title="Event Loop Lag" headerRight={<Activity className="w-4 h-4 text-crimson-400" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
+        <Panel title="Event Loop Lag" headerRight={<Activity className="w-4 h-4 text-vermilion-ink" />}>
+          <div className="font-mono tabular-nums text-display-md font-bold text-fg">
             {metrics?.eventLoopLagMs ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1">ms</span>
+            <span className="text-label-sm font-normal text-fg-muted ml-1">ms</span>
           </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-sunken mt-3 overflow-hidden shadow-inset-well">
             <div
               className={`h-full transition-all duration-base ${
                 (metrics?.eventLoopLagMs ?? 0) > 50
-                  ? 'bg-crimson-500'
+                  ? 'bg-vermilion'
                   : (metrics?.eventLoopLagMs ?? 0) > 20
-                    ? 'bg-gold-300'
-                    : 'bg-teal-400'
+                    ? 'bg-amber-bright'
+                    : 'bg-cobalt'
               }`}
               style={{ width: `${Math.min(100, (metrics?.eventLoopLagMs ?? 0) * 2)}%` }}
             />
           </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2">
+          <div className="flex justify-between text-label-sm text-fg-muted mt-2">
             <span>主线程健康度</span>
-            <span className="font-num">阈值 &lt; 50ms</span>
+            <span className="font-mono">阈值 &lt; 50ms</span>
           </div>
         </Panel>
       </div>
@@ -345,16 +340,16 @@ export default function AdminMonitorPage() {
         title="最近系统异常与告警记录"
         subtitle="RECENT EXCEPTIONS"
         headerRight={
-          <Badge variant={metrics?.errorRate ? 'crimson' : 'success'} className="font-num">
+          <Badge variant={metrics?.errorRate ? 'vermilion' : 'emerald'} className="font-mono">
             异常 {metrics?.errorRate ?? 0}
           </Badge>
         }
       >
-        <div className="h-44 overflow-y-auto bg-ink-950 border border-line p-3 space-y-1.5 font-num text-caption">
+        <div className="h-44 overflow-y-auto rounded-sm bg-sunken border border-hairline-subtle p-3 space-y-1.5 font-mono text-label-sm shadow-inset-well">
           {metrics?.recentErrors && metrics.recentErrors.length > 0 ? (
             metrics.recentErrors.map((err, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 border-b border-line pb-1.5">
-                <span className="text-crimson-400">
+              <div key={i} className="flex items-center justify-between gap-3 border-b border-hairline-subtle pb-1.5">
+                <span className="text-vermilion-ink">
                   [{err.code}] {err.message}
                 </span>
                 <span className="text-fg-muted shrink-0">

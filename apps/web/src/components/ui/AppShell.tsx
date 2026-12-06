@@ -16,10 +16,9 @@ import {
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/cn';
 import { Button } from './Button';
-import { Badge } from './Badge';
 import { Dialog } from './Dialog';
 import { Input } from './Input';
-import { HudCaution, HudRule, HudStripes } from './hud';
+import { ThemeToggle } from './ThemeToggle';
 
 interface NavItem {
   href: string;
@@ -29,18 +28,19 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/rooms', label: '大厅对战', en: 'LOBBY', code: '01' },
-  { href: '/decks', label: '构筑卡组', en: 'DECKS', code: '02' },
-  { href: '/cards', label: '卡牌图鉴', en: 'ARCHIVE', code: '03' },
-  { href: '/history', label: '对局回放', en: 'REPLAY', code: '04' },
-  { href: '/guide', label: '新手指南', en: 'GUIDE', code: '05' },
+  { href: '/', label: '首页', en: 'HOME', code: '00' },
+  { href: '/rooms', label: '对战大厅', en: 'LOBBY', code: '01' },
+  { href: '/decks', label: '卡组工坊', en: 'DECKS', code: '02' },
+  { href: '/cards', label: '全卡档案', en: 'ARCHIVE', code: '03' },
+  { href: '/history', label: '战绩', en: 'HISTORY', code: '04' },
+  { href: '/guide', label: '规则', en: 'GUIDE', code: '05' },
 ];
 
 export interface AppShellProps {
   children: React.ReactNode;
-  /** 是否使用全宽容器（例如卡组构筑器需要更宽作业区） */
+  /** 是否使用更宽的工作区容器（如图鉴与卡组构筑台） */
   wide?: boolean;
-  /** 是否使用钢灰蓝子品牌网格底 */
+  /** 兼容参数：采用建筑网格底纹 */
   steelBackdrop?: boolean;
   /** 是否隐藏页脚 */
   hideFooter?: boolean;
@@ -48,8 +48,8 @@ export interface AppShellProps {
 }
 
 /**
- * 全站统一战双帕弥什战术壳层 (顶栏 56px + 响应式抽屉导航 + 战术页脚)
- * 依据 docs/design/design-spec.md 5.4 / 5.9 / 9
+ * 巴比伦尼亚白瓷协议 V2.0 全局导航外壳
+ * 64px 磨砂陶瓷/碳黑顶栏 + 胶囊主导航 + 显眼双态昼夜切换开关 + 极简页脚
  */
 export function AppShell({
   children,
@@ -68,7 +68,7 @@ export function AppShell({
   const [nameError, setNameError] = useState<string | null>(null);
 
   const isNavActive = (href: string) =>
-    pathname === href || pathname.startsWith(`${href}/`);
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
   const handleOpenEditName = () => {
     if (!user) return;
@@ -103,142 +103,143 @@ export function AppShell({
     <div
       className={cn(
         'min-h-screen flex flex-col text-fg',
-        steelBackdrop ? 'bg-steel-grid' : 'bg-tactical-grid',
+        steelBackdrop ? 'bg-orbital-grid' : 'bg-orbital-grid',
       )}
     >
-      {/* 顶部战术导航栏 (56px / ink-900 / 1px line) */}
-      <header className="sticky top-0 z-sticky h-14 bg-ink-900/95 border-b border-line backdrop-blur-md">
+      {/* 64px 磨砂白瓷 / 碳黑建筑顶栏 */}
+      <header className="sticky top-0 z-sticky h-16 bg-glass/88 border-b border-hairline-primary shadow-xs backdrop-blur-md">
         <div
           className={cn(
-            'mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-4',
-            wide ? 'max-w-[1600px]' : 'max-w-[1200px]',
+            'mx-auto h-full px-4 md:px-6 lg:px-8 flex items-center justify-between gap-3',
+            wide ? 'max-w-shell-wide' : 'max-w-shell',
           )}
         >
-          {/* 左侧品牌标识 */}
+          {/* 左侧：巴比伦尼亚双环几何徽标 + 简洁字标 */}
           <Link
             href="/"
-            className="group flex items-center gap-3 shrink-0 focus-visible:outline-offset-4"
+            className="group flex items-center gap-2.5 shrink-0 focus-visible:outline-offset-4"
           >
             <span
               aria-hidden="true"
-              className="relative flex h-8 w-8 items-center justify-center bg-crimson-500 clip-corner-sm pgr-sweep"
+              className="relative flex h-8 w-8 items-center justify-center rounded-sm bg-fg text-fg-inverse shadow-ceramic transition-transform duration-fast group-hover:scale-105"
             >
-              <span className="font-display text-caption font-bold tracking-tighter text-fg">
-                PR
-              </span>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 18 18"
+                fill="none"
+              >
+                <circle cx="9" cy="9" r="6.2" stroke="currentColor" strokeWidth="1.4" />
+                <circle cx="9" cy="9" r="2.2" fill="currentColor" />
+                <path d="M9 1.2V4M9 14V16.8M1.2 9H4M14 9H16.8" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
             </span>
-            <div className="leading-tight">
-              <div className="text-body font-bold tracking-wider text-fg group-hover:text-fg transition-colors">
-                战双帕弥什
-                <span className="ml-1.5 text-caption font-normal text-fg-secondary">
-                  卡牌对战
-                </span>
-              </div>
-              <div className="font-display text-hud uppercase text-fg-muted">
-                PUNISHING CARD TERMINAL
-              </div>
+            <div className="flex items-center gap-2">
+              <span className="font-display text-title-sm font-bold tracking-tight text-fg whitespace-nowrap">
+                战双卡牌
+              </span>
+              <span
+                aria-hidden="true"
+                className="hidden xl:inline-block h-3.5 w-px bg-hairline-primary"
+              />
+              <span className="hidden xl:inline font-mono text-eyebrow uppercase text-fg-muted whitespace-nowrap">
+                BABYLONIA TCG
+              </span>
             </div>
           </Link>
 
-          {/* 中间桌面端横向导航 */}
-          <nav aria-label="主导航" className="hidden lg:flex items-stretch h-full gap-1">
+          {/* 中部：精工胶囊导航组 */}
+          <nav
+            aria-label="主导航"
+            className="hidden lg:inline-flex items-center gap-0.5 rounded-full bg-sunken border border-hairline-subtle shadow-inset-well p-1"
+          >
             {NAV_ITEMS.map((item) => {
               const active = isNavActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'group relative flex flex-col justify-center px-3.5 h-full transition-colors duration-base ease-enter',
-                    active ? 'text-fg' : 'text-fg-secondary hover:text-fg',
+                    'inline-flex items-center gap-1.5 rounded-full h-8 px-3.5 text-label-sm whitespace-nowrap transition-all duration-fast ease-enter',
+                    active
+                      ? 'bg-surface text-fg font-semibold border border-hairline-subtle shadow-ceramic'
+                      : 'text-fg-secondary hover:text-fg font-medium',
                   )}
                 >
-                  <div className="flex items-baseline gap-1.5">
+                  {active && (
                     <span
                       aria-hidden="true"
-                      className={cn(
-                        'font-num text-hud tabular-nums transition-colors duration-fast',
-                        active ? 'text-crimson-400' : 'text-fg-disabled group-hover:text-fg-muted',
-                      )}
-                    >
-                      {item.code}
-                    </span>
-                    <span className="text-body-sm font-medium">{item.label}</span>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className="font-display text-hud uppercase text-fg-muted leading-none mt-0.5 pl-4"
-                  >
-                    {item.en}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'absolute bottom-0 left-3 right-3 h-0.5 bg-crimson-500 transition-all duration-base ease-enter',
-                      active ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-0 group-hover:opacity-40 group-hover:scale-x-100',
-                    )}
-                  />
+                      className="h-1.5 w-1.5 rounded-full bg-cobalt shrink-0"
+                    />
+                  )}
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* 右侧用户态 & 移动端菜单按钮 */}
+          {/* 右侧：显眼昼夜双态切换开关 + 指挥官身份胶囊 */}
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle className="hidden sm:inline-grid" />
+            <ThemeToggle compact className="inline-grid sm:hidden" />
+
             {isAdmin && (
               <Link
                 href="/admin"
                 className={cn(
-                  'hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 border text-caption font-medium transition-colors duration-fast',
+                  'hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-sm border text-label-sm font-medium transition-colors duration-fast whitespace-nowrap',
                   isNavActive('/admin')
-                    ? 'border-gold-300 bg-gold-300/15 text-gold-300'
-                    : 'border-gold-300/40 bg-gold-300/10 text-gold-300 hover:border-gold-300',
+                    ? 'border-amber-border bg-amber-soft text-amber-ink'
+                    : 'border-hairline-primary bg-surface text-fg-secondary hover:text-fg hover:border-hairline-strong',
                 )}
               >
-                <Shield className="w-3.5 h-3.5" />
-                <span>控制台</span>
+                <Shield className="w-3.5 h-3.5 text-amber-ink" />
+                <span>管理</span>
               </Link>
             )}
 
             {isLoggedIn && user ? (
-              <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-line">
-                <Badge variant={user.role === 'ADMIN' ? 'gold' : 'teal'}>
-                  {user.role === 'ADMIN' ? (
-                    <Shield className="w-3 h-3" />
-                  ) : (
-                    <User className="w-3 h-3" />
-                  )}
-                  <span>{user.role === 'ADMIN' ? '总指挥' : '指挥官'}</span>
-                </Badge>
-
+              <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-hairline-subtle">
                 <button
                   type="button"
                   onClick={handleOpenEditName}
                   title="点击修改指挥官名称"
-                  className="group inline-flex items-center gap-1.5 h-8 px-2.5 border border-line bg-ink-850 hover:border-line-strong hover:bg-ink-800 transition-colors duration-fast cursor-pointer"
+                  className="group inline-flex items-center gap-2 h-8 px-2.5 rounded-full border border-hairline-primary bg-surface hover:border-cobalt-border shadow-xs transition-colors duration-fast cursor-pointer"
                 >
-                  <span className="text-caption font-medium text-fg max-w-28 truncate">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'h-5 w-5 rounded-full inline-flex items-center justify-center text-micro font-mono font-bold shrink-0',
+                      user.role === 'ADMIN'
+                        ? 'bg-amber-soft text-amber-ink'
+                        : 'bg-cobalt-soft text-cobalt-ink',
+                    )}
+                  >
+                    {user.role === 'ADMIN' ? '管' : user.nickname.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="text-label-sm font-medium text-fg max-w-28 truncate">
                     {user.nickname}
                   </span>
-                  <Edit3 className="w-3 h-3 text-fg-muted group-hover:text-fg" />
+                  <Edit3 className="w-3 h-3 text-fg-muted group-hover:text-cobalt-ink shrink-0" />
                 </button>
 
                 <Button
                   variant="icon"
-                  size="md"
+                  size="sm"
                   onClick={logout}
                   aria-label="退出登录"
                   title="退出当前账号"
-                  className="hover:border-crimson-500/60 hover:text-crimson-400"
+                  className="rounded-full hover:border-vermilion-border hover:text-vermilion-ink"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </Button>
               </div>
             ) : (
               <Link href="/login" className="hidden sm:inline-flex">
-                <Button variant="primary" size="sm">
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>指挥官登录</span>
+                <Button variant="secondary" size="sm" className="rounded-full px-3.5">
+                  <LogIn className="w-3.5 h-3.5 text-cobalt-ink" />
+                  <span>登录</span>
                 </Button>
               </Link>
             )}
@@ -248,7 +249,7 @@ export function AppShell({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? '关闭导航菜单' : '打开导航菜单'}
               aria-expanded={mobileMenuOpen}
-              className="lg:hidden h-9 w-9 inline-flex items-center justify-center border border-line bg-ink-850 text-fg-secondary hover:text-fg hover:border-line-strong transition-colors cursor-pointer"
+              className="lg:hidden h-8 w-8 rounded-full inline-flex items-center justify-center border border-hairline-primary bg-surface text-fg-secondary hover:text-fg hover:border-hairline-strong shadow-xs transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -257,8 +258,8 @@ export function AppShell({
 
         {/* 移动端滑出菜单 */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-b border-line bg-ink-900 animate-in fade-in slide-in-from-top-2 duration-fast">
-            <nav aria-label="移动端导航" className="px-4 py-3 space-y-1">
+          <div className="lg:hidden border-b border-hairline-primary bg-surface shadow-float animate-in fade-in slide-in-from-top-2 duration-fast">
+            <nav aria-label="移动端导航" className="px-4 py-4 space-y-1.5">
               {NAV_ITEMS.map((item) => {
                 const active = isNavActive(item.href);
                 return (
@@ -267,17 +268,17 @@ export function AppShell({
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      'flex items-center justify-between px-3 py-2.5 border-l-2 transition-colors duration-fast',
+                      'flex items-center justify-between px-3.5 py-2.5 rounded-sm border transition-colors duration-fast',
                       active
-                        ? 'border-crimson-500 bg-ink-800 text-fg'
-                        : 'border-transparent text-fg-secondary hover:bg-ink-850 hover:text-fg',
+                        ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+                        : 'border-transparent text-fg-secondary hover:bg-surface-2 hover:text-fg',
                     )}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-num text-hud text-crimson-400">{item.code}</span>
-                      <span className="text-body-sm font-medium">{item.label}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-eyebrow text-fg-muted">{item.code}</span>
+                      <span className="text-body-md font-medium">{item.label}</span>
                     </div>
-                    <span className="font-display text-hud uppercase text-fg-muted">
+                    <span className="font-mono text-eyebrow uppercase text-fg-muted">
                       {item.en}
                     </span>
                   </Link>
@@ -288,30 +289,30 @@ export function AppShell({
                 <Link
                   href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center justify-between px-3 py-2.5 border-l-2 border-gold-300 bg-gold-300/10 text-gold-300"
+                  className="flex items-center justify-between px-3.5 py-2.5 rounded-sm border border-amber-border bg-amber-soft text-amber-ink"
                 >
-                  <span className="text-body-sm font-medium flex items-center gap-2">
+                  <span className="text-body-md font-medium flex items-center gap-2">
                     <Shield className="w-4 h-4" />
                     管理控制台
                   </span>
-                  <span className="font-display text-hud uppercase">ADMIN</span>
+                  <span className="font-mono text-eyebrow uppercase">ADMIN</span>
                 </Link>
               )}
 
-              <div className="pt-3 mt-2 border-t border-line flex items-center justify-between gap-2">
+              <div className="pt-3 mt-2 border-t border-hairline-subtle flex items-center justify-between gap-2">
                 {isLoggedIn && user ? (
                   <>
                     <button
                       type="button"
                       onClick={handleOpenEditName}
-                      className="flex items-center gap-2 text-body-sm text-fg hover:text-teal-400 cursor-pointer"
+                      className="flex items-center gap-2 text-body-sm text-fg hover:text-cobalt-ink cursor-pointer"
                     >
-                      <User className="w-4 h-4 text-teal-400" />
+                      <User className="w-4 h-4 text-cobalt-ink" />
                       <span>{user.nickname}</span>
                       <Edit3 className="w-3.5 h-3.5 text-fg-muted" />
                     </button>
                     <Button
-                      variant="danger"
+                      variant="danger-subtle"
                       size="sm"
                       onClick={() => {
                         logout();
@@ -343,39 +344,30 @@ export function AppShell({
       {/* 主内容区域 */}
       <main
         className={cn(
-          'flex-1 w-full mx-auto px-4 md:px-6 py-6 md:py-8',
-          wide ? 'max-w-[1600px]' : 'max-w-[1200px]',
+          'flex-1 w-full mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8',
+          wide ? 'max-w-shell-wide' : 'max-w-shell',
           className,
         )}
       >
         {children}
       </main>
 
-      {/* 战双战术页脚 */}
+      {/* 极简两栏建筑页脚 */}
       {!hideFooter && (
-        <footer className="border-t border-line bg-ink-900 mt-auto">
+        <footer className="border-t border-hairline-primary bg-surface/90 mt-auto">
           <div
             className={cn(
-              'mx-auto px-4 md:px-6 py-5 space-y-3',
-              wide ? 'max-w-[1600px]' : 'max-w-[1200px]',
+              'mx-auto px-4 md:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-label-sm text-fg-muted',
+              wide ? 'max-w-shell-wide' : 'max-w-shell',
             )}
           >
-            <HudRule code="PUNISHING FORCE // TERMINAL V1.4" />
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-caption text-fg-muted">
-              <div className="flex items-center gap-3">
-                <span aria-hidden="true" className="font-display text-hud uppercase text-crimson-400">
-                  ▸▸▸ PUNISHING FORCE
-                </span>
-                <span>规则依据：官方《综合规则》V1.4</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <HudCaution label="NON-COMMERCIAL" />
-                <span className="text-fg-muted">
-                  卡牌插画与商标权利归库洛游戏所有，仅限非商业交流
-                </span>
-              </div>
-              <HudStripes className="hidden md:block" />
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-cobalt" />
+              <span className="font-mono text-eyebrow uppercase">BABYLONIA ARCHIVE</span>
+              <span className="text-hairline-strong">·</span>
+              <span>官方《综合规则》V1.4 · 490 张卡牌权威引擎</span>
             </div>
+            <div>卡牌插画与商标权利归库洛游戏所有，仅限非商业交流</div>
           </div>
         </footer>
       )}
@@ -385,7 +377,7 @@ export function AppShell({
         open={editNameOpen}
         onClose={() => setEditNameOpen(false)}
         title="修改指挥官作战名称"
-        subtitle="COMMANDER IDENTITY UPDATE"
+        subtitle="COMMANDER IDENTITY"
         size="sm"
         footer={
           <>
@@ -410,7 +402,7 @@ export function AppShell({
             required
             value={newNickname}
             onChange={(e) => setNewNickname(e.target.value)}
-            placeholder="例如：露西亚·誓焰 / 灰鸦小队队长"
+            placeholder="例如：露西亚·鸦羽 / 灰鸦指挥官"
             error={nameError}
             hint="更改后将立即在对战房间、对局记录与战报广播中生效。"
           />

@@ -1,0 +1,611 @@
+/* ==========================================================================
+   BABYLONIA PORCELAIN ARCHIVE V2.0 — 双主题语义 Token 与制图桌垫规则
+   默认主视觉：白昼 · 空中花园白瓷实验室 (light)
+   一等公民副视觉：夜间 · 轨道暗面碳黑终端 (dark)
+   ========================================================================== */
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* ── 1. 背景层级 Surfaces ── */
+  --bg-canvas: 243 245 248;       /* #F3F5F8 冷调烧结白瓷画布 */
+  --bg-surface: 255 255 255;      /* #FFFFFF 一级白瓷面板 */
+  --bg-surface-2: 248 250 252;    /* #F8FAFC 二级条带/表头 */
+  --bg-sunken: 235 239 245;       /* #EBEFF5 凹槽轨道/输入腔体 */
+  --bg-elevated: 255 255 255;     /* #FFFFFF 浮层弹窗/下拉框 */
+  --bg-glass: 252 253 255;        /* #FCFDFF 磨砂陶瓷玻璃 */
+  --bg-glass-board: 243 245 248;  /* #F3F5F8 透视棋盘态浮窗 */
+  --bg-scrim: 15 21 32;           /* #0F1520 模态遮罩 */
+  --bg-board: 234 239 245;        /* #EAEFF5 对局白瓷制图桌垫 */
+  --bg-board-zone: 246 248 252;   /* #F6F8FC 战场/费用/信号球凹槽 */
+
+  /* ── 2. 文字墨水层级 Ink ── */
+  --ink-primary: 15 21 32;        /* #0F1520 深钛碳墨 */
+  --ink-secondary: 68 79 98;      /* #444F62 石墨灰 */
+  --ink-muted: 93 105 125;        /* #5D697D 瑞士坐标眉标/辅文 */
+  --ink-subtle: 134 146 164;      /* #8692A4 弱标记/禁用 */
+  --ink-inverse: 250 251 253;     /* #FAFBFD 反色墨水 */
+  --ink-on-accent: 250 251 253;   /* #FAFBFD 实心功能底亮字 */
+  --ink-on-amber: 255 255 255;    /* #FFFFFF 琥珀实心底白字 */
+
+  /* ── 3. 瑞士细线边框 Hairline ── */
+  --border-primary: 208 216 228;  /* #D0D8E4 一级陶瓷外框 */
+  --border-subtle: 226 232 240;   /* #E2E8F0 二级内部分割线 */
+  --border-strong: 154 167 186;   /* #9AA7BA 悬停/强调结构线 */
+  --border-ink: 15 21 32;         /* #0F1520 高反差描边 */
+
+  /* ── 4. 主行动色：巴比伦尼亚信号钴蓝 Signal Cobalt ── */
+  --accent-cobalt: 0 94 214;          /* #005ED6 */
+  --accent-cobalt-hover: 0 77 180;    /* #004DB4 */
+  --accent-cobalt-soft: 235 243 255;  /* #EBF3FF */
+  --accent-cobalt-border: 163 200 250;/* #A3C8FA */
+  --accent-cobalt-ink: 0 74 173;      /* #004AAD */
+
+  /* ── 5. 战斗警戒色：帕弥什朱红 Vermilion ── */
+  --accent-vermilion: 210 38 45;         /* #D2262D */
+  --accent-vermilion-hover: 181 28 35;   /* #B51C23 */
+  --accent-vermilion-soft: 254 240 241;  /* #FEF0F1 */
+  --accent-vermilion-border: 249 182 185;/* #F9B6B9 */
+  --accent-vermilion-ink: 173 24 32;     /* #AD1820 */
+
+  /* ── 6. 费用/异画/升变：钛金琥珀 Amber ── */
+  --accent-amber: 166 105 0;          /* #A66900 */
+  --accent-amber-bright: 217 148 16;  /* #D99410 */
+  --accent-amber-soft: 254 247 230;   /* #FEF7E6 */
+  --accent-amber-border: 237 205 138; /* #EDCD8A */
+  --accent-amber-ink: 138 84 0;       /* #8A5400 */
+
+  /* ── 7. 状态成功/就绪：信号翠绿 Emerald ── */
+  --accent-emerald: 5 134 94;          /* #05865E */
+  --accent-emerald-hover: 4 112 78;    /* #04704E */
+  --accent-emerald-soft: 233 250 244;  /* #E9FAF4 */
+  --accent-emerald-border: 152 222 199;/* #98DEC7 */
+  --accent-emerald-ink: 4 102 72;      /* #046648 */
+
+  /* ── 8. 战双机制状态色 ── */
+  --status-frost: 2 132 199;           /* #0284C7 冰冻霜青 */
+  --status-airborne: 79 70 229;        /* #4F46E5 浮空与【起】靛紫 */
+
+  /* ── 9. 三色信号球配套软底/边框/对比文字 ── */
+  --orb-red-soft: 253 236 237;
+  --orb-red-border: 245 168 170;
+  --orb-red-ink: 184 36 40;
+  --orb-blue-soft: 232 245 253;
+  --orb-blue-border: 150 207 242;
+  --orb-blue-ink: 12 96 153;
+  --orb-yellow-soft: 253 246 227;
+  --orb-yellow-border: 234 206 134;
+  --orb-yellow-ink: 128 88 4;
+
+  /* ── 10. 建筑网格与物理光影 ── */
+  --grid-line: 15 21 32;
+  --grid-alpha-minor: 0.04;
+  --grid-alpha-major: 0.085;
+  --board-opp-wash: 210 222 238;
+  --board-self-wash: 255 255 255;
+
+  --shadow-ceramic:
+    0 1px 2px rgb(15 21 32 / 0.05),
+    0 4px 12px -2px rgb(15 21 32 / 0.05),
+    inset 0 1px 0 rgb(255 255 255 / 0.92);
+  --shadow-float:
+    0 14px 32px -6px rgb(15 21 32 / 0.14),
+    0 2px 8px -2px rgb(15 21 32 / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.96);
+  --shadow-card-physical:
+    0 6px 14px -3px rgb(15 21 32 / 0.18),
+    0 2px 4px rgb(15 21 32 / 0.09);
+  --shadow-inset-well:
+    inset 0 1px 3px rgb(15 21 32 / 0.08),
+    0 1px 0 rgb(255 255 255 / 0.85);
+
+  /* ── 兼容过渡桥接变量（确保未直接改造的局部或管理页双主题自动适配） ── */
+  --legacy-ink-950: var(--bg-canvas);
+  --legacy-ink-925: var(--bg-sunken);
+  --legacy-ink-900: var(--bg-surface);
+  --legacy-ink-850: var(--bg-surface-2);
+  --legacy-ink-800: var(--bg-sunken);
+  --legacy-ink-750: var(--bg-elevated);
+  --legacy-ink-700: var(--border-subtle);
+  --legacy-ink-600: var(--border-primary);
+  --legacy-steel-950: var(--bg-board);
+  --legacy-steel-900: var(--bg-board-zone);
+  --legacy-steel-800: var(--bg-sunken);
+  --legacy-steel-700: var(--border-subtle);
+  --legacy-steel-500: var(--ink-subtle);
+  --legacy-steel-300: var(--ink-muted);
+  --legacy-teal-900: var(--accent-cobalt-soft);
+  --legacy-gold-900: var(--accent-amber-soft);
+  --legacy-crimson-900: var(--accent-vermilion-soft);
+  --legacy-crimson-700: var(--accent-vermilion-hover);
+  --legacy-line-subtle: rgb(var(--border-subtle) / 0.9);
+  --legacy-line: rgb(var(--border-primary) / 0.95);
+  --legacy-line-strong: rgb(var(--border-strong) / 0.95);
+  --legacy-overlay: rgb(var(--bg-scrim) / 0.36);
+
+  --color-crimson-500: rgb(var(--accent-vermilion));
+  --color-crimson-400: rgb(var(--accent-vermilion-ink));
+  --color-fg: rgb(var(--ink-primary));
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: 11 15 22;          /* #0B0F16 轨道深碳 */
+  --bg-surface: 18 24 34;         /* #121822 一级精铣碳面板 */
+  --bg-surface-2: 25 33 46;       /* #19212E 二级条带 */
+  --bg-sunken: 7 10 15;           /* #070A0F 凹槽底座 */
+  --bg-elevated: 28 37 52;        /* #1C2534 浮层弹窗 */
+  --bg-glass: 18 24 34;           /* #121822 烟熏碳玻璃 */
+  --bg-glass-board: 11 15 22;     /* #0B0F16 透视棋盘浮窗 */
+  --bg-scrim: 4 7 11;             /* #04070B 深暗遮罩 */
+  --bg-board: 13 18 27;           /* #0D121B 轨道碳黑对局桌垫 */
+  --bg-board-zone: 19 26 38;      /* #131A26 凹刻碳槽 */
+
+  --ink-primary: 239 243 249;     /* #EFF3F9 柔白瓷光 */
+  --ink-secondary: 166 179 199;   /* #A6B3C7 拉丝钛灰 */
+  --ink-muted: 133 147 168;       /* #8593A8 坐标眉标 */
+  --ink-subtle: 86 99 120;        /* #566378 弱标记 */
+  --ink-inverse: 11 15 22;        /* #0B0F16 反色墨水 */
+  --ink-on-accent: 250 251 253;   /* #FAFBFD 亮白文字 */
+  --ink-on-amber: 11 15 22;       /* #0B0F16 深碳文字 */
+
+  --border-primary: 41 52 71;     /* #293447 */
+  --border-subtle: 29 38 53;      /* #1D2635 */
+  --border-strong: 66 82 108;     /* #42526C */
+  --border-ink: 239 243 249;      /* #EFF3F9 */
+
+  --accent-cobalt: 24 104 232;        /* #1868E8 */
+  --accent-cobalt-hover: 37 119 245;  /* #2577F5 */
+  --accent-cobalt-soft: 16 36 68;     /* #102444 */
+  --accent-cobalt-border: 37 86 158;  /* #25569E */
+  --accent-cobalt-ink: 102 168 255;   /* #66A8FF */
+
+  --accent-vermilion: 214 48 56;         /* #D63038 */
+  --accent-vermilion-hover: 226 62 70;   /* #E23E46 */
+  --accent-vermilion-soft: 62 20 26;     /* #3E141A */
+  --accent-vermilion-border: 148 45 53;  /* #942D35 */
+  --accent-vermilion-ink: 255 122 128;   /* #FF7A80 */
+
+  --accent-amber: 217 152 24;         /* #D99818 */
+  --accent-amber-bright: 240 184 64;  /* #F0B840 */
+  --accent-amber-soft: 56 40 12;      /* #38280C */
+  --accent-amber-border: 138 98 26;   /* #8A621A */
+  --accent-amber-ink: 245 191 75;     /* #F5BF4B */
+
+  --accent-emerald: 8 130 92;          /* #08825C */
+  --accent-emerald-hover: 6 112 79;    /* #06704F */
+  --accent-emerald-soft: 13 48 38;     /* #0D3026 */
+  --accent-emerald-border: 28 112 85;  /* #1C7055 */
+  --accent-emerald-ink: 78 219 170;    /* #4EDBAA */
+
+  --status-frost: 86 204 242;          /* #56CCF2 */
+  --status-airborne: 129 140 248;      /* #818CF8 */
+
+  --orb-red-soft: 62 22 26;
+  --orb-red-border: 156 54 58;
+  --orb-red-ink: 255 130 132;
+  --orb-blue-soft: 16 42 64;
+  --orb-blue-border: 36 108 158;
+  --orb-blue-ink: 104 192 248;
+  --orb-yellow-soft: 54 40 12;
+  --orb-yellow-border: 140 100 18;
+  --orb-yellow-ink: 242 198 78;
+
+  --grid-line: 239 243 249;
+  --grid-alpha-minor: 0.035;
+  --grid-alpha-major: 0.078;
+  --board-opp-wash: 42 22 30;
+  --board-self-wash: 18 32 54;
+
+  --shadow-ceramic:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 6px 16px -4px rgb(0 0 0 / 0.42),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-float:
+    0 16px 36px -6px rgb(0 0 0 / 0.62),
+    0 4px 12px -2px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.09);
+  --shadow-card-physical:
+    0 8px 18px -4px rgb(0 0 0 / 0.62),
+    0 2px 4px rgb(0 0 0 / 0.40);
+  --shadow-inset-well:
+    inset 0 2px 5px rgb(0 0 0 / 0.55),
+    0 1px 0 rgb(255 255 255 / 0.05);
+
+  --legacy-overlay: rgb(4 7 11 / 0.66);
+}
+
+/* 切换主题瞬间禁止色块补间拖影 */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+/* ================= BABYLONIA V2 视觉纹理与实用工具 ================= */
+
+/* 全站画布瑞士建筑细网格 (24px 次网格 + 96px 主坐标格) */
+.bg-orbital-grid,
+.bg-tactical-grid {
+  background-color: rgb(var(--bg-canvas));
+  background-image:
+    linear-gradient(to right, rgb(var(--grid-line) / var(--grid-alpha-major)) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--grid-line) / var(--grid-alpha-major)) 1px, transparent 1px),
+    linear-gradient(to right, rgb(var(--grid-line) / var(--grid-alpha-minor)) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--grid-line) / var(--grid-alpha-minor)) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+}
+
+/* 展台 / 沉降建筑网格背板 */
+.bg-vitrine-grid,
+.bg-hero-atmosphere,
+.bg-steel-grid {
+  background-color: rgb(var(--bg-sunken));
+  background-image:
+    linear-gradient(to right, rgb(var(--grid-line) / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--grid-line) / 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 白昼白瓷 / 夜间碳黑双主题数字桌游制图桌垫 */
+.bg-board-grid,
+.bg-arena-surface,
+.bg-arena-tactical,
+.ygo-battlefield-mat {
+  background-color: rgb(var(--bg-board));
+  background-image:
+    linear-gradient(180deg, rgb(var(--board-opp-wash) / 0.26) 0%, transparent 24%, transparent 76%, rgb(var(--board-self-wash) / 0.34) 100%),
+    radial-gradient(rgb(var(--grid-line) / 0.14) 1px, transparent 1px),
+    radial-gradient(ellipse 72% 62% at 50% 50%, rgb(var(--bg-surface) / 0.45) 0%, transparent 100%);
+  background-size: 100% 100%, 22px 22px, 100% 100%;
+  background-position: center, center, center;
+}
+
+/* 废除旧版切角与扫光线：统一柔和陶瓷表面与微圆角 */
+.clip-corner-sm {
+  border-radius: 4px;
+}
+.clip-corner-md {
+  border-radius: 8px;
+}
+.pgr-chamfer-frame {
+  border-radius: 8px;
+}
+.pgr-chamfer-frame-inner {
+  border-radius: 7px;
+}
+.pgr-panel-sheen {
+  background-color: rgb(var(--bg-surface));
+  box-shadow: var(--shadow-ceramic);
+}
+.pgr-sweep {
+  position: relative;
+}
+
+/* 空席位 45° 细纹 */
+.pgr-diagonal-hatch,
+.hud-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--grid-line) / 0.05) 0 2px,
+    transparent 2px 10px
+  );
+}
+
+/* 等待室 VS 中轴光丝 */
+.pgr-vs-slash {
+  background-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(var(--accent-cobalt) / 0.45) 35%,
+    rgb(var(--accent-vermilion) / 0.65) 65%,
+    transparent 100%
+  );
+}
+
+/* 统一实体卡面 63:88 比例 */
+.aspect-card {
+  aspect-ratio: 63 / 88;
+}
+
+/* 轻微错位入场动效 */
+.pgr-enter {
+  animation: pgr-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pgr-delay-1 {
+  animation-delay: 50ms;
+}
+.pgr-delay-2 {
+  animation-delay: 100ms;
+}
+.pgr-delay-3 {
+  animation-delay: 150ms;
+}
+.pgr-delay-4 {
+  animation-delay: 200ms;
+}
+
+@keyframes pgr-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 细洁双主题滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--bg-sunken));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--accent-cobalt));
+}
+
+/* ================= 对局核心交互与动效 ================= */
+
+.card-interactive {
+  will-change: transform;
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-pan-x {
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 横置状态：平滑斜置 + 适度退灰，保持底部 PP/DP 清晰可读 */
+.card-rested {
+  transform: rotate(90deg) scale(0.71) !important;
+  transform-origin: center center !important;
+  filter: saturate(0.65) brightness(0.92);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important,
+    filter 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.card-disabled-visual {
+  filter: grayscale(40%) opacity(0.75);
+}
+
+/* 冰冻霜晶外框 */
+.slot-frozen-frost {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--status-frost) / 0.72),
+    inset 0 0 14px rgb(var(--status-frost) / 0.22);
+}
+
+/* 叠牌厚度台阶 */
+.slot-underneath-stack {
+  box-shadow:
+    2px 2px 0 rgb(var(--border-strong) / 0.65),
+    4px 4px 0 rgb(var(--border-primary) / 0.85);
+}
+
+/* 装备附着 */
+.slot-equip-edge {
+  border-left: 3px solid rgb(var(--accent-amber-bright));
+}
+
+/* 可落点引导：战术钴蓝 */
+.drag-valid-slot {
+  background: rgb(var(--accent-cobalt) / 0.10) !important;
+  border-color: rgb(var(--accent-cobalt)) !important;
+  border-style: dashed !important;
+  box-shadow: 0 0 0 2px rgb(var(--accent-cobalt) / 0.20) !important;
+}
+
+/* 攻击目标高亮：帕弥什朱红 */
+.drag-target-attack {
+  background: rgb(var(--accent-vermilion) / 0.12) !important;
+  border-color: rgb(var(--accent-vermilion)) !important;
+  box-shadow: 0 0 0 2px rgb(var(--accent-vermilion) / 0.24) !important;
+}
+
+/* 阶段横幅动画 */
+.pgr-phase-banner {
+  animation: pgr-phase-slide 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes pgr-phase-slide {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+/* 攻击冲锋与受击震颤 */
+@keyframes attack-charge-up {
+  0% {
+    transform: translateY(0) scale(1);
+    z-index: 45;
+  }
+  38% {
+    transform: translateY(-48px) scale(1.06);
+    filter: drop-shadow(0 8px 18px rgb(var(--accent-vermilion) / 0.45));
+    z-index: 45;
+  }
+  62% {
+    transform: translateY(-64px) scale(1.08);
+    filter: drop-shadow(0 12px 24px rgb(var(--accent-vermilion) / 0.60));
+    z-index: 45;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    z-index: auto;
+  }
+}
+
+@keyframes attack-charge-down {
+  0% {
+    transform: translateY(0) scale(1);
+    z-index: 45;
+  }
+  38% {
+    transform: translateY(48px) scale(1.06);
+    filter: drop-shadow(0 8px 18px rgb(var(--accent-vermilion) / 0.45));
+    z-index: 45;
+  }
+  62% {
+    transform: translateY(64px) scale(1.08);
+    filter: drop-shadow(0 12px 24px rgb(var(--accent-vermilion) / 0.60));
+    z-index: 45;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    z-index: auto;
+  }
+}
+
+.animate-attack-up {
+  animation: attack-charge-up 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.animate-attack-down {
+  animation: attack-charge-down 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes target-hit-shake {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 4px) scale(0.97);
+    filter: drop-shadow(0 0 14px rgb(var(--accent-vermilion) / 0.55));
+  }
+  44% {
+    transform: translate(6px, -4px) scale(1.01);
+  }
+  68% {
+    transform: translate(-4px, 3px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.animate-target-hit {
+  animation: target-hit-shake 420ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+}
+
+@keyframes clash-flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+
+.clash-flash-effect {
+  animation: clash-flash 500ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes arrow-dash-flow {
+  0% {
+    stroke-dashoffset: 30;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.targeting-arrow-pulse {
+  animation: arrow-dash-flow 750ms linear infinite;
+}
+
+@keyframes cost-pile-unfold {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(var(--cost-fan-from-x, 0px), var(--cost-fan-from-y, 0px), 0) scale(0.94);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cost-pile-card-unfold {
+  animation: cost-pile-unfold 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* 费用区堆叠卡牌：直立填满托盘高度（留微缝），已使用费用以 90° 横置物理姿态表达 */
+.cost-stack-card-upright {
+  display: block;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 63 / 88;
+}
+
+.cost-stack-card-upright:hover,
+.cost-stack-card-upright:focus-visible {
+  transform: translateY(-2px);
+}
+
+.cost-stack-card-rested {
+  display: block;
+  position: absolute;
+  top: 50%;
+  height: 71.59%;
+  width: auto;
+  aspect-ratio: 88 / 63;
+  transform: translateY(-50%);
+}
+
+.cost-stack-card-rested:hover,
+.cost-stack-card-rested:focus-visible {
+  transform: translateY(calc(-50% - 2px));
+}
+
+.cost-stack-rested-inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 71.591%;
+  height: 139.683%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
