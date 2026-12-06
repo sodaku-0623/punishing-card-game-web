@@ -27,7 +27,7 @@
 10. [游戏词条解释](#10-游戏词条解释)
 11. [官方 Q&A 裁定汇总（按卡牌）](#11-官方-qa-裁定汇总按卡牌)
 12. [引擎实现约定](#12-引擎实现约定)
-13. [版本记录](#13-版本记录)
+13. [版本记录（含官方规则与 Q&A 更新同步流程）](#13-版本记录)
 
 ---
 
@@ -1209,7 +1209,22 @@
 ### 官方 Q&A
 快速入门 FAQ 第 1 期 (2025-08-12)、第 2 期 (2025-08-19)；规则 Q&A 第 1 期 (2025-11-27)、第 2 期 (2025-12-11)、第 3 期 (2026-01-23)、第 4 期 (2026-03-08)、第 5 期 (2026-04-02)、第 6 期 (2026-05-27)、第 7 期 (2026-06-19)、第 8 期 (2026-08-05)、第 9 期 (2026-09-10)、第 10 期 (2026-09-21)。
 
+### 官方规则与 Q&A 更新同步流程
+
+官方规则或 Q&A 更新时，按以下步骤顺序同步文档、引擎、版本标识与验证基线：
+
+1. **来源跟踪**：关注 B 站「集卡社对战卡牌」官方账号（`https://space.bilibili.com/3546953889614145`）发布的《综合规则》新版本、勘误公告及新期规则 Q&A / FAQ 专栏。
+2. **对照修订文档**：比对差异并同步更新本文档（`docs/rules/rule-specification.md`）：
+   - 按官方条款编号更新 §1 ~ §10 正文及对应 `> 【Q&A·N】` 注释；
+   - 在 §11 按卡牌编号补充新裁定汇总；
+   - 在 §13「官方《综合规则》版本」「官方 Q&A」「本文档」表格中追加新版本与日期记录。
+3. **实现引擎与用例**：同步修改 `@zhanshuang/game-engine`（核心流程、DSL 原语/卡牌规格、升变/协战解析器）与 `@zhanshuang/game-rules`，并在 `packages/game-engine/test/official-qa.test.ts` 与 `packages/game-engine/test/stage5a-rules-and-all-qa.test.ts` 中补齐真打回归用例（不得直接篡改派生字段或绕过 `dispatchAction`）。
+4. **更新引擎版本标识**：在 `apps/server/src/app.ts` 与 `apps/worker/src/routes/api.ts`（以及 `apps/web/src/app/admin/page.tsx` 默认回退值）中同步更新 `rulesEngineVersion`（例如 `'V1.4 (2026-07-23) + Q&A 1~10'`）。
+5. **全量校验与双端真机联机验收**：在仓库根目录执行 `npm run build && npm run typecheck && npm run lint && npm test && npm run build:cf-static` 全部通过，并按 `docs/future-work.md` 第六节完成 Node 自建端与 Cloudflare `wrangler dev` 端的真实对局验证。
+6. **提交 PR 合并**：遵循 `AGENTS.md` 分支与 PR 规范，严禁直接推送 `main`，经评审通过并确保 CI 全绿后 Squash 合并。
+
 ### 本文档
 | 日期 | 说明 |
 | --- | --- |
 | 2026-10-16 | 按官方 V1.4 与 Q&A 第 1~10 期重写；旧版设计稿移至 `docs/architecture/initial-design.md` |
+| 2026-12-05 | 在 §13 补充官方规则与 Q&A 更新同步流程 |

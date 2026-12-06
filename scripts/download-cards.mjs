@@ -4,10 +4,10 @@
  * 供自建部署 (Node 版) 或新克隆的本地环境初始化卡图使用，使 Git 仓库不再依赖二进制大文件。
  *
  * 用法：
- *   npm run cards:download -- --card-cdn https://card.ikemiyasouta.site
+ *   npm run cards:download -- --card-cdn https://cards.example.com
  *
  * 参数与环境变量：
- *   --card-cdn <url>    卡图 CDN 根地址 (例如 https://card.ikemiyasouta.site)，也可由环境变量 CARD_CDN 指定
+ *   --card-cdn <url>    卡图 CDN 根地址 (例如 https://cards.example.com)，也可由环境变量 CARD_CDN 指定
  *   --force             强制重新下载所有文件 (即使本地已有且 sha256 一致)
  *   --dry-run           预检模式：仅检查统计需要下载的文件，不实际写入磁盘
  *   --concurrency <n>   并发下载数，默认 16
@@ -46,7 +46,7 @@ const rawCdn = (getArg('--card-cdn') || process.env.CARD_CDN || '').trim().repla
 if (!rawCdn && !isDryRun) {
   console.error('\x1b[31m%s\x1b[0m', '错误: 请通过 --card-cdn <url> 或环境变量 CARD_CDN 提供卡图 CDN 根地址。');
   console.error('示例:');
-  console.error('  npm run cards:download -- --card-cdn https://card.ikemiyasouta.site');
+  console.error('  npm run cards:download -- --card-cdn https://cards.example.com');
   process.exit(1);
 }
 

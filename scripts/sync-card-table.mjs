@@ -1,8 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SRC_DIR = 'F:/zhanshuangpamishi/战双帕弥什对战卡牌卡表';
-const DEST_DIR = 'F:/zhanshuangpamishi/apps/web/public/cards';
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+function getArg(flag) {
+  const idx = args.indexOf(flag);
+  return idx !== -1 && idx + 1 < args.length ? args[idx + 1] : undefined;
+}
+
+const SRC_DIR = path.resolve(
+  getArg('--src') || process.env.CARD_TABLE_SRC || path.join(repoRoot, '战双帕弥什对战卡牌卡表')
+);
+const DEST_DIR = path.resolve(
+  getArg('--dest') || process.env.CARD_ASSETS_DEST || path.join(repoRoot, 'apps/web/public/cards')
+);
+
+if (!fs.existsSync(SRC_DIR)) {
+  console.error(`错误: 未找到卡表素材源目录: ${SRC_DIR}`);
+  console.error('请通过 --src <目录> 或 CARD_TABLE_SRC 环境变量指定卡表目录。');
+  process.exit(1);
+}
 
 if (!fs.existsSync(DEST_DIR)) {
   fs.mkdirSync(DEST_DIR, { recursive: true });

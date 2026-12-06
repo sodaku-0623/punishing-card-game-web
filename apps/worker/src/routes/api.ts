@@ -12,7 +12,7 @@ type AppContext = Context<{ Bindings: Env }>;
 
 /** 大厅只展示最近 6 小时内有活动的房间，避免异常残留的房间长期占位 */
 const LOBBY_STALE_MS = 6 * 60 * 60 * 1000;
-const RULES_ENGINE_VERSION = 'A0 First Edition (2025-11-14)';
+const RULES_ENGINE_VERSION = 'V1.4 (2026-07-23) + Q&A 1~10';
 const AUTH_RATE_WINDOW_MS = 60_000;
 const AUTH_RATE_MAX_KEYS = 500;
 const MAX_API_BODY_BYTES = 256 * 1024;

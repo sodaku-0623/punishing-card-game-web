@@ -52,7 +52,7 @@ export default function AdminDashboardPage() {
     activeGames: 0,
     uptimeSeconds: 120,
     memoryRssMb: 142,
-    rulesEngineVersion: 'A0 第一版综合规则 (2025-11-14)',
+    rulesEngineVersion: 'V1.4 (2026-07-23) + Q&A 1~10',
     serverTimestamp: Date.now(),
   });
   const [loading, setLoading] = useState(false);

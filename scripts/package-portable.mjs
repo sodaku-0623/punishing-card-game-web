@@ -22,8 +22,11 @@ execSync(
 );
 
 // 确保卡牌轻量缩略图已生成
-const thumbsDir = path.join(ROOT_DIR, 'apps/web/public/cards/thumbs');
-if (!fs.existsSync(thumbsDir) || fs.readdirSync(thumbsDir).length < 100) {
+const cardsDir = path.join(ROOT_DIR, 'apps/web/public/cards');
+const thumbsDir = path.join(cardsDir, 'thumbs');
+if (!fs.existsSync(cardsDir)) {
+  console.warn('\n! 未检测到 apps/web/public/cards，本地未下载卡图时便携包将不包含卡图资源（可先运行 npm run cards:download -- --card-cdn <域名>）。');
+} else if (!fs.existsSync(thumbsDir) || fs.readdirSync(thumbsDir).length < 100) {
   console.log('\n[*] 正在批量生成轻量化卡牌缩略图以优化弱网环境访问体验...');
   try {
     execSync('powershell -ExecutionPolicy Bypass -File scripts/generate-thumbnails.ps1', {
@@ -35,12 +38,16 @@ if (!fs.existsSync(thumbsDir) || fs.readdirSync(thumbsDir).length < 100) {
   }
 }
 
-// 2. 准备 Next.js Standalone 静态资源与卡图扫描件
-console.log('\n[2/6] 正在拷贝前端静态资源、编译代码与高清卡图到 Standalone 目录...');
-const standaloneAppDir = path.join(ROOT_DIR, 'apps/web/.next/standalone/apps/web');
-fs.mkdirSync(standaloneAppDir, { recursive: true });
-fs.cpSync(path.join(ROOT_DIR, 'apps/web/public'), path.join(standaloneAppDir, 'public'), { recursive: true });
-fs.cpSync(path.join(ROOT_DIR, 'apps/web/.next/static'), path.join(standaloneAppDir, '.next/static'), { recursive: true });
+// 2. 校验 Next.js Standalone 产物就绪
+console.log('\n[2/6] 正在校验前端 Standalone 编译产物与静态资源...');
+const standaloneRoot = path.join(ROOT_DIR, 'apps/web/.next/standalone');
+const standaloneAppDir = path.join(standaloneRoot, 'apps/web');
+const standaloneServerJs = path.join(standaloneAppDir, 'server.js');
+if (!fs.existsSync(standaloneServerJs)) {
+  console.error('\n❌ 未找到 Next.js standalone 构建产物:', standaloneServerJs);
+  console.error('请先在仓库根目录执行 npm run build 后再运行便携打包脚本。');
+  process.exit(1);
+}
 
 // 3. 创建发布输出目录结构
 console.log('\n[3/6] 正在创建便携发布包目录结构...');
@@ -58,8 +65,37 @@ fs.copyFileSync(
   path.join(TARGET_DIR, 'server/server.bundle.cjs')
 );
 
-// 复制前端 Standalone
-fs.cpSync(path.join(ROOT_DIR, 'apps/web/.next/standalone'), path.join(TARGET_DIR, 'web'), { recursive: true });
+// 复制前端 Standalone（跳过 standalone 内的 public 与 .next/static 副本，随后统一从源目录实拷贝）
+const skipPublicSrc = path.resolve(standaloneAppDir, 'public');
+const skipStaticSrc = path.resolve(standaloneAppDir, '.next/static');
+fs.cpSync(standaloneRoot, path.join(TARGET_DIR, 'web'), {
+  recursive: true,
+  filter: (src) => {
+    const resolved = path.resolve(src);
+    return (
+      resolved !== skipPublicSrc &&
+      resolved !== skipStaticSrc &&
+      !resolved.startsWith(`${skipPublicSrc}${path.sep}`) &&
+      !resolved.startsWith(`${skipStaticSrc}${path.sep}`)
+    );
+  },
+});
+const targetWebAppDir = path.join(TARGET_DIR, 'web/apps/web');
+fs.mkdirSync(targetWebAppDir, { recursive: true });
+const webPublicSrc = path.join(ROOT_DIR, 'apps/web/public');
+const webStaticSrc = path.join(ROOT_DIR, 'apps/web/.next/static');
+if (fs.existsSync(webPublicSrc)) {
+  fs.cpSync(webPublicSrc, path.join(targetWebAppDir, 'public'), {
+    recursive: true,
+    dereference: true,
+  });
+}
+if (fs.existsSync(webStaticSrc)) {
+  fs.cpSync(webStaticSrc, path.join(targetWebAppDir, '.next/static'), {
+    recursive: true,
+    dereference: true,
+  });
+}
 
 // 复制环境配置模板（严禁将开发者本机 .env 中的真实密钥与密码打包进公开分发包）
 const rootEnvExamplePath = path.join(ROOT_DIR, '.env.example');
@@ -67,13 +103,12 @@ if (fs.existsSync(rootEnvExamplePath)) {
   fs.copyFileSync(rootEnvExamplePath, path.join(TARGET_DIR, '.env.example'));
 }
 
-// 拷贝 Node.js 便携式主执行文件 (保证解压机无需安装 Node 环境)
-const systemNodePath = 'C:\\Program Files\\nodejs\\node.exe';
-if (fs.existsSync(systemNodePath)) {
-  fs.copyFileSync(systemNodePath, path.join(TARGET_DIR, 'runtime/node.exe'));
+// 拷贝当前运行时的 Node.js 主执行文件 (保证 Windows 目标机无需额外安装 Node 环境)
+if (process.platform === 'win32' && fs.existsSync(process.execPath)) {
+  fs.copyFileSync(process.execPath, path.join(TARGET_DIR, 'runtime/node.exe'));
   console.log('✓ 成功嵌入 Node.js 便携执行环境 (runtime/node.exe)');
 } else {
-  console.warn('! 未找到 C:\\Program Files\\nodejs\\node.exe，将依赖解压机自身的 node 环境');
+  console.warn('! 当前非 Windows 环境或未找到 Node 可执行文件，将依赖目标机自身的 node 环境');
 }
 
 // 5. 生成启动控制脚本与批处理文件
@@ -226,6 +261,7 @@ function getLocalIps() {
 function checkHttpReady(url) {
   return new Promise((resolve) => {
     const req = http.get(url, (res) => {
+      res.resume();
       if (res.statusCode && res.statusCode >= 200 && res.statusCode < 400) {
         resolve(true);
       } else {
@@ -257,12 +293,41 @@ function openBrowser(url) {
   }
 }
 
+function isBackendUrl(url) {
+  return (
+    url === '/health' ||
+    url.startsWith('/health?') ||
+    url === '/api' ||
+    url.startsWith('/api/') ||
+    url === '/socket.io' ||
+    url.startsWith('/socket.io/') ||
+    url.startsWith('/socket.io?')
+  );
+}
+
+function buildCleanEnv(extra) {
+  const env = Object.assign({}, process.env, extra, { NODE_ENV: 'production' });
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('NEXT_PUBLIC_')) {
+      delete env[key];
+    }
+  }
+  return env;
+}
+
 // 统一 HTTP + WebSocket 网关 (使外部访问、穿透仅需暴露单端口)
 function startGateway() {
   gatewayServer = http.createServer((clientReq, clientRes) => {
     const url = clientReq.url || '/';
-    const isBackend = url.startsWith('/api/') || url.startsWith('/socket.io/');
+    const isBackend = isBackendUrl(url);
     const targetPort = isBackend ? SERVER_PORT : WEB_INTERNAL_PORT;
+    const rawProto = clientReq.headers['x-forwarded-proto'];
+    const forwardedProto =
+      typeof rawProto === 'string' && rawProto.trim()
+        ? rawProto.split(',')[0].trim()
+        : clientReq.socket && clientReq.socket.encrypted
+          ? 'https'
+          : 'http';
 
     const proxyReq = http.request({
       hostname: '127.0.0.1',
@@ -271,13 +336,35 @@ function startGateway() {
       method: clientReq.method,
       headers: {
         ...clientReq.headers,
-        'x-forwarded-for': clientReq.socket.remoteAddress || '',
-        'x-forwarded-host': clientReq.headers.host || '',
-        'x-forwarded-proto': clientReq.headers['x-forwarded-proto'] || 'http',
+        'x-forwarded-for': clientReq.headers['x-forwarded-for'] || clientReq.socket.remoteAddress || '',
+        'x-forwarded-host': clientReq.headers['x-forwarded-host'] || clientReq.headers.host || '',
+        'x-forwarded-proto': forwardedProto,
       },
     }, (proxyRes) => {
       clientRes.writeHead(proxyRes.statusCode, proxyRes.headers);
+      proxyRes.on('error', () => {
+        if (!clientRes.writableEnded) {
+          clientRes.destroy();
+        }
+      });
       proxyRes.pipe(clientRes);
+    });
+
+    const destroyProxyReq = () => {
+      if (!proxyReq.destroyed) {
+        proxyReq.destroy();
+      }
+    };
+    clientReq.on('aborted', destroyProxyReq);
+    clientReq.on('close', () => {
+      if (!clientReq.complete && !clientRes.writableEnded) {
+        destroyProxyReq();
+      }
+    });
+    clientRes.on('close', () => {
+      if (!clientRes.writableEnded) {
+        destroyProxyReq();
+      }
     });
 
     proxyReq.on('error', () => {
@@ -287,6 +374,8 @@ function startGateway() {
           success: false,
           error: '服务网关正在启动或内部服务暂未就绪，请稍后刷新重试',
         }));
+      } else if (!clientRes.writableEnded) {
+        clientRes.destroy();
       }
     });
 
@@ -296,10 +385,27 @@ function startGateway() {
   // 处理 WebSocket 协议升级 (支持实时对战长连接)
   gatewayServer.on('upgrade', (clientReq, clientSocket, clientHead) => {
     const url = clientReq.url || '/';
-    const isBackend = url.startsWith('/socket.io/') || url.startsWith('/api/');
+    const isBackend = isBackendUrl(url);
     const targetPort = isBackend ? SERVER_PORT : WEB_INTERNAL_PORT;
 
-    const proxySocket = net.connect(targetPort, '127.0.0.1', () => {
+    let closed = false;
+    let proxySocket = null;
+    const closeBoth = () => {
+      if (closed) return;
+      closed = true;
+      if (proxySocket && !proxySocket.destroyed) proxySocket.destroy();
+      if (!clientSocket.destroyed) clientSocket.destroy();
+    };
+
+    clientSocket.on('error', closeBoth);
+    clientSocket.on('close', closeBoth);
+    clientSocket.on('end', closeBoth);
+
+    proxySocket = net.connect(targetPort, '127.0.0.1', () => {
+      if (closed || clientSocket.destroyed) {
+        closeBoth();
+        return;
+      }
       let rawHeaders = clientReq.method + ' ' + clientReq.url + ' HTTP/' + clientReq.httpVersion + '\\r\\n';
       for (let i = 0; i < clientReq.rawHeaders.length; i += 2) {
         rawHeaders += clientReq.rawHeaders[i] + ': ' + clientReq.rawHeaders[i + 1] + '\\r\\n';
@@ -314,12 +420,9 @@ function startGateway() {
       proxySocket.pipe(clientSocket);
     });
 
-    proxySocket.on('error', () => {
-      clientSocket.destroy();
-    });
-    clientSocket.on('error', () => {
-      proxySocket.destroy();
-    });
+    proxySocket.on('error', closeBoth);
+    proxySocket.on('close', closeBoth);
+    proxySocket.on('end', closeBoth);
   });
 
   gatewayServer.listen(GATEWAY_PORT, '0.0.0.0', () => {
@@ -331,7 +434,7 @@ function startGateway() {
 console.log('\\x1b[34m%s\\x1b[0m', '[1/3] 正在启动后端权威对战服务器 (端口: ' + SERVER_PORT + ')...');
 serverProc = spawn(nodeBin, [path.join(__dirname, 'server', 'server.bundle.cjs')], {
   cwd: __dirname,
-  env: Object.assign({}, process.env, { PORT: String(SERVER_PORT) }),
+  env: buildCleanEnv({ PORT: String(SERVER_PORT) }),
   stdio: ['inherit', 'pipe', 'pipe'],
 });
 
@@ -346,7 +449,7 @@ readline.createInterface({ input: serverProc.stderr }).on('line', (line) => {
 console.log('\\x1b[34m%s\\x1b[0m', '[2/3] 正在启动 Next.js 前端平台 (内部端口: ' + WEB_INTERNAL_PORT + ')...');
 webProc = spawn(nodeBin, [path.join(__dirname, 'web', 'apps', 'web', 'server.js')], {
   cwd: path.join(__dirname, 'web'),
-  env: Object.assign({}, process.env, { PORT: String(WEB_INTERNAL_PORT), HOSTNAME: '127.0.0.1' }),
+  env: buildCleanEnv({ PORT: String(WEB_INTERNAL_PORT), HOSTNAME: '127.0.0.1' }),
   stdio: ['inherit', 'pipe', 'pipe'],
 });
 
@@ -406,22 +509,38 @@ const timer = setInterval(async () => {
 
 fs.writeFileSync(path.join(TARGET_DIR, 'start.js'), portableStartJs, 'utf8');
 
-// 批处理文件 (严格 CRLF 与纯 ASCII 命令防解析闪退)
+// 批处理文件 (严格 CRLF 与纯 ASCII 命令防各语言 Windows 代码页乱码)
 const batContent = `@echo off
 cd /d "%~dp0"
-title 《战双帕弥什 卡牌对战》便携免安装版
+title Zhanshuang TCG Portable
+
+echo ========================================================
+echo   Zhanshuang TCG Platform (Portable)
+echo ========================================================
+echo.
 
 if exist "%~dp0runtime\\node.exe" (
     set "NODE_BIN=%~dp0runtime\\node.exe"
 ) else (
+    where node >nul 2>nul
+    if %errorlevel% neq 0 (
+        echo [ERROR] Node.js is not found in runtime\\node.exe or PATH!
+        echo Please install Node.js from https://nodejs.org/
+        echo.
+        pause
+        exit /b 1
+    )
     set "NODE_BIN=node"
 )
+
+echo [INFO] Launching Zhanshuang TCG Portable services...
+echo.
 
 "%NODE_BIN%" "%~dp0start.js"
 
 if %errorlevel% neq 0 (
     echo.
-    echo [提示] 对战平台已退出 (代码: %errorlevel%)。
+    echo [ERROR] Platform exited with code %errorlevel%.
     pause
 )
 `;
@@ -433,10 +552,10 @@ const readmeContent = `=========================================================
 ======================================================================
 
 【版本特性】
-1. 本程序已内置便携运行时环境与官方全套扫描卡图（54张高清单卡）。
+1. 本程序已内置便携运行时环境与官方全套卡表 490 张卡牌与高清卡图（若打包前本地已下载 apps/web/public/cards，则一并打包进离线目录；若尚未下载，请先在仓库运行 npm run cards:download -- --card-cdn <域名>）。
 2. 解压即可直接运行，无需安装 Node.js、无需运行 npm、无需安装数据库！
 3. 内置统一流量网关，完美支持局域网联机与外网穿透：其他访问者直接打开网址即可流畅注册、登录并实时对战！
-4. 全新身份认证与指挥官个人档案系统：支持玩家注册登录、自定义代号、管理员后台鉴权防护！
+4. 全新身份认证与指挥官个人档案系统：支持玩家注册登录、游客免注册开局、自定义代号、管理员后台鉴权防护！
 
 【外网穿透与跨端联机说明】
 - 服务电脑部署与外网穿透：
@@ -447,8 +566,8 @@ const readmeContent = `=========================================================
   * 同一局域网内的设备直接在浏览器输入控制台打印的局域网 IP（例如 http://192.168.x.x:3000）即可直接加入对战。
 
 【账号与登录说明】
-- 平台已开启身份验证与权限分级体系，杜绝了后台无密直入的安全风险：
-  * 普通玩家：随时可点击【指挥官登录 / 注册】注册全新作战档案，亦可一键填入预设账号 (账号: player1 / 密码: 123456)。
+- 平台以生产模式 (NODE_ENV=production) 启动，已开启身份验证与权限分级体系，不预置演示弱口令账号：
+  * 普通玩家：随时可点击【指挥官登录 / 注册】创建全新作战档案，或直接以游客身份一键开房对战。
   * 指挥官代号：登录后在首页随时点击昵称旁的编辑按钮，即可自定义个性化指挥官名称并在全服对战中向所有对手展示。
   * 管理员后台：使用系统管理员账号 admin 登录（初始密码在首次启动时生成，见控制台输出或 .env 中的 ADMIN_PASSWORD）后，顶部导航自动开启【管理控制台】入口。
 

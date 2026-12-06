@@ -65,7 +65,7 @@ describe('Phase 9 Admin Panel & Card Operations (管理控制台与运维接口)
     const body = JSON.parse(res.payload);
     expect(body.success).toBe(true);
     expect(body.data.totalCards).toBeGreaterThan(40);
-    expect(body.data.rulesEngineVersion).toContain('A0 First Edition');
+    expect(body.data.rulesEngineVersion).toBe('V1.4 (2026-07-23) + Q&A 1~10');
     expect(body.data.uptimeSeconds).toBeGreaterThanOrEqual(0);
   });
 

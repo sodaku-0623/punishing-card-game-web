@@ -1,0 +1,17 @@
+node_modules
+.git
+.next
+out
+dist
+release
+apps/web/public/cards
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler
+*.log
+*.tsbuildinfo
+/wrangler.toml
+战双帕弥什对战卡牌卡表

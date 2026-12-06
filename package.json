@@ -18,6 +18,7 @@
     "lint": "npm run lint --workspaces --if-present",
     "dev": "node scripts/start.mjs",
     "start": "node scripts/start.mjs",
+    "start:prod": "node scripts/start-prod.mjs",
     "dev:server": "npm run dev --workspace=@zhanshuang/server",
     "dev:web": "npm run dev --workspace=@zhanshuang/web",
     "db:generate": "npm run generate --workspace=@zhanshuang/database",
