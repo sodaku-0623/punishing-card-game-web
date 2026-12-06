@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, Copy, Eye } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, ThemeToggle } from '@/components/ui';
 import { copyText } from '@/lib/clipboard';
 import type { ReplayPov } from '@/lib/replay-engine';
 
@@ -35,12 +35,12 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
     };
 
     return (
-      <header className="border-b border-line pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 pgr-enter">
+      <header className="rounded-panel border border-hairline-primary bg-glass/95 backdrop-blur-md shadow-ceramic px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 pgr-enter">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 text-caption text-fg-muted flex-wrap">
             <Link
               href="/history"
-              className="hover:text-fg transition-colors inline-flex items-center gap-1"
+              className="hover:text-cobalt-ink transition-colors inline-flex items-center gap-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>返回战局归档</span>
@@ -54,9 +54,9 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
               SEED: {rngSeed}
             </Badge>
             {isSimulated ? (
-              <Badge variant="teal">真实引擎逐帧重演</Badge>
+              <Badge variant="cobalt">真实引擎逐帧重演</Badge>
             ) : (
-              <Badge variant="gold">真实事件时间线模式</Badge>
+              <Badge variant="amber">真实事件时间线模式</Badge>
             )}
           </div>
         </div>
@@ -66,7 +66,7 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
             <div
               role="group"
               aria-label="回放观察视角"
-              className="flex items-center border border-line bg-ink-900 text-caption"
+              className="flex items-center rounded-sm border border-hairline-primary bg-sunken p-0.5 text-caption"
             >
               {POV_OPTIONS.map((item) => (
                 <button
@@ -74,9 +74,9 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
                   type="button"
                   aria-pressed={pov === item.key}
                   onClick={() => onChangePov(item.key)}
-                  className={`px-2.5 py-1.5 flex items-center gap-1 cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-xs flex items-center gap-1 cursor-pointer transition-colors ${
                     pov === item.key
-                      ? 'bg-teal-400/20 text-teal-400 font-semibold'
+                      ? 'bg-cobalt text-fg-on-accent font-semibold shadow-ceramic'
                       : 'text-fg-secondary hover:text-fg'
                   }`}
                 >
@@ -84,11 +84,13 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
                   <span>{item.label}</span>
                 </button>
               ))}
-              <span className="hidden sm:inline px-1.5 text-hud font-num text-fg-disabled border-l border-line">
+              <span className="hidden sm:inline px-1.5 text-hud font-num text-fg-disabled border-l border-hairline-primary">
                 [V]
               </span>
             </div>
           )}
+
+          <ThemeToggle compact />
 
           <Button
             variant="secondary"
@@ -98,7 +100,7 @@ export const ReplayTopBar: React.FC<ReplayTopBarProps> = React.memo(
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-success" />
+                <Check className="w-3.5 h-3.5 text-emerald-ink" />
                 <span>已复制</span>
               </>
             ) : (

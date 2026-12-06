@@ -14,6 +14,7 @@ export interface ReplayHotkeyContext {
   onTurnNext: () => void;
   onCyclePov: () => void;
   onSetSpeed: (speed: number) => void;
+  onToggleTheme?: () => void;
 }
 
 const SPEED_KEYS: Record<string, number> = {
@@ -25,7 +26,7 @@ const SPEED_KEYS: Record<string, number> = {
 
 /**
  * 回放工作室全局键盘快捷键导航 Hook：
- * Space 播放/暂停，←/→ 步进，[/] 按回合跳转，Home/End 首尾帧，V 切换视角，1~4 倍速。
+ * Space 播放/暂停，←/→ 步进，[/] 按回合跳转，Home/End 首尾帧，V 切换视角，D 切换主题，1~4 倍速。
  */
 export function useReplayHotkeys(ctx: ReplayHotkeyContext): void {
   const ctxRef = useRef(ctx);
@@ -83,6 +84,11 @@ export function useReplayHotkeys(ctx: ReplayHotkeyContext): void {
       if (e.key === 'v' || e.key === 'V') {
         e.preventDefault();
         cur.onCyclePov();
+        return;
+      }
+      if ((e.key === 'd' || e.key === 'D') && cur.onToggleTheme) {
+        e.preventDefault();
+        cur.onToggleTheme();
         return;
       }
       const speed = SPEED_KEYS[e.key];

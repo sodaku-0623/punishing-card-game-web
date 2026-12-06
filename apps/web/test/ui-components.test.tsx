@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { cn } from '@/lib/cn';
+import { ThemeProvider } from '@/lib/theme-context';
 import {
   Button,
   Badge,
@@ -11,6 +12,7 @@ import {
   Tabs,
   Dialog,
   AppShell,
+  ThemeToggle,
   HudRule,
   HudStripes,
   HudCaution,
@@ -69,6 +71,8 @@ describe('PGR UI Design System Components', () => {
     const html = renderToString(
       <div>
         <Button variant="primary" size="lg">进入作战大厅</Button>
+        <Button variant="cobalt" size="md">匹配对手</Button>
+        <Button variant="ink" size="sm">执行操作</Button>
         <Button variant="secondary" size="md">构筑卡组</Button>
         <Button variant="ghost" size="sm">规则手册</Button>
         <Button variant="danger">投降</Button>
@@ -76,8 +80,11 @@ describe('PGR UI Design System Components', () => {
       </div>
     );
     expect(html).toContain('进入作战大厅');
-    expect(html).toContain('clip-corner-sm');
-    expect(html).toContain('pgr-sweep');
+    expect(html).toContain('rounded-sm');
+    expect(html).toContain('bg-cobalt');
+    expect(html).toContain('shadow-ceramic');
+    expect(html).not.toContain('clip-corner-sm');
+    expect(html).not.toContain('pgr-sweep');
     expect(html).toContain('aria-label="关闭"');
   });
 
@@ -132,18 +139,42 @@ describe('PGR UI Design System Components', () => {
         <div>测试内容</div>
       </AppShell>
     );
-    expect(shellHtml).toContain('PUNISHING CARD TERMINAL');
+    expect(shellHtml).toContain('BABYLONIA TCG');
+    expect(shellHtml).toContain('战双卡牌');
+    expect(shellHtml).toContain('BABYLONIA ARCHIVE');
+    expect(shellHtml).toContain('data-testid="theme-toggle"');
+    expect(shellHtml).toContain('白昼');
+    expect(shellHtml).toContain('夜间');
     expect(shellHtml).toContain('测试内容');
 
     const homeHtml = renderToString(<HomePage />);
     expect(homeHtml).toContain('战双帕弥什');
-    expect(homeHtml).toContain('大厅对战');
+    expect(homeHtml).toContain('进入对战大厅');
+    expect(homeHtml).toContain('浏览全卡档案');
 
     const loginHtml = renderToString(<LoginPage />);
     expect(loginHtml).toContain('登录');
 
     const guideHtml = renderToString(<GuidePage />);
     expect(guideHtml).toContain('游戏玩法与胜负');
+  });
+
+  it('renders ThemeToggle in full and compact modes with SSR-safe Light default', () => {
+    const html = renderToString(
+      <ThemeProvider>
+        <div>
+          <ThemeToggle />
+          <ThemeToggle compact />
+        </div>
+      </ThemeProvider>
+    );
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('aria-label="界面主题切换"');
+    expect(html).toContain('aria-label="切换至白昼白瓷模式"');
+    expect(html).toContain('aria-label="切换至夜间碳黑模式"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain('白昼');
+    expect(html).toContain('夜间');
   });
 
   it('supports CHOOSE_TRIGGER_ORDER modal, multi-select ordering prompt, pendingTriggers HUD, and 8.9 card-stats helpers', () => {

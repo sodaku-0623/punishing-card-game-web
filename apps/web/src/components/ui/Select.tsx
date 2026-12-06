@@ -12,7 +12,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 }
 
 /**
- * 直角战术下拉选择器，与 Input 保持一致高度与聚焦规范 (docs/design/design-spec.md 5.6)
+ * 巴比伦尼亚 V2.0 精密仪器下拉选择器
  */
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   function Select(
@@ -36,7 +36,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-caption text-fg-muted mb-1.5 font-medium"
+            className="block text-label-sm text-fg-secondary mb-1.5 font-medium"
           >
             {label}
           </label>
@@ -47,11 +47,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             id={selectId}
             aria-invalid={error ? 'true' : undefined}
             className={cn(
-              'w-full h-9 pl-3 pr-8 appearance-none bg-ink-800 border text-body-sm text-fg rounded-none',
-              'transition-colors duration-fast ease-enter focus:outline-none cursor-pointer',
+              'w-full h-9 pl-3 pr-8 appearance-none rounded-sm bg-surface dark:bg-sunken border text-body-sm text-fg shadow-inset-well select-text',
+              'transition-colors duration-fast ease-enter focus:outline-none focus:ring-2 cursor-pointer whitespace-nowrap',
               error
-                ? 'border-crimson-400 focus:border-crimson-400'
-                : 'border-line hover:border-line-strong focus:border-teal-400 focus:bg-ink-850',
+                ? 'border-vermilion focus:border-vermilion focus:ring-vermilion/20'
+                : 'border-hairline-primary hover:border-hairline-strong focus:border-cobalt focus:ring-cobalt/20',
               className,
             )}
             {...props}
@@ -64,9 +64,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           />
         </div>
         {error ? (
-          <p className="mt-1 text-caption text-crimson-400">{error}</p>
+          <p role="alert" className="mt-1 text-label-sm text-vermilion-ink">
+            {error}
+          </p>
         ) : hint ? (
-          <p className="mt-1 text-caption text-fg-muted">{hint}</p>
+          <p className="mt-1 text-label-sm text-fg-muted">{hint}</p>
         ) : null}
       </div>
     );

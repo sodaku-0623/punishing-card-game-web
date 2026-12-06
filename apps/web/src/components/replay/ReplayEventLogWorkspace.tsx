@@ -92,7 +92,7 @@ export const ReplayEventLogWorkspace: React.FC<ReplayEventLogWorkspaceProps> = R
         }
         padded={false}
       >
-        <div className="p-2 border-b border-line bg-ink-950/70">
+        <div className="p-2 border-b border-hairline-primary bg-sunken">
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -102,7 +102,7 @@ export const ReplayEventLogWorkspace: React.FC<ReplayEventLogWorkspaceProps> = R
           />
         </div>
 
-        <div className="h-96 overflow-y-auto divide-y divide-line">
+        <div className="h-96 overflow-y-auto divide-y divide-hairline-subtle">
           {rows.length === 0 ? (
             <div className="py-10 text-center text-caption text-fg-disabled">
               {totalSteps === 0 ? '暂无可展示操作记录' : '没有匹配的筛选步骤'}
@@ -117,21 +117,21 @@ export const ReplayEventLogWorkspace: React.FC<ReplayEventLogWorkspaceProps> = R
                   onClick={() => onSelectStep(row.idx)}
                   className={`w-full text-left px-4 py-2.5 border-l-2 transition-colors duration-fast cursor-pointer ${
                     isCurrent
-                      ? 'border-crimson-500 bg-ink-700 text-fg'
-                      : 'border-transparent bg-ink-850 text-fg-secondary hover:bg-ink-800 hover:text-fg'
+                      ? 'border-l-cobalt bg-cobalt-soft text-fg'
+                      : 'border-l-transparent bg-surface text-fg-secondary hover:bg-surface-2 hover:text-fg'
                   }`}
                 >
                   <div className="flex items-center justify-between text-caption mb-0.5">
-                    <span className="font-num font-semibold text-crimson-400 flex items-center gap-1.5">
+                    <span className="font-num font-semibold text-cobalt-ink flex items-center gap-1.5">
                       <Terminal className="w-3 h-3" />
                       <span>{row.stepLabel}</span>
                       {row.turnTag && (
-                        <span className="px-1 bg-ink-950 border border-line text-hud text-teal-400">
+                        <span className="px-1.5 py-px rounded-xs bg-surface border border-hairline-primary text-hud text-cobalt-ink">
                           {row.turnTag}
                         </span>
                       )}
                     </span>
-                    <span className="font-display text-hud uppercase text-fg-muted">
+                    <span className="font-display text-micro uppercase text-fg-muted">
                       {row.typeLabel}
                     </span>
                   </div>

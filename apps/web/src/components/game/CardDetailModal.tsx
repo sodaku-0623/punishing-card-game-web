@@ -13,7 +13,7 @@ import {
 } from '@/lib/card-stats';
 import { getEffectiveCardType } from '@/lib/battle-actions';
 import { X, Sparkles, Shield, Flame, Zap, Moon, Snowflake, Star } from 'lucide-react';
-import { Button, HudBrackets } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { CardRulesText } from './CardRulesText';
 
 interface CardDetailModalProps {
@@ -48,7 +48,7 @@ function getElementInfo(attr: ElementAttribute | string, attrName?: string) {
   if (attrName === '空' || attr === ElementAttribute.VOID || attr === 'VOID') {
     return {
       label: disp.fullName,
-      icon: <Sparkles className="w-3.5 h-3.5 text-steel-300" />,
+      icon: <Sparkles className="w-3.5 h-3.5 text-airborne" />,
       badge: disp.color,
     };
   }
@@ -58,13 +58,13 @@ function getElementInfo(attr: ElementAttribute | string, attrName?: string) {
       return { label: disp.fullName, icon: <Flame className="w-3.5 h-3.5 text-orb-red" />, badge: disp.color };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
-      return { label: disp.fullName, icon: <Zap className="w-3.5 h-3.5 text-gold-300" />, badge: disp.color };
+      return { label: disp.fullName, icon: <Zap className="w-3.5 h-3.5 text-amber-ink" />, badge: disp.color };
     case ElementAttribute.DARK:
     case 'DARK':
-      return { label: disp.fullName, icon: <Moon className="w-3.5 h-3.5 text-crimson-400" />, badge: disp.color };
+      return { label: disp.fullName, icon: <Moon className="w-3.5 h-3.5 text-vermilion-ink" />, badge: disp.color };
     case ElementAttribute.ICE:
     case 'ICE':
-      return { label: disp.fullName, icon: <Snowflake className="w-3.5 h-3.5 text-teal-400" />, badge: disp.color };
+      return { label: disp.fullName, icon: <Snowflake className="w-3.5 h-3.5 text-cobalt-ink" />, badge: disp.color };
     case ElementAttribute.PHYSICAL:
     case 'PHYSICAL':
       return { label: disp.fullName, icon: <Shield className="w-3.5 h-3.5 text-fg" />, badge: disp.color };
@@ -192,30 +192,29 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${resolvedCard.name} 卡牌详情`}
-      className="fixed inset-0 z-50 bg-ink-950/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 select-none animate-in fade-in duration-fast"
+      className="fixed inset-0 z-50 bg-scrim/45 dark:bg-scrim/70 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 select-none animate-in fade-in duration-fast"
       onClick={onClose}
     >
       <div
-        className="relative max-w-4xl w-full max-h-screen bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col md:flex-row overflow-hidden animate-in zoom-in-95 duration-fast"
+        className="relative max-w-4xl w-full max-h-screen bg-elevated border border-hairline-primary rounded-dialog shadow-float flex flex-col md:flex-row overflow-hidden animate-in zoom-in-95 duration-fast"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-crimson-500 z-20" />
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-cobalt z-20" />
 
         {/* 关闭按钮 */}
         <button
           type="button"
           onClick={onClose}
           aria-label="关闭卡牌详情"
-          className="absolute top-4 right-4 z-20 p-2 bg-ink-950/90 border border-line text-fg-muted hover:text-fg hover:border-teal-400 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-20 p-2 rounded-sm bg-surface-2 border border-hairline-primary text-fg-muted hover:text-cobalt-ink hover:border-cobalt-border transition-colors cursor-pointer shadow-ceramic"
           title="关闭 (Esc)"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* 左侧：高清卡图展示区 (63:88 实体卡比例) */}
-        <div className="w-full md:w-96 shrink-0 p-6 flex flex-col items-center justify-center bg-ink-950/80 border-b md:border-b-0 md:border-r border-line">
-          <div className="relative aspect-card w-full max-w-76 rounded-card overflow-hidden border border-line-strong bg-ink-950">
-            <HudBrackets size="sm" color="teal" />
+        <div className="w-full md:w-96 shrink-0 p-6 flex flex-col items-center justify-center bg-sunken border-b md:border-b-0 md:border-r border-hairline-primary">
+          <div className="relative aspect-card w-full max-w-76 rounded-card overflow-hidden border border-hairline-primary bg-surface shadow-card-physical">
             {cardImgSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -226,15 +225,15 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 onError={(e) => handleFullImageError(e, resolvedCard.cardNumber)}
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-teal-400 font-num">
+              <div className="w-full h-full flex flex-col items-center justify-center text-cobalt-ink font-num">
                 <span className="text-title-sm font-bold">{resolvedCard.cardNumber}</span>
-                <span className="text-body-sm mt-2 font-sans">{resolvedCard.name}</span>
+                <span className="text-body-sm mt-2 font-sans text-fg">{resolvedCard.name}</span>
               </div>
             )}
 
             {/* 升变叠层标记 */}
             {card.underneathCardIds && card.underneathCardIds.length > 0 && (
-              <div className="absolute top-3 right-3 px-2 py-1 bg-ink-950/90 text-teal-400 text-caption font-num font-bold flex items-center gap-1 border border-teal-400/60">
+              <div className="absolute top-3 right-3 px-2 py-1 rounded-full bg-elevated/95 text-cobalt-ink text-caption font-num font-bold flex items-center gap-1 border border-cobalt-border shadow-ceramic">
                 <Sparkles className="w-3.5 h-3.5" /> 叠层: {card.underneathCardIds.length} 张
               </div>
             )}
@@ -242,10 +241,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
           {/* 异画卡图版本切换器 */}
           {variants.length > 1 && (
-            <div className="w-full max-w-76 mt-3.5 p-2.5 bg-ink-900 border border-line flex flex-col gap-2">
+            <div className="w-full max-w-76 mt-3.5 p-2.5 rounded-panel bg-surface border border-hairline-primary shadow-ceramic flex flex-col gap-2">
               <div className="text-hud text-fg-secondary font-medium flex items-center justify-between">
                 <span className="flex items-center gap-1 text-fg">
-                  <Star className="w-3.5 h-3.5 text-gold-300 fill-current" />
+                  <Star className="w-3.5 h-3.5 text-amber-ink fill-current" />
                   <span>卡图版本</span>
                 </span>
                 <span className="font-num text-fg-muted">共 {variants.length} 款</span>
@@ -261,10 +260,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                         setActiveVariantImg(v.imageUrl);
                         if (onSelectVariant) onSelectVariant(v);
                       }}
-                      className={`py-1.5 px-2 text-hud font-num font-semibold border transition-colors cursor-pointer flex flex-col items-center justify-center ${
+                      className={`py-1.5 px-2 rounded-sm text-hud font-num font-semibold border transition-colors cursor-pointer flex flex-col items-center justify-center ${
                         isCurrent
-                          ? 'bg-gold-300 text-ink-950 border-gold-300'
-                          : 'bg-ink-950 border-line text-fg-secondary hover:border-teal-400/60 hover:text-fg'
+                          ? 'bg-amber text-fg-on-amber border-amber-border shadow-ceramic'
+                          : 'bg-surface-2 border-hairline-primary text-fg-secondary hover:border-cobalt-border hover:text-fg'
                       }`}
                       title={v.name}
                     >
@@ -283,56 +282,56 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
         </div>
 
         {/* 右侧：卡牌完整规则数据面板 */}
-        <div className="flex-1 p-6 md:p-8 flex flex-col justify-between overflow-y-auto">
+        <div className="flex-1 p-6 md:p-8 flex flex-col justify-between overflow-y-auto bg-surface">
           <div className="flex flex-col gap-4">
             {/* 头部标签 */}
             <div className="flex flex-wrap items-center gap-2 pr-8">
-              <span className="px-2.5 py-0.5 text-caption font-num font-semibold bg-teal-400/15 text-teal-400 border border-teal-400/40">
+              <span className="px-2.5 py-0.5 rounded-full text-caption font-num font-semibold bg-cobalt-soft text-cobalt-ink border border-cobalt-border">
                 {resolvedCard.cardNumber}
               </span>
               <span
-                className={`px-2.5 py-0.5 text-caption font-sans border ${
+                className={`px-2.5 py-0.5 rounded-full text-caption font-sans border ${
                   isTypeTransformed
-                    ? 'bg-teal-400/15 border-teal-400/50 text-teal-400 font-semibold'
-                    : 'bg-ink-850 border-line text-fg-secondary'
+                    ? 'bg-cobalt-soft border-cobalt-border text-cobalt-ink font-semibold'
+                    : 'bg-surface-2 border-hairline-primary text-fg-secondary'
                 }`}
               >
                 {isTypeTransformed
                   ? `变身·${getCardTypeLabel(effectiveCardType, resolvedCard.isInstant)}`
                   : getCardTypeLabel(effectiveCardType, resolvedCard.isInstant)}
               </span>
-              <span className={`px-2.5 py-0.5 text-caption font-sans border flex items-center gap-1 ${elementInfo.badge}`}>
+              <span className={`px-2.5 py-0.5 rounded-full text-caption font-sans border flex items-center gap-1 ${elementInfo.badge}`}>
                 {elementInfo.icon}
                 {elementInfo.label}
               </span>
               {(resolvedCard.packageName || resolvedCard.series || (resolvedCard.cardNumber ? getCardSeries(resolvedCard.cardNumber) : '')) && (
-                <span className="px-2.5 py-0.5 text-caption font-num border border-line bg-ink-850 text-steel-300">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-num border border-hairline-primary bg-surface-2 text-fg-secondary">
                   {resolvedCard.packageName || resolvedCard.series || getCardSeries(resolvedCard.cardNumber)}
                 </span>
               )}
               {resolvedCard.isInstant && (
-                <span className="px-2.5 py-0.5 text-caption font-sans font-semibold border border-gold-300/50 bg-gold-300/10 text-gold-300">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-sans font-semibold border border-amber-border bg-amber-soft text-amber-ink">
                   【瞬时】
                 </span>
               )}
               {runtimeCard && (
                 <span
-                  className={`px-2.5 py-0.5 text-caption font-sans font-semibold border ${
+                  className={`px-2.5 py-0.5 rounded-full text-caption font-sans font-semibold border ${
                     runtimeCard.isReady
-                      ? 'bg-success/15 border-success/50 text-success'
-                      : 'bg-gold-300/15 border-gold-300/50 text-gold-300'
+                      ? 'bg-emerald-soft border-emerald-border text-emerald-ink'
+                      : 'bg-amber-soft border-amber-border text-amber-ink'
                   }`}
                 >
                   {runtimeCard.isReady ? '竖直' : '横置'}
                 </span>
               )}
               {runtimeCard?.isFrozen && (
-                <span className="px-2.5 py-0.5 text-caption font-sans font-semibold border border-teal-400/60 bg-teal-400/15 text-teal-400">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-sans font-semibold border border-cobalt-border bg-cobalt-soft text-frost">
                   冰冻
                 </span>
               )}
               {runtimeCard?.isAirborne && (
-                <span className="px-2.5 py-0.5 text-caption font-sans font-semibold border border-steel-300/50 bg-steel-700/30 text-steel-300">
+                <span className="px-2.5 py-0.5 rounded-full text-caption font-sans font-semibold border border-hairline-strong bg-surface-2 text-airborne">
                   浮空
                 </span>
               )}
@@ -348,7 +347,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   {displayTraits.map((trait: string, idx: number) => (
                     <span
                       key={`trait-${idx}`}
-                      className="px-2 py-0.5 text-caption bg-ink-850 border border-line text-fg-secondary"
+                      className="px-2 py-0.5 rounded-xs text-caption bg-surface-2 border border-hairline-primary text-fg-secondary"
                     >
                       &lt;{trait}&gt;
                     </span>
@@ -356,7 +355,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                   {displayKeywords.map((kw: string, idx: number) => (
                     <span
                       key={`kw-${idx}`}
-                      className="px-2 py-0.5 text-caption bg-teal-400/15 border border-teal-400/40 text-teal-400 font-semibold"
+                      className="px-2 py-0.5 rounded-xs text-caption bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-semibold"
                     >
                       【{kw}】
                     </span>
@@ -366,23 +365,23 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             </div>
 
             {/* 战术数值矩阵 */}
-            <div className="grid grid-cols-3 gap-3 p-3.5 bg-ink-950 border border-line">
+            <div className="grid grid-cols-3 gap-3 p-3.5 rounded-panel bg-sunken border border-hairline-subtle">
               <div className="flex flex-col items-center">
-                <span className="text-hud text-fg-muted font-display uppercase tracking-wider">COST</span>
-                <span className="text-title-sm font-num tabular-nums font-bold text-teal-400 mt-0.5">
+                <span className="text-micro text-fg-muted font-display uppercase tracking-wider">COST</span>
+                <span className="text-title-sm font-num tabular-nums font-bold text-cobalt-ink mt-0.5">
                   {displayCost}
                   {costDiff !== 0 && (
-                    <span className="text-caption text-gold-300 ml-1">
+                    <span className="text-caption text-amber-ink ml-1">
                       (原{baseCost}{formatBonus(costDiff)})
                     </span>
                   )}
                 </span>
               </div>
-              <div className="flex flex-col items-center border-x border-line">
-                <span className="text-hud text-fg-muted font-display uppercase tracking-wider">PP</span>
+              <div className="flex flex-col items-center border-x border-hairline-primary">
+                <span className="text-micro text-fg-muted font-display uppercase tracking-wider">PP</span>
                 <span
                   className={`text-title-sm font-num tabular-nums font-bold mt-0.5 ${
-                    ppBonus > 0 ? 'text-teal-400' : ppBonus < 0 ? 'text-crimson-400' : 'text-fg'
+                    ppBonus > 0 ? 'text-emerald-ink' : ppBonus < 0 ? 'text-vermilion-ink' : 'text-fg'
                   }`}
                 >
                   {displayPP !== undefined ? `${displayPP}` : '--'}
@@ -392,10 +391,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 </span>
               </div>
               <div className="flex flex-col items-center">
-                <span className="text-hud text-fg-muted font-display uppercase tracking-wider">DP</span>
+                <span className="text-micro text-fg-muted font-display uppercase tracking-wider">DP</span>
                 <span
                   className={`text-title-sm font-num tabular-nums font-bold mt-0.5 ${
-                    dpBonus < 0 ? 'text-crimson-400' : 'text-gold-300'
+                    dpBonus < 0 ? 'text-vermilion-ink' : 'text-amber-ink'
                   }`}
                 >
                   {displayDP !== undefined ? `${displayDP}` : '--'}
@@ -408,15 +407,15 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
             {/* 信号球正面运行时属性 */}
             {showOrbRuntimeInfo && runtimeCard && (
-              <div className="px-3.5 py-2 bg-ink-950 border border-line flex flex-wrap items-center gap-2 text-caption">
+              <div className="px-3.5 py-2 rounded-panel bg-sunken border border-hairline-subtle flex flex-wrap items-center gap-2 text-caption">
                 <span className="text-fg-muted">信号球属性：</span>
                 {runtimeCard.effectiveOrbColors && runtimeCard.effectiveOrbColors.length > 0 && (
-                  <span className="px-2 py-0.5 bg-teal-400/15 border border-teal-400/40 text-teal-400 font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-semibold">
                     视为 {runtimeCard.effectiveOrbColors.map((c) => ORB_COLOR_ZH[c] ?? c).join('/')} 信号球
                   </span>
                 )}
                 {runtimeCard.effectiveOrbValue !== undefined && (
-                  <span className="px-2 py-0.5 bg-gold-300/15 border border-gold-300/40 text-gold-300 font-num font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-soft border border-amber-border text-amber-ink font-num font-semibold">
                     等效 {runtimeCard.effectiveOrbValue} 球
                   </span>
                 )}
@@ -425,13 +424,13 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
             {/* 禁止效果与持续修改器 (1.3.3 / 8.9) */}
             {(activeProhibitions.length > 0 || activeModifiers.length > 0) && (
-              <div className="p-3 bg-ink-950 border border-line flex flex-col gap-2 text-caption">
+              <div className="p-3 rounded-panel bg-sunken border border-hairline-subtle flex flex-col gap-2 text-caption">
                 {activeProhibitions.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {activeProhibitions.map((label, i) => (
                       <span
                         key={`proh-${i}`}
-                        className="px-2 py-0.5 bg-crimson-500/15 border border-crimson-500/50 text-crimson-400 text-hud font-semibold"
+                        className="px-2 py-0.5 rounded-xs bg-vermilion-soft border border-vermilion-border text-vermilion-ink text-hud font-semibold"
                       >
                         {label}
                       </span>
@@ -443,7 +442,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                     {activeModifiers.map((tag, i) => (
                       <span
                         key={`mod-${i}`}
-                        className="px-2 py-0.5 bg-teal-400/10 border border-teal-400/35 text-teal-400 text-hud font-num"
+                        className="px-2 py-0.5 rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink text-hud font-num"
                       >
                         {tag}
                       </span>
@@ -455,10 +454,10 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
             {/* 关联卡牌明细：双持装备 / 下方叠置牌 / 协战搭档或宿主 */}
             {(equipmentIds.length > 0 || underneathIds.length > 0 || partnerInfo || hostInfo) && (
-              <div className="p-3 bg-ink-950 border border-line flex flex-col gap-2 text-caption">
+              <div className="p-3 rounded-panel bg-sunken border border-hairline-subtle flex flex-col gap-2 text-caption">
                 {equipmentIds.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-hud text-gold-300 font-semibold">
+                    <span className="text-hud text-amber-ink font-semibold">
                       {equipmentIds.length > 1 ? `双持装备 (${equipmentIds.length})` : '附着装备'}
                     </span>
                     <div className="flex flex-col gap-0.5">
@@ -479,7 +478,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
 
                 {underneathIds.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-hud text-steel-300 font-semibold">
+                    <span className="text-hud text-fg-secondary font-semibold">
                       下方牌 ({underneathIds.length})
                     </span>
                     <div className="flex flex-col gap-0.5">
@@ -501,7 +500,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                 {(partnerInfo || hostInfo) && (
                   <div className="flex flex-col gap-1">
                     {partnerInfo && (
-                      <div className="flex items-center justify-between text-teal-400">
+                      <div className="flex items-center justify-between text-cobalt-ink">
                         <span>协战搭档：{partnerInfo.name}</span>
                         {partnerInfo.cardNumber && (
                           <span className="font-num text-hud text-fg-muted">{partnerInfo.cardNumber}</span>
@@ -509,7 +508,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       </div>
                     )}
                     {hostInfo && (
-                      <div className="flex items-center justify-between text-teal-400">
+                      <div className="flex items-center justify-between text-cobalt-ink">
                         <span>协战宿主：{hostInfo.name}</span>
                         {hostInfo.cardNumber && (
                           <span className="font-num text-hud text-fg-muted">{hostInfo.cardNumber}</span>
@@ -517,7 +516,7 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
                       </div>
                     )}
                     {runtimeCard?.cannotReleasePartnerUntilTurn !== undefined && (
-                      <span className="text-hud text-gold-300">
+                      <span className="text-hud text-amber-ink">
                         至第 {runtimeCard.cannotReleasePartnerUntilTurn} 回合末前不可解除协战
                       </span>
                     )}
@@ -529,35 +528,35 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             {/* 卡牌效果规则说明 */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-hud font-display uppercase tracking-widest text-fg-muted">
+                <span className="text-micro font-display uppercase tracking-widest text-fg-muted">
                   RULES TEXT · 卡牌效果
                 </span>
                 {isCardApproximatelyImplemented(resolvedCard.cardNumber, resolvedCard.rulesText) && (
-                  <span className="px-2 py-0.5 text-hud font-sans font-semibold bg-gold-300/15 border border-gold-300/50 text-gold-300">
+                  <span className="px-2 py-0.5 rounded-full text-hud font-sans font-semibold bg-amber-soft border border-amber-border text-amber-ink">
                     近似效果 · 待逐卡精确转换
                   </span>
                 )}
               </div>
               {isCardApproximatelyImplemented(resolvedCard.cardNumber, resolvedCard.rulesText) && (
-                <div className="px-3 py-2 bg-gold-300/10 border border-gold-300/35 text-hud text-gold-300 leading-relaxed">
+                <div className="px-3 py-2 rounded-panel bg-amber-soft border border-amber-border text-hud text-amber-ink leading-relaxed">
                   提示：该卡尚未完成按官方文本的声明式逐卡转换，当前在线对局按关键字近似结算（已迁移卡包与官方预组均已精确实现）。
                 </div>
               )}
-              <div className="p-4 bg-ink-950 border border-line text-body-sm">
+              <div className="p-4 rounded-panel bg-sunken border border-hairline-subtle text-body-sm">
                 <CardRulesText text={resolvedCard.rulesText} />
               </div>
             </div>
 
             {/* 背景风味文本 */}
             {resolvedCard.flavorText && (
-              <div className="p-3 bg-ink-850/60 border-l-2 border-line-strong text-caption text-fg-muted">
+              <div className="p-3 rounded-sm bg-surface-2 border-l-2 border-hairline-strong text-caption text-fg-muted">
                 “{resolvedCard.flavorText}”
               </div>
             )}
           </div>
 
           {/* 底部操作区 */}
-          <div className="mt-6 pt-4 border-t border-line flex items-center justify-end gap-3">
+          <div className="mt-6 pt-4 border-t border-hairline-primary flex items-center justify-end gap-3">
             {actionButton}
             <Button variant="secondary" size="md" onClick={onClose}>
               返回战场

@@ -63,7 +63,7 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
     return (
       <div className="space-y-3">
         <Tabs
-          variant="pill"
+          variant="underline"
           items={DOCK_TABS}
           value={activeTab}
           onChange={(id) => setActiveTab(id as 'detail' | 'moments' | 'log')}
@@ -79,7 +79,7 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
             subtitle="TURN & MOMENT INDEX"
             padded={false}
           >
-            <div className="p-3 border-b border-line space-y-2">
+            <div className="p-3 border-b border-hairline-primary bg-sunken space-y-2">
               <div className="text-hud text-fg-muted">快速跳转回合起点</div>
               <div className="flex flex-wrap gap-1.5">
                 {turnSummaries.map((turn) => {
@@ -90,10 +90,10 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
                       key={turn.turnNumber}
                       type="button"
                       onClick={() => onSelectStep(turn.startStep)}
-                      className={`px-2 py-1 border text-hud font-num cursor-pointer transition-colors ${
+                      className={`px-2 py-1 rounded-xs border text-hud font-num cursor-pointer transition-colors ${
                         isActiveTurn
-                          ? 'border-teal-400 bg-teal-400/15 text-teal-400 font-bold'
-                          : 'border-line bg-ink-950 text-fg-secondary hover:border-teal-400/60'
+                          ? 'border-cobalt bg-cobalt-soft text-cobalt-ink font-bold shadow-ceramic'
+                          : 'border-hairline-primary bg-surface text-fg-secondary hover:border-cobalt-border'
                       }`}
                     >
                       T{turn.turnNumber}
@@ -103,7 +103,7 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
               </div>
             </div>
 
-            <div className="h-80 overflow-y-auto divide-y divide-line">
+            <div className="h-80 overflow-y-auto divide-y divide-hairline-subtle">
               {keyMoments.length === 0 ? (
                 <div className="py-10 text-center text-caption text-fg-disabled">
                   当前回放未检索到高优先级转折节点
@@ -118,8 +118,8 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
                       onClick={() => onSelectStep(m.stepIndex)}
                       className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                         active
-                          ? 'bg-ink-700 text-fg'
-                          : 'bg-ink-850 hover:bg-ink-800 text-fg-secondary'
+                          ? 'bg-cobalt-soft text-fg'
+                          : 'bg-surface hover:bg-surface-2 text-fg-secondary'
                       }`}
                     >
                       <div className="min-w-0">
@@ -131,12 +131,12 @@ export const ReplayAnalysisDock: React.FC<ReplayAnalysisDockProps> = React.memo(
                         </div>
                       </div>
                       <span
-                        className={`px-1.5 py-px border text-hud font-sans shrink-0 ${
+                        className={`px-2 py-px rounded-full border text-hud font-sans shrink-0 ${
                           m.tone === 'crimson'
-                            ? 'border-crimson-500/60 bg-crimson-500/15 text-crimson-400'
+                            ? 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
                             : m.tone === 'gold'
-                              ? 'border-gold-300/60 bg-gold-300/15 text-gold-300'
-                              : 'border-teal-400/60 bg-teal-400/15 text-teal-400'
+                              ? 'border-amber-border bg-amber-soft text-amber-ink'
+                              : 'border-cobalt-border bg-cobalt-soft text-cobalt-ink'
                         }`}
                       >
                         {m.kind}

@@ -3,12 +3,16 @@ import type { Metadata } from 'next';
 import '@fontsource-variable/montserrat';
 import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
+import '../styles/theme-tokens.css';
 import { AuthProvider } from '@/lib/auth-context';
+import { ThemeProvider } from '@/lib/theme-context';
 
 export const metadata: Metadata = {
-  title: '战双帕弥什 卡牌对战 | 在线多人对战平台',
-  description: '《战双帕弥什 卡牌对战》官方规则驱动的在线竞技平台',
+  title: '战双帕弥什 卡牌对战 | 巴比伦尼亚档案终端',
+  description: '《战双帕弥什 卡牌对战》官方综合规则驱动的在线竞技与卡组档案平台',
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var k='pgr-tcg-theme';var s=window.localStorage.getItem(k);var t=(s==='dark'||s==='light')?s:'light';document.documentElement.setAttribute('data-theme',t);document.documentElement.classList.toggle('dark',t==='dark');}catch(e){document.documentElement.setAttribute('data-theme','light');document.documentElement.classList.remove('dark');}})();`;
 
 export default function RootLayout({
   children,
@@ -16,9 +20,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN" className="dark">
-      <body className="min-h-screen bg-ink-950 text-fg antialiased selection:bg-crimson-500/30 selection:text-fg">
-        <AuthProvider>{children}</AuthProvider>
+    <html lang="zh-CN" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-canvas text-fg antialiased selection:bg-cobalt/20 selection:text-fg">
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

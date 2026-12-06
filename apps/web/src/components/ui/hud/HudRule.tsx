@@ -9,30 +9,29 @@ export interface HudRuleProps {
 }
 
 /**
- * 细线 + 两端小点 + 可选编号 (docs/design/design-spec.md 5.9)
+ * 瑞士建筑 1px 精密分割细线
  */
 export function HudRule({ code, align = 'left', accent = 'muted', className }: HudRuleProps) {
-  const dotClass = accent === 'crimson' ? 'bg-crimson-500' : 'bg-line-strong';
+  const dotClass = accent === 'crimson' ? 'bg-vermilion' : 'bg-cobalt';
 
   return (
     <div
       aria-hidden="true"
-      className={cn('flex items-center gap-2 select-none pointer-events-none', className)}
+      className={cn('flex items-center gap-2.5 select-none pointer-events-none', className)}
     >
-      <span className={cn('h-1 w-1 shrink-0', dotClass)} />
-      <span className="h-px flex-1 bg-line" />
+      <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dotClass)} />
+      <span className="h-px flex-1 bg-hairline-subtle" />
       {code && (
         <span
           className={cn(
-            'font-display text-hud uppercase text-fg-muted shrink-0',
+            'font-mono text-eyebrow uppercase text-fg-muted shrink-0',
             align === 'center' && 'px-1',
           )}
         >
           {code}
         </span>
       )}
-      {code && <span className="h-px flex-1 bg-line" />}
-      <span className="h-1 w-1 shrink-0 bg-line-strong" />
+      {code && <span className="h-px flex-1 bg-hairline-subtle" />}
     </div>
   );
 }

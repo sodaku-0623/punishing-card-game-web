@@ -553,13 +553,13 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
       ref={menuRef}
       role="menu"
       style={{ left: adjustedX, top: adjustedY }}
-      className="fixed z-modal w-64 bg-ink-950/95 border border-teal-400/70 p-1.5 shadow-overlay backdrop-blur-md text-caption animate-in fade-in duration-fast"
+      className="fixed z-modal w-64 rounded-panel bg-elevated/95 border border-cobalt-border p-1.5 shadow-float backdrop-blur-md text-caption animate-in fade-in duration-fast overflow-hidden"
     >
-      {/* 顶部细红装饰条 */}
-      <div className="h-0.5 w-full bg-crimson-500/80 mb-1" />
+      {/* 顶部细钴蓝指示条 */}
+      <div className="h-0.5 w-full bg-cobalt mb-1 rounded-full" />
 
       {/* 菜单标题 */}
-      <div className="flex items-center justify-between px-2 py-1.5 border-b border-line mb-1 text-hud text-fg-muted">
+      <div className="flex items-center justify-between px-2 py-1.5 border-b border-hairline-primary mb-1 text-hud text-fg-muted">
         <span className="truncate font-semibold text-fg">
           {cardDef?.name || card.cardNumber}
         </span>
@@ -578,10 +578,10 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
       <div className="flex flex-col gap-0.5">
         {actions.map((act) => {
           const variantClasses = {
-            primary: 'text-teal-400 hover:bg-teal-400/15 hover:border-teal-400/40',
-            danger: 'text-crimson-400 hover:bg-crimson-500/15 hover:border-crimson-500/40 font-semibold',
-            warning: 'text-gold-300 hover:bg-gold-300/15 hover:border-gold-300/40',
-            default: 'text-fg-secondary hover:bg-ink-800 hover:text-fg',
+            primary: 'text-cobalt-ink hover:bg-cobalt-soft hover:border-cobalt-border',
+            danger: 'text-vermilion-ink hover:bg-vermilion-soft hover:border-vermilion-border font-semibold',
+            warning: 'text-amber-ink hover:bg-amber-soft hover:border-amber-border',
+            default: 'text-fg-secondary hover:bg-surface-2 hover:text-fg',
           }[act.variant || 'default'];
 
           return (
@@ -592,7 +592,7 @@ export const CardContextMenu: React.FC<CardContextMenuProps> = ({
               disabled={act.disabled}
               onClick={act.onClick}
               title={act.subLabel ? `${act.label} (${act.subLabel})` : act.label}
-              className={`w-full flex items-center justify-between px-2.5 py-2 border border-transparent transition-colors duration-fast text-left group cursor-pointer ${
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-sm border border-transparent transition-colors duration-fast text-left group cursor-pointer ${
                 act.disabled ? 'opacity-40 cursor-not-allowed text-fg-disabled' : variantClasses
               }`}
             >

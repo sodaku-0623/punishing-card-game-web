@@ -11,10 +11,10 @@ interface PrimaryActionAnchorProps {
 }
 
 const TONE_CLASSES: Record<PrimaryActionSpec['tone'], string> = {
-  teal: 'bg-teal-400 hover:bg-teal-400/90 text-ink-950 border-teal-400 shadow-glow-teal',
-  gold: 'bg-gold-300 hover:bg-gold-300/90 text-ink-950 border-gold-300',
-  crimson: 'bg-crimson-500 hover:bg-crimson-400 text-fg border-crimson-500 shadow-glow-crimson',
-  neutral: 'bg-ink-900 text-fg-muted border-line-strong',
+  teal: 'bg-cobalt hover:bg-cobalt-hover text-fg-on-accent border-cobalt shadow-float',
+  gold: 'bg-amber hover:bg-amber/90 text-fg-on-amber border-amber-border shadow-ceramic',
+  crimson: 'bg-vermilion hover:bg-vermilion/90 text-fg-on-accent border-vermilion shadow-ceramic',
+  neutral: 'bg-sunken text-fg-muted border-hairline-primary shadow-none',
 };
 
 /**
@@ -43,11 +43,11 @@ export const PrimaryActionAnchor: React.FC<PrimaryActionAnchorProps> = React.mem
           disabled={spec.disabled}
           onClick={onAction}
           title={spec.subLabel || spec.label}
-          className={`relative w-full min-h-12 px-3 py-2 clip-corner-sm border font-sans transition-all duration-fast flex items-center justify-between gap-2 text-left ${
-            spec.disabled ? 'opacity-65 cursor-not-allowed' : 'pgr-sweep active:scale-95 cursor-pointer'
+          className={`relative w-full min-h-12 px-3.5 py-2 rounded-panel border font-sans transition-all duration-fast flex items-center justify-between gap-2 text-left ${
+            spec.disabled ? 'opacity-70 cursor-not-allowed' : 'active:scale-95 cursor-pointer'
           } ${TONE_CLASSES[spec.tone]}`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {icon}
             <div className="flex flex-col min-w-0">
               <span className="text-caption font-bold leading-snug break-words">
@@ -56,7 +56,7 @@ export const PrimaryActionAnchor: React.FC<PrimaryActionAnchorProps> = React.mem
               {spec.subLabel && (
                 <span
                   className={`text-hud leading-snug tracking-normal mt-0.5 break-words ${
-                    spec.disabled ? 'text-fg-muted' : 'opacity-80'
+                    spec.disabled ? 'text-fg-muted' : 'opacity-85'
                   }`}
                 >
                   {spec.subLabel}
@@ -66,7 +66,7 @@ export const PrimaryActionAnchor: React.FC<PrimaryActionAnchorProps> = React.mem
           </div>
 
           {spec.hotkey && !spec.disabled && (
-            <span className="px-1.5 py-0.5 bg-ink-950/20 border border-current/30 font-num text-hud font-bold shrink-0">
+            <span className="px-1.5 py-0.5 rounded-xs bg-scrim/15 dark:bg-scrim/35 border border-current/25 font-num text-hud font-semibold shrink-0">
               {spec.hotkey}
             </span>
           )}

@@ -13,7 +13,6 @@ import {
   getDisplayStats,
 } from '@/lib/card-stats';
 import { getEffectiveCardType } from '@/lib/battle-actions';
-import { HudBrackets } from '@/components/ui';
 import { CardRulesText } from './CardRulesText';
 
 interface CardDetailPanelProps {
@@ -54,13 +53,13 @@ function getElementBadge(attr: ElementAttribute | string, attrName?: string) {
       return { label: disp.name, icon: <Flame className="w-3 h-3 text-orb-red" />, badge: disp.color };
     case ElementAttribute.LIGHTNING:
     case 'LIGHTNING':
-      return { label: disp.name, icon: <Zap className="w-3 h-3 text-gold-300" />, badge: disp.color };
+      return { label: disp.name, icon: <Zap className="w-3 h-3 text-amber-ink" />, badge: disp.color };
     case ElementAttribute.DARK:
     case 'DARK':
-      return { label: disp.name, icon: <Moon className="w-3 h-3 text-crimson-400" />, badge: disp.color };
+      return { label: disp.name, icon: <Moon className="w-3 h-3 text-vermilion-ink" />, badge: disp.color };
     case ElementAttribute.ICE:
     case 'ICE':
-      return { label: disp.name, icon: <Snowflake className="w-3 h-3 text-teal-400" />, badge: disp.color };
+      return { label: disp.name, icon: <Snowflake className="w-3 h-3 text-cobalt-ink" />, badge: disp.color };
     case ElementAttribute.PHYSICAL:
     case 'PHYSICAL':
       return { label: disp.name, icon: <Shield className="w-3 h-3 text-fg" />, badge: disp.color };
@@ -88,11 +87,10 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
   if (!card) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center p-4 border border-line bg-ink-900/80 text-center select-none ${className}`}
+        className={`relative flex flex-col items-center justify-center p-4 rounded-panel border border-hairline-primary bg-surface shadow-ceramic text-center select-none ${className}`}
       >
-        <HudBrackets size="sm" color="steel" />
-        <div className="w-10 h-10 border border-dashed border-line-strong flex items-center justify-center text-fg-muted mb-2">
-          <Info className="w-4 h-4 text-teal-400/60" />
+        <div className="w-10 h-10 rounded-full border border-dashed border-hairline-strong bg-sunken flex items-center justify-center text-cobalt-ink mb-2">
+          <Info className="w-4 h-4" />
         </div>
         <span className="text-caption text-fg-secondary font-semibold">未选中卡牌</span>
         <span className="text-hud text-fg-muted mt-1 max-w-52">
@@ -171,16 +169,14 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col gap-2.5 p-3 border border-line-strong bg-ink-900/95 backdrop-blur-md select-none ${className}`}
+      className={`relative flex flex-col gap-2.5 p-3 rounded-panel border border-hairline-primary bg-surface shadow-ceramic select-none ${className}`}
     >
-      <HudBrackets size="sm" color="steel" />
-
       {/* 顶部简明信息栏 */}
-      <div className="flex items-start justify-between gap-3 border-b border-line pb-2">
+      <div className="flex items-start justify-between gap-3 border-b border-hairline-primary pb-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             onClick={onOpenModal}
-            className="w-11 h-16 rounded-card overflow-hidden border border-teal-400/60 shrink-0 bg-ink-950 relative cursor-pointer group"
+            className="w-11 h-16 rounded-card overflow-hidden border border-cobalt-border shrink-0 bg-sunken relative cursor-pointer group shadow-card-physical"
             title="点击放大查看大图"
           >
             {cardImgSrc ? (
@@ -200,59 +196,59 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
                 PGR
               </div>
             )}
-            <div className="absolute inset-0 bg-ink-950/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-fast">
-              <ZoomIn className="w-3.5 h-3.5 text-teal-400" />
+            <div className="absolute inset-0 bg-scrim/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-fast">
+              <ZoomIn className="w-3.5 h-3.5 text-fg-on-accent" />
             </div>
           </div>
 
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-1.5 py-0.5 text-hud font-num font-semibold bg-teal-400/15 text-teal-400 border border-teal-400/40">
+              <span className="px-1.5 py-0.5 rounded-xs text-hud font-num font-semibold bg-cobalt-soft text-cobalt-ink border border-cobalt-border">
                 {resolvedCard.cardNumber}
               </span>
               <span
-                className={`px-1.5 py-0.5 text-hud font-sans font-medium border ${
+                className={`px-1.5 py-0.5 rounded-xs text-hud font-sans font-medium border ${
                   isTypeTransformed
-                    ? 'bg-teal-400/15 border-teal-400/50 text-teal-400'
-                    : 'bg-ink-850 border-line text-fg-secondary'
+                    ? 'bg-cobalt-soft border-cobalt-border text-cobalt-ink'
+                    : 'bg-surface-2 border-hairline-primary text-fg-secondary'
                 }`}
               >
                 {isTypeTransformed
                   ? `变身·${formatCardType(effectiveCardType, resolvedCard.isInstant)}`
                   : formatCardType(effectiveCardType, resolvedCard.isInstant)}
               </span>
-              <span className={`px-1.5 py-0.5 text-hud font-sans font-medium border flex items-center gap-0.5 ${elem.badge}`}>
+              <span className={`px-1.5 py-0.5 rounded-xs text-hud font-sans font-medium border flex items-center gap-0.5 ${elem.badge}`}>
                 {elem.icon}
                 {elem.label}
               </span>
-              <span className="px-1.5 py-0.5 text-hud font-num font-semibold bg-ink-850 border border-line text-gold-300">
+              <span className="px-1.5 py-0.5 rounded-xs text-hud font-num font-semibold bg-amber-soft border border-amber-border text-amber-ink">
                 {displayCost}费
                 {costDiff !== 0 ? ` (原${baseCost}${formatBonus(costDiff)})` : ''}
               </span>
               {runtimeCard && (
                 <span
-                  className={`px-1.5 py-0.5 text-hud font-sans font-semibold border ${
+                  className={`px-1.5 py-0.5 rounded-xs text-hud font-sans font-semibold border ${
                     runtimeCard.isReady
-                      ? 'bg-success/15 border-success/50 text-success'
-                      : 'bg-gold-300/15 border-gold-300/50 text-gold-300'
+                      ? 'bg-emerald-soft border-emerald-border text-emerald-ink'
+                      : 'bg-amber-soft border-amber-border text-amber-ink'
                   }`}
                 >
                   {runtimeCard.isReady ? '竖直' : '横置'}
                 </span>
               )}
               {runtimeCard?.isFrozen && (
-                <span className="px-1.5 py-0.5 text-hud font-sans font-semibold bg-teal-400/15 border border-teal-400/60 text-teal-400">
+                <span className="px-1.5 py-0.5 rounded-xs text-hud font-sans font-semibold bg-cobalt-soft border border-cobalt-border text-frost">
                   冰冻
                 </span>
               )}
               {runtimeCard?.isAirborne && (
-                <span className="px-1.5 py-0.5 text-hud font-sans font-semibold bg-steel-700/30 border border-steel-300/50 text-steel-300">
+                <span className="px-1.5 py-0.5 rounded-xs text-hud font-sans font-semibold bg-surface-2 border border-hairline-strong text-airborne">
                   浮空
                 </span>
               )}
               {isCardApproximatelyImplemented(resolvedCard.cardNumber, resolvedCard.rulesText) && (
                 <span
-                  className="px-1.5 py-0.5 text-hud font-sans font-semibold bg-gold-300/15 border border-gold-300/50 text-gold-300"
+                  className="px-1.5 py-0.5 rounded-xs text-hud font-sans font-semibold bg-amber-soft border border-amber-border text-amber-ink"
                   title="该卡尚在按官方文本逐卡转换中，当前对局按关键字近似结算（已迁移卡包与官方预组均已精确实现）"
                 >
                   近似效果
@@ -270,7 +266,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
             type="button"
             onClick={onOpenModal}
             aria-label="放大查看卡图"
-            className="p-1.5 border border-line text-fg-muted hover:text-teal-400 hover:border-teal-400/60 transition-colors cursor-pointer"
+            className="p-1.5 rounded-sm border border-hairline-primary bg-surface-2 text-fg-muted hover:text-cobalt-ink hover:border-cobalt-border transition-colors cursor-pointer"
             title="长按或点击查看大图"
           >
             <ZoomIn className="w-4 h-4" />
@@ -280,9 +276,9 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
       {/* 卡图版本切换器 */}
       {variants.length > 1 && (
-        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 bg-ink-950 border border-line text-caption">
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-sm bg-sunken border border-hairline-subtle text-caption">
           <span className="text-hud text-fg-secondary font-medium flex items-center gap-1">
-            <Star className="w-3 h-3 text-gold-300" />
+            <Star className="w-3 h-3 text-amber-ink" />
             <span>卡图版本</span>
           </span>
           <div className="flex items-center gap-1">
@@ -296,10 +292,10 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
                     setInternalVariantImg(v.imageUrl);
                     if (onSelectVariant) onSelectVariant(v);
                   }}
-                  className={`px-2 py-0.5 text-hud font-num font-semibold transition-colors cursor-pointer border ${
+                  className={`px-2 py-0.5 rounded-xs text-hud font-num font-semibold transition-colors cursor-pointer border ${
                     isActive
-                      ? 'bg-gold-300 text-ink-950 border-gold-300'
-                      : 'bg-ink-850 border-line text-fg-muted hover:text-fg hover:border-line-strong'
+                      ? 'bg-amber text-fg-on-amber border-amber-border'
+                      : 'bg-surface border-hairline-primary text-fg-muted hover:text-fg hover:border-hairline-strong'
                   }`}
                   title={`${v.name} (${v.imageUrl})`}
                 >
@@ -317,22 +313,22 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
         runtimeCard?.effectivePP !== undefined ||
         runtimeCard?.effectiveDP !== undefined) && (
         <div className="grid grid-cols-2 gap-2 text-caption">
-          <div className="px-2.5 py-1 bg-ink-950 border border-line flex justify-between items-center">
+          <div className="px-2.5 py-1.5 rounded-sm bg-sunken border border-hairline-subtle flex justify-between items-center">
             <span className="text-fg-muted text-hud">PP 力量</span>
             <span
               className={`font-num tabular-nums font-bold ${
-                ppBonus > 0 ? 'text-teal-400' : ppBonus < 0 ? 'text-crimson-400' : 'text-fg'
+                ppBonus > 0 ? 'text-emerald-ink' : ppBonus < 0 ? 'text-vermilion-ink' : 'text-fg'
               }`}
             >
               {displayPP ?? '--'}
               {ppBonus !== 0 ? formatBonus(ppBonus) : ''}
             </span>
           </div>
-          <div className="px-2.5 py-1 bg-ink-950 border border-line flex justify-between items-center">
+          <div className="px-2.5 py-1.5 rounded-sm bg-sunken border border-hairline-subtle flex justify-between items-center">
             <span className="text-fg-muted text-hud">DP 破坏</span>
             <span
               className={`font-num tabular-nums font-bold ${
-                dpBonus < 0 ? 'text-crimson-400' : 'text-gold-300'
+                dpBonus < 0 ? 'text-vermilion-ink' : 'text-amber-ink'
               }`}
             >
               {displayDP ?? '--'}
@@ -344,15 +340,15 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
       {/* 信号球正面运行时属性 */}
       {showOrbRuntimeInfo && runtimeCard && (
-        <div className="px-2.5 py-1.5 bg-ink-950 border border-line flex flex-wrap items-center gap-2 text-hud">
+        <div className="px-2.5 py-1.5 rounded-sm bg-sunken border border-hairline-subtle flex flex-wrap items-center gap-2 text-hud">
           <span className="text-fg-muted">信号球属性</span>
           {runtimeCard.effectiveOrbColors && runtimeCard.effectiveOrbColors.length > 0 && (
-            <span className="px-1.5 py-px bg-teal-400/15 border border-teal-400/40 text-teal-400 font-semibold">
+            <span className="px-1.5 py-px rounded-full bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-semibold">
               视为 {runtimeCard.effectiveOrbColors.map((c) => ORB_COLOR_ZH[c] ?? c).join('/')} 球
             </span>
           )}
           {runtimeCard.effectiveOrbValue !== undefined && (
-            <span className="px-1.5 py-px bg-gold-300/15 border border-gold-300/40 text-gold-300 font-num font-semibold">
+            <span className="px-1.5 py-px rounded-full bg-amber-soft border border-amber-border text-amber-ink font-num font-semibold">
               等效 {runtimeCard.effectiveOrbValue} 球
             </span>
           )}
@@ -365,7 +361,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
           {displayTraits.map((t: string, i: number) => (
             <span
               key={`trait-${i}`}
-              className="px-1.5 py-0.5 bg-ink-850 border border-line text-fg-secondary"
+              className="px-1.5 py-0.5 rounded-xs bg-surface-2 border border-hairline-primary text-fg-secondary"
             >
               &lt;{t}&gt;
             </span>
@@ -373,7 +369,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
           {displayKeywords.map((kw: string, i: number) => (
             <span
               key={`kw-${i}`}
-              className="px-1.5 py-0.5 bg-teal-400/15 border border-teal-400/40 text-teal-400 font-semibold"
+              className="px-1.5 py-0.5 rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-semibold"
             >
               【{kw}】
             </span>
@@ -383,13 +379,13 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
       {/* 禁止效果与持续修改器 (1.3.3 / 8.9) */}
       {(activeProhibitions.length > 0 || activeModifiers.length > 0) && (
-        <div className="flex flex-col gap-1 p-2 bg-ink-950 border border-line text-hud">
+        <div className="flex flex-col gap-1 p-2 rounded-sm bg-sunken border border-hairline-subtle text-hud">
           {activeProhibitions.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {activeProhibitions.map((label, i) => (
                 <span
                   key={`proh-${i}`}
-                  className="px-1.5 py-px bg-crimson-500/15 border border-crimson-500/50 text-crimson-400 font-semibold"
+                  className="px-1.5 py-px rounded-xs bg-vermilion-soft border border-vermilion-border text-vermilion-ink font-semibold"
                 >
                   {label}
                 </span>
@@ -401,7 +397,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
               {activeModifiers.map((tag, i) => (
                 <span
                   key={`mod-${i}`}
-                  className="px-1.5 py-px bg-teal-400/10 border border-teal-400/35 text-teal-400 font-num"
+                  className="px-1.5 py-px rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-num"
                 >
                   {tag}
                 </span>
@@ -413,10 +409,10 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
       {/* 关联卡牌明细：双持装备 / 下方叠置牌 / 协战搭档或宿主 */}
       {(equipmentIds.length > 0 || underneathIds.length > 0 || partnerInfo || hostInfo) && (
-        <div className="flex flex-col gap-1.5 p-2 bg-ink-950 border border-line text-hud">
+        <div className="flex flex-col gap-1.5 p-2 rounded-sm bg-sunken border border-hairline-subtle text-hud">
           {equipmentIds.length > 0 && (
             <div className="flex flex-col gap-0.5">
-              <span className="text-gold-300 font-semibold">
+              <span className="text-amber-ink font-semibold">
                 {equipmentIds.length > 1 ? `双持装备 (${equipmentIds.length})` : '附着装备'}
               </span>
               {equipmentIds.map((eqId) => {
@@ -435,7 +431,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
 
           {underneathIds.length > 0 && (
             <div className="flex flex-col gap-0.5">
-              <span className="text-steel-300 font-semibold">下方牌 ({underneathIds.length})</span>
+              <span className="text-fg-secondary font-semibold">下方牌 ({underneathIds.length})</span>
               {underneathIds.map((uid) => {
                 const info = resolveLinkedCardDisplay(uid, publicCards);
                 return (
@@ -453,7 +449,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
           {(partnerInfo || hostInfo) && (
             <div className="flex flex-col gap-0.5">
               {partnerInfo && (
-                <div className="text-teal-400 flex items-center justify-between gap-2">
+                <div className="text-cobalt-ink flex items-center justify-between gap-2">
                   <span className="truncate">协战搭档：{partnerInfo.name}</span>
                   {partnerInfo.cardNumber && (
                     <span className="font-num text-fg-muted shrink-0">{partnerInfo.cardNumber}</span>
@@ -461,7 +457,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
                 </div>
               )}
               {hostInfo && (
-                <div className="text-teal-400 flex items-center justify-between gap-2">
+                <div className="text-cobalt-ink flex items-center justify-between gap-2">
                   <span className="truncate">协战宿主：{hostInfo.name}</span>
                   {hostInfo.cardNumber && (
                     <span className="font-num text-fg-muted shrink-0">{hostInfo.cardNumber}</span>
@@ -469,7 +465,7 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
                 </div>
               )}
               {runtimeCard?.cannotReleasePartnerUntilTurn !== undefined && (
-                <span className="text-gold-300">
+                <span className="text-amber-ink">
                   至第 {runtimeCard.cannotReleasePartnerUntilTurn} 回合末前不可解除协战
                 </span>
               )}
@@ -479,16 +475,16 @@ export const CardDetailPanel: React.FC<CardDetailPanelProps> = ({
       )}
 
       {/* 卡牌规则效果 */}
-      <div className="max-h-32 overflow-y-auto p-2.5 bg-ink-950 border border-line text-caption">
+      <div className="max-h-32 overflow-y-auto p-2.5 rounded-sm bg-sunken border border-hairline-subtle text-caption">
         <CardRulesText text={resolvedCard.rulesText} />
       </div>
 
       {/* 快捷操作区 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-line">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-hairline-primary">
         <button
           type="button"
           onClick={onOpenModal}
-          className="text-hud text-teal-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
+          className="text-hud text-cobalt-ink hover:underline flex items-center gap-1 font-medium cursor-pointer"
         >
           <ZoomIn className="w-3 h-3" /> 放大立绘与详情 (长按)
         </button>

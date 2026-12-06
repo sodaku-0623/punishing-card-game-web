@@ -65,6 +65,11 @@ const SHORTCUTS = [
     desc: '随时切换对战音效状态',
   },
   {
+    key: 'D',
+    action: '切换白昼 / 夜间外观模式',
+    desc: '即时切换白瓷日间与轨道夜间终端并记住偏好',
+  },
+  {
     key: 'H',
     action: '官方规则手册 / 新手指南',
     desc: '随时查阅对战规则、区域详解与关键词图鉴',
@@ -89,23 +94,23 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       size="lg"
       blurBackdrop
       footer={
-        <Button variant="primary" size="sm" onClick={onClose}>
+        <Button variant="cobalt" size="sm" onClick={onClose}>
           我知道了 (Esc)
         </Button>
       }
     >
-      <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto pr-1 select-none">
+      <div className="flex flex-col gap-2 max-h-96 overflow-y-auto pr-1 select-none">
         {SHORTCUTS.map((sc, i) => (
           <div
             key={i}
-            className="flex items-center justify-between gap-3 p-2.5 border border-line bg-ink-950 hover:border-teal-400/50 transition-colors duration-fast"
+            className="flex items-center justify-between gap-3 p-2.5 rounded-panel border border-hairline-primary bg-surface-2 hover:border-cobalt-border transition-colors duration-fast"
           >
             <div className="flex flex-col gap-0.5 min-w-0">
               <span className="font-semibold text-fg text-caption">{sc.action}</span>
               <span className="text-hud text-fg-muted">{sc.desc}</span>
             </div>
 
-            <kbd className="px-2.5 py-1 bg-ink-850 border border-teal-400/40 text-teal-400 font-num font-semibold text-hud flex-shrink-0">
+            <kbd className="px-2.5 py-1 rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink font-num font-semibold text-hud flex-shrink-0">
               {sc.key}
             </kbd>
           </div>

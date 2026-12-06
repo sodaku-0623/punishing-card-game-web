@@ -61,7 +61,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
       footer={
         <div className="w-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-caption text-fg-muted">
-            <Zap className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+            <Zap className="w-3.5 h-3.5 text-cobalt-ink shrink-0" />
             <span>点击任意明费卡牌可查看其技能与属性详情</span>
           </div>
           <Button variant="secondary" size="sm" onClick={onClose}>
@@ -72,14 +72,14 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
     >
       <div className="flex flex-col gap-4 select-none">
         {/* 摘要条与手选费用控制 */}
-        <div className="flex flex-wrap items-center gap-3 px-3 py-2 bg-ink-950 border border-line text-caption">
-          <span className="flex items-center gap-1.5 text-teal-400 font-num tabular-nums font-bold">
-            <Coins className="w-3.5 h-3.5 text-gold-300" />
+        <div className="flex flex-wrap items-center gap-3 px-3 py-2.5 rounded-panel bg-sunken border border-hairline-subtle text-caption">
+          <span className="flex items-center gap-1.5 text-cobalt-ink font-num tabular-nums font-bold">
+            <Coins className="w-3.5 h-3.5 text-amber-ink" />
             可用 {availableCount} / {totalCount}
           </span>
           <span className="text-fg-secondary font-num tabular-nums">共 {cards.length} 张</span>
           {hiddenCount > 0 && (
-            <span className="text-steel-300 flex items-center gap-1 font-num tabular-nums font-semibold">
+            <span className="text-airborne flex items-center gap-1 font-num tabular-nums font-semibold">
               <Moon className="w-3 h-3" /> 暗费 {hiddenCount} 张
             </span>
           )}
@@ -90,24 +90,24 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                 role="switch"
                 aria-checked={manualCostSelection}
                 onClick={onToggleManualCostSelection}
-                className={`px-2.5 py-1 border text-hud font-semibold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-sm border text-hud font-semibold cursor-pointer transition-colors ${
                   manualCostSelection
-                    ? 'border-gold-300 bg-gold-300/20 text-gold-300'
-                    : 'border-line bg-ink-900 text-fg-secondary hover:border-line-strong hover:text-fg'
+                    ? 'border-amber-border bg-amber-soft text-amber-ink'
+                    : 'border-hairline-primary bg-surface text-fg-secondary hover:border-hairline-strong hover:text-fg'
                 }`}
               >
                 手选费用支付：{manualCostSelection ? '开启' : '关闭'}
               </button>
               {manualCostSelection && selectedCostCardIds.length > 0 && (
                 <>
-                  <span className="text-hud font-num text-gold-300">
+                  <span className="text-hud font-num text-amber-ink font-semibold">
                     已预选 {selectedCostCardIds.length} 张
                   </span>
                   {onClearCostSelection && (
                     <button
                       type="button"
                       onClick={onClearCostSelection}
-                      className="text-hud text-teal-400 hover:underline cursor-pointer"
+                      className="text-hud text-cobalt-ink hover:underline cursor-pointer"
                     >
                       清空预选
                     </button>
@@ -124,7 +124,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
         </div>
 
         {!isOpponent && mustPayHiddenFirst && (
-          <div className="px-3 py-2 border border-crimson-500/70 bg-crimson-500/10 text-crimson-400 text-caption flex items-center gap-2">
+          <div className="px-3 py-2 rounded-panel border border-vermilion-border bg-vermilion-soft text-vermilion-ink text-caption flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
               对方战场存在《人型生物体：男&amp;女》(BP03-080)：当前回合支付费用时若存在暗费，必须优先支付暗费。
@@ -157,25 +157,25 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
               return (
                 <div
                   key={card.instanceId}
-                  className={`flex flex-col items-center gap-1.5 p-2 border transition-colors group ${
+                  className={`flex flex-col items-center gap-1.5 p-2 rounded-panel border transition-colors group ${
                     isPreselected
-                      ? 'border-gold-300 bg-gold-300/10'
-                      : 'border-line bg-ink-950 hover:border-teal-400/60'
+                      ? 'border-amber bg-amber-soft shadow-ceramic'
+                      : 'border-hairline-primary bg-surface-2 hover:border-cobalt-border'
                   }`}
                 >
                   {/* 状态顶标 */}
                   <div className="flex items-center justify-between w-full text-hud px-0.5">
                     <span className="text-fg-muted font-num">#{idx + 1}</span>
                     {isHidden ? (
-                      <span className="px-1.5 py-px bg-steel-700/25 text-steel-300 border border-steel-500/50 font-medium flex items-center gap-0.5">
+                      <span className="px-1.5 py-px rounded-full bg-airborne/10 text-airborne border border-airborne/45 font-medium flex items-center gap-0.5">
                         <Moon className="w-2.5 h-2.5" /> 暗费
                       </span>
                     ) : isReady ? (
-                      <span className="px-1.5 py-px bg-teal-400/15 text-teal-400 border border-teal-400/40 font-medium flex items-center gap-0.5">
+                      <span className="px-1.5 py-px rounded-full bg-cobalt-soft text-cobalt-ink border border-cobalt-border font-medium flex items-center gap-0.5">
                         <CheckCircle2 className="w-2.5 h-2.5" /> 可用明费
                       </span>
                     ) : (
-                      <span className="px-1.5 py-px bg-ink-850 text-fg-muted border border-line font-medium">
+                      <span className="px-1.5 py-px rounded-full bg-surface text-fg-muted border border-hairline-subtle font-medium">
                         已横置
                       </span>
                     )}
@@ -199,8 +199,8 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                       size="sm"
                     />
                     {!isHidden && (
-                      <div className="absolute inset-0 bg-ink-950/0 group-hover:bg-ink-950/35 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none">
-                        <span className="px-2 py-0.5 bg-ink-950/90 text-hud text-teal-400 border border-teal-400/50 flex items-center gap-1">
+                      <div className="absolute inset-0 bg-scrim/0 group-hover:bg-scrim/35 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none">
+                        <span className="px-2 py-0.5 rounded-full bg-elevated/95 text-hud text-cobalt-ink border border-cobalt-border flex items-center gap-1 shadow-ceramic">
                           <Eye className="w-3 h-3" /> 查看
                         </span>
                       </div>
@@ -210,7 +210,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                   {/* 底部名称与操作 */}
                   <div className="text-center w-full truncate">
                     {isHidden ? (
-                      <span className="text-caption text-steel-300 font-medium">
+                      <span className="text-caption text-airborne font-medium">
                         {isOpponent ? '暗费 (对手隐藏)' : `我方暗费: ${card.cardNumber}`}
                       </span>
                     ) : (
@@ -228,10 +228,10 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                         type="button"
                         aria-pressed={isPreselected}
                         onClick={() => onToggleSelectCostCard(card.instanceId)}
-                        className={`mt-1.5 w-full px-2 py-1 border text-hud font-semibold cursor-pointer transition-colors ${
+                        className={`mt-1.5 w-full px-2 py-1 rounded-sm border text-hud font-semibold cursor-pointer transition-colors ${
                           isPreselected
-                            ? 'border-gold-300 bg-gold-300 text-ink-950'
-                            : 'border-line bg-ink-900 text-fg-secondary hover:border-gold-300/60 hover:text-gold-300'
+                            ? 'border-amber-border bg-amber text-fg-on-amber'
+                            : 'border-hairline-primary bg-surface text-fg-secondary hover:border-amber-border hover:text-amber-ink'
                         }`}
                       >
                         {isPreselected ? '已预选支付' : '预选用于支付'}
@@ -244,7 +244,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                           onUseInstant(card.instanceId);
                           onClose();
                         }}
-                        className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        className="mt-1.5 w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                       >
                         <Zap className="w-3 h-3 fill-current" />
                         <span>发动【瞬时】</span>
@@ -263,7 +263,7 @@ export const CostZoneModal: React.FC<CostZoneModalProps> = ({
                             onActivateAbility(card, opt.abilityIndex);
                             onClose();
                           }}
-                          className="mt-1.5 w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="mt-1.5 w-full px-2 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Zap className="w-3 h-3 fill-current" />
                           <span>发动【起】</span>

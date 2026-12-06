@@ -133,7 +133,7 @@ const HandCardItem: React.FC<HandCardItemProps> = React.memo(({
       onTouchCancel={onTouchCancel}
     >
       {/* 数字键序号提示角标 */}
-      <div className="absolute -top-2 left-1.5 z-20 px-1 py-px bg-ink-950 border border-line text-hud font-num text-fg-muted group-hover:text-teal-400 group-hover:border-teal-400/60 transition-colors">
+      <div className="absolute -top-2 left-1.5 z-20 px-1 py-px rounded-xs bg-elevated border border-hairline-primary text-hud font-num text-fg-muted group-hover:text-cobalt-ink group-hover:border-cobalt-border shadow-ceramic transition-colors">
         {index + 1}
       </div>
 
@@ -418,16 +418,16 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
     <>
       {/* 零布局抖动固定高度手牌快捷操作栏 */}
       <div
-        className={`flex items-center justify-between px-3 py-1 min-h-8 border text-caption transition-colors ${
+        className={`flex items-center justify-between px-3 py-1 min-h-8 rounded-panel border text-caption transition-colors shadow-ceramic ${
           selectedHandCard
-            ? 'bg-ink-900 border-teal-400/50'
-            : 'bg-ink-900/70 border-line text-fg-muted'
+            ? 'bg-elevated border-cobalt-border'
+            : 'bg-surface/90 border-hairline-primary text-fg-muted'
         }`}
       >
         {selectedHandCard ? (
           <>
             <div className="flex items-center gap-2 min-w-0">
-              <Info className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+              <Info className="w-3.5 h-3.5 text-cobalt-ink shrink-0" />
               <span className="text-fg-secondary text-hud truncate">
                 选中：<strong className="text-fg">【{selectedHandCardDef?.name || selectedHandCard.cardNumber}】</strong>
                 {selectedHandCardDef && selectedCostInfo && (() => {
@@ -445,7 +445,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
               {selectedPlayability &&
                 !selectedPlayability.isAnyPlayable &&
                 selectedPlayability.normalReason && (
-                <span className="hidden sm:inline px-1.5 py-px bg-ink-950 border border-line text-hud text-fg-muted shrink-0">
+                <span className="hidden sm:inline px-1.5 py-px rounded-full bg-surface-2 border border-hairline-primary text-hud text-fg-muted shrink-0">
                   {selectedPlayability.normalReason}
                 </span>
               )}
@@ -467,7 +467,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                       ? selectedPlayability.normalReason || '当前不可使用'
                       : '发动战术卡'
                   }
-                  className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Zap className="w-3 h-3 fill-current" />
                   <span>
@@ -488,7 +488,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                       ? selectedPlayability.normalReason || '当前不可使用'
                       : '使用装备卡'
                   }
-                  className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Shield className="w-3 h-3" />
                   <span>使用装备卡</span>
@@ -505,7 +505,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                       ? selectedPlayability.normalReason || '当前不可部署'
                       : '部署辅助机'
                   }
-                  className="px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Cpu className="w-3 h-3" />
                   <span>部署辅助机</span>
@@ -519,7 +519,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                   disabled={opt.disabled}
                   onClick={() => onActivateAbility(selectedHandCard.instanceId, opt.abilityIndex)}
                   title={opt.disabled ? opt.reason : opt.label}
-                  className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed max-w-48"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed max-w-48"
                 >
                   <Zap className="w-3 h-3 fill-current shrink-0" />
                   <span className="truncate">{opt.label}</span>
@@ -530,7 +530,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => onUseInstant(selectedHandCard.instanceId)}
-                  className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                 >
                   <Zap className="w-3 h-3 fill-current" />
                   <span>发动非战术【瞬时】</span>
@@ -544,7 +544,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                     sfx.playClick();
                     onOpenAscensionModal(selectedHandCard);
                   }}
-                  className="pgr-sweep px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                 >
                   <ArrowUpRight className="w-3 h-3" />
                   <span>升变出场</span>
@@ -555,7 +555,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => onChargeCostFromHand(selectedHandCard.instanceId)}
-                  className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                 >
                   <Layers className="w-3 h-3" />
                   <span>充为明费</span>
@@ -565,7 +565,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
               <button
                 type="button"
                 onClick={onClearSelectedHandCard}
-                className="px-2 py-0.5 bg-ink-850 hover:bg-ink-700 border border-line text-fg-muted hover:text-fg text-hud cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded-sm bg-surface-2 hover:bg-sunken border border-hairline-primary text-fg-muted hover:text-fg text-hud cursor-pointer transition-colors"
               >
                 取消 [Esc]
               </button>
@@ -594,7 +594,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
           <span className="font-num tabular-nums">手牌 {myHandCards.length} / 7</span>
         </div>
 
-        <div className="flex gap-2.5 overflow-x-auto py-1 px-3 bg-ink-900/75 border border-line min-h-30 max-h-32 items-center touch-pan-x">
+        <div className="flex gap-2.5 overflow-x-auto py-1 px-3 rounded-panel bg-surface-2/85 border border-hairline-primary shadow-inset-well min-h-30 max-h-32 items-center touch-pan-x">
           {myHandCards.map((card, idx) => {
             const isSelected = selectedHandCardId === card.instanceId;
             const isLegalHandPlay = isHandCardLegalToPlay(
@@ -632,7 +632,7 @@ export const HandTrayView: React.FC<HandTrayViewProps> = React.memo(({
         {/* 移动端手牌触控拖拽光标跟随预览 */}
         {touchDragInfo?.isDragging && (
           <div
-            className="fixed pointer-events-none z-50 -translate-x-1/2 -translate-y-1/2 opacity-95 scale-110 shadow-glow-teal"
+            className="fixed pointer-events-none z-50 -translate-x-1/2 -translate-y-1/2 opacity-95 scale-110 shadow-float"
             style={{ left: touchDragInfo.x, top: touchDragInfo.y }}
           >
             <CardView card={draggedCard} size="sm" />

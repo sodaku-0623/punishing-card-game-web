@@ -301,11 +301,10 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
   );
 
   return (
-    <div className="relative w-full max-w-shell-wide h-full max-h-full mx-auto select-none border border-line-strong overflow-hidden ygo-battlefield-mat flex items-stretch gap-2 p-1.5 sm:p-2">
-      {/* 顶/底阵营边线与微暗边缘过渡 */}
-      <div className="absolute inset-x-0 top-0 h-px bg-crimson-500/40 pointer-events-none z-20" />
-      <div className="absolute inset-x-0 bottom-0 h-px bg-teal-400/40 pointer-events-none z-20" />
-      <div className="absolute inset-0 bg-gradient-to-b from-ink-950/35 via-transparent to-ink-950/40 pointer-events-none" />
+    <div className="relative w-full max-w-shell-wide h-full max-h-full mx-auto select-none rounded-panel border border-hairline-primary bg-surface-2/80 shadow-ceramic overflow-hidden ygo-battlefield-mat flex items-stretch gap-2 p-2 sm:p-2.5">
+      {/* 顶/底阵营建筑指示细线 */}
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-vermilion/35 pointer-events-none z-20" />
+      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-cobalt/40 pointer-events-none z-20" />
 
       {/* ================= 左翼：双方战术处理与浮空区 ================= */}
       <div className="relative z-10 w-24 sm:w-28 shrink-0 flex flex-col justify-between gap-2 min-h-0">
@@ -403,28 +402,28 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           onDragOver={handleCenterDragOver}
           onDragLeave={handleCenterDragLeave}
           onDrop={handleCenterDrop}
-          className={`shrink-0 min-h-9 px-3 py-1 border-y backdrop-blur-sm flex items-center justify-between gap-2 text-caption transition-colors duration-fast ${
+          className={`shrink-0 min-h-9 px-3 py-1 rounded-panel border backdrop-blur-sm flex items-center justify-between gap-2 text-caption transition-colors duration-fast shadow-ceramic ${
             isCenterDragOver || frontline.canCenterDropTactics
-              ? 'border-teal-400 bg-teal-900/35 shadow-glow-teal'
+              ? 'border-cobalt bg-cobalt-soft ring-1 ring-cobalt/40 shadow-float'
               : frontline.tone === 'crimson'
-                ? 'border-crimson-500/60 bg-ink-950/90'
+                ? 'border-vermilion-border bg-elevated/95'
                 : frontline.tone === 'gold'
-                  ? 'border-gold-300/50 bg-ink-950/90'
-                  : 'border-line bg-ink-950/85'
+                  ? 'border-amber-border bg-elevated/95'
+                  : 'border-hairline-primary bg-glass-board/95'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <Swords
               className={`w-3.5 h-3.5 shrink-0 ${
                 frontline.tone === 'crimson'
-                  ? 'text-crimson-400'
+                  ? 'text-vermilion-ink'
                   : frontline.tone === 'gold'
-                    ? 'text-gold-300'
-                    : 'text-teal-400'
+                    ? 'text-amber-ink'
+                    : 'text-cobalt-ink'
               }`}
             />
             <span className="font-semibold tracking-wider text-fg shrink-0">战术交战区</span>
-            <span className="text-line-strong shrink-0">|</span>
+            <span className="text-hairline-strong shrink-0">|</span>
             <span className="text-hud text-fg-secondary truncate" title={frontline.detail}>
               {frontline.headline}
             </span>
@@ -435,7 +434,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
               <button
                 type="button"
                 onClick={onCancelTargeting}
-                className="px-2 py-0.5 bg-ink-850 hover:bg-ink-700 border border-line-strong text-fg-secondary hover:text-fg text-hud flex items-center gap-1 cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded-sm bg-surface-2 hover:bg-sunken border border-hairline-strong text-fg-secondary hover:text-fg text-hud flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <X className="w-3 h-3" />
                 <span>取消目标</span>
@@ -445,8 +444,8 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
             {(timing.canDeclareBlock || timing.hasInstantPriority) && (
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {timing.canDeclareBlock && (
-                  <span className="px-2 py-0.5 bg-crimson-500/20 text-fg border border-crimson-500/60 text-hud font-medium hidden sm:flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-gold-300" />
+                  <span className="px-2 py-0.5 rounded-full bg-vermilion-soft text-vermilion-ink border border-vermilion-border text-hud font-medium hidden sm:flex items-center gap-1">
+                    <Shield className="w-3 h-3" />
                     <span>选择阻挡角色</span>
                   </span>
                 )}
@@ -457,7 +456,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
                       key={inst.card.instanceId}
                       type="button"
                       onClick={() => onUseInstant(inst.card.instanceId)}
-                      className="px-2 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                       title={`从${inst.sourceLabel}发动非战术【瞬时】(${inst.costLabel})`}
                     >
                       <Zap className="w-3 h-3 fill-current" />
@@ -469,7 +468,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
                 <button
                   type="button"
                   onClick={onPassTiming}
-                  className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud font-sans active:scale-95 transition-all duration-fast cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud font-sans active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                   title="快捷键: Space"
                 >
                   {timing.passLabel} [Space]
@@ -603,8 +602,8 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
       </div>
 
       {/* ================= 右翼：双方牌库与墓地栈道 ================= */}
-      <div className="relative z-10 w-24 sm:w-28 shrink-0 flex flex-col justify-between gap-2 min-h-0">
-        <div className="flex flex-col gap-1.5">
+      <div className="relative z-10 w-20 xl:w-24 shrink-0 flex flex-col justify-between gap-1 min-h-0">
+        <div className="flex flex-col gap-1">
           <GraveyardZoneView
             cards={opponentGraveyardCards}
             label="敌方墓地"
@@ -619,7 +618,7 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <DeckZoneView
             cardCount={gameState.myDeckCount}
             label="我方牌组"
@@ -645,10 +644,10 @@ export const BattlefieldArenaView: React.FC<BattlefieldArenaViewProps> = React.m
           }}
         >
           <div className="relative flex items-center justify-center">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-r from-crimson-500 via-gold-300 to-fg opacity-85 shadow-glow-crimson" />
-            <div className="absolute w-32 h-32 border border-fg/80 rotate-45" />
-            <div className="absolute w-44 h-0.5 bg-fg transform rotate-45 ring-1 ring-fg/60 shadow-overlay" />
-            <div className="absolute w-44 h-0.5 bg-fg transform -rotate-45 ring-1 ring-fg/60 shadow-overlay" />
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-r from-vermilion via-amber to-elevated opacity-85 shadow-float" />
+            <div className="absolute w-32 h-32 border border-elevated rotate-45" />
+            <div className="absolute w-44 h-0.5 bg-elevated transform rotate-45 ring-1 ring-vermilion/60 shadow-float" />
+            <div className="absolute w-44 h-0.5 bg-elevated transform -rotate-45 ring-1 ring-vermilion/60 shadow-float" />
           </div>
         </div>
       )}

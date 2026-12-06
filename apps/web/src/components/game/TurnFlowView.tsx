@@ -46,27 +46,27 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
   if (orientation === 'horizontal') {
     const activeCombat = COMBAT_STEPS.find((s) => s.id === currentPhase);
     return (
-      <div className="flex items-center gap-1 select-none">
+      <div className="flex items-center gap-1 select-none shrink-0">
         {currentPhase === 'MULLIGAN_PHASE' ? (
-          <span className="px-2 py-0.5 border border-teal-400/50 bg-teal-400/10 text-teal-400 text-hud font-semibold">
+          <span className="px-2.5 py-0.5 rounded-full border border-cobalt-border bg-cobalt-soft text-cobalt-ink text-hud font-semibold whitespace-nowrap shrink-0">
             开局调度 5.2
           </span>
         ) : (
-          <div className="hidden xl:flex items-center gap-1">
+          <div className="hidden xl:flex items-center gap-1 p-0.5 rounded-full bg-sunken/80 border border-hairline-subtle shrink-0">
             {PHASES.map((p) => {
               const isActive = currentPhase === p.id || (p.id === 'MAIN_PHASE' && isCombat);
               return (
                 <span
                   key={p.id}
                   title={`${p.title} (${p.code})`}
-                  className={`px-2 py-0.5 border text-hud font-sans transition-colors ${
+                  className={`px-2 py-0.5 rounded-full border text-hud font-sans whitespace-nowrap shrink-0 transition-colors ${
                     isActive
                       ? isCombat
-                        ? 'border-crimson-500/80 bg-crimson-500/20 text-crimson-400 font-semibold'
+                        ? 'border-vermilion-border bg-vermilion-soft text-vermilion-ink font-semibold'
                         : isMyTurn
-                          ? 'border-teal-400/70 bg-teal-400/15 text-teal-400 font-semibold'
-                          : 'border-crimson-500/60 bg-ink-850 text-fg font-semibold'
-                      : 'border-line bg-ink-950/60 text-fg-disabled'
+                          ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+                          : 'border-hairline-strong bg-surface text-fg font-semibold shadow-ceramic'
+                      : 'border-transparent bg-transparent text-fg-muted'
                   }`}
                 >
                   {p.short}
@@ -74,7 +74,7 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
               );
             })}
             {activeCombat && (
-              <span className="px-2 py-0.5 border border-crimson-500/70 bg-crimson-500/15 text-crimson-400 text-hud font-semibold flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full border border-vermilion-border bg-vermilion-soft text-vermilion-ink text-hud font-semibold flex items-center gap-1 whitespace-nowrap shrink-0">
                 <Swords className="w-3 h-3" />
                 <span>{activeCombat.label}</span>
               </span>
@@ -83,7 +83,7 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
         )}
         {pendingTriggers && pendingTriggers.length > 0 && (
           <span
-            className="px-1.5 py-0.5 border border-gold-300/60 bg-gold-300/15 text-gold-300 text-hud font-num font-bold flex items-center gap-0.5"
+            className="px-2 py-0.5 rounded-full border border-amber-border bg-amber-soft text-amber-ink text-hud font-num font-bold flex items-center gap-0.5 whitespace-nowrap shrink-0"
             title={`待机自动能力：${pendingTriggers.length} 项`}
           >
             <Zap className="w-2.5 h-2.5 fill-current" />
@@ -95,19 +95,19 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
   }
 
   return (
-    <div className="flex flex-col p-3 border border-line bg-ink-900/90 select-none w-full">
-      <div className="flex items-center justify-between pb-2 border-b border-line mb-2.5">
+    <div className="flex flex-col p-3 rounded-panel border border-hairline-primary bg-surface shadow-ceramic select-none w-full">
+      <div className="flex items-center justify-between pb-2 border-b border-hairline-primary mb-2.5">
         <div className="flex items-center gap-1.5 text-caption font-semibold text-fg">
           <Clock className="w-3.5 h-3.5 text-fg-muted" />
           <span>回合流程</span>
         </div>
-        <Badge variant={isMyTurn ? 'teal' : 'neutral'}>
+        <Badge variant={isMyTurn ? 'cobalt' : 'neutral'}>
           {isMyTurn ? '我方行动' : '对手行动'}
         </Badge>
       </div>
 
       {currentPhase === 'MULLIGAN_PHASE' && (
-        <div className="mb-2.5 px-2.5 py-2 border border-teal-400/50 bg-teal-400/10 text-teal-400 text-caption flex items-center justify-between">
+        <div className="mb-2.5 px-2.5 py-2 rounded-sm border border-cobalt-border bg-cobalt-soft text-cobalt-ink text-caption flex items-center justify-between">
           <span className="flex items-center gap-1.5 font-semibold">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             开局手牌调度
@@ -122,12 +122,12 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
           return (
             <div
               key={p.id}
-              className={`px-2.5 py-1.5 border border-l-2 transition-colors duration-fast ${
+              className={`px-2.5 py-1.5 rounded-sm border border-l-2 transition-colors duration-fast ${
                 isActive
                   ? isMyTurn
-                    ? 'border-line-strong border-l-teal-400 bg-ink-800 text-fg'
-                    : 'border-line-strong border-l-crimson-500 bg-ink-800 text-fg'
-                  : 'border-line border-l-transparent bg-ink-950/50 text-fg-muted'
+                    ? 'border-cobalt-border border-l-cobalt bg-cobalt-soft text-fg'
+                    : 'border-vermilion-border border-l-vermilion bg-vermilion-soft text-fg'
+                  : 'border-hairline-subtle border-l-transparent bg-surface-2/60 text-fg-muted'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -143,8 +143,8 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
       </div>
 
       {isCombat && (
-        <div className="mt-2.5 pt-2 border-t border-line">
-          <div className="text-hud font-display uppercase text-crimson-400 font-semibold mb-1.5 flex items-center gap-1">
+        <div className="mt-2.5 pt-2 border-t border-hairline-primary">
+          <div className="text-hud font-display uppercase text-vermilion-ink font-semibold mb-1.5 flex items-center gap-1">
             <Swords className="w-3 h-3" />
             <span>COMBAT STEPS</span>
           </div>
@@ -154,10 +154,10 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
               return (
                 <div
                   key={s.id}
-                  className={`py-1 px-1.5 border text-center transition-colors ${
+                  className={`py-1 px-1.5 rounded-xs border text-center transition-colors ${
                     isStepActive
-                      ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                      : 'border-line bg-ink-950 text-fg-disabled'
+                      ? 'border-vermilion bg-vermilion-soft text-vermilion-ink font-semibold'
+                      : 'border-hairline-subtle bg-surface-2 text-fg-disabled'
                   }`}
                 >
                   {s.label}
@@ -169,8 +169,8 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
       )}
 
       {pendingTriggers && pendingTriggers.length > 0 && (
-        <div className="mt-2.5 pt-2 border-t border-line">
-          <div className="text-hud font-display uppercase text-teal-400 font-semibold mb-1.5 flex items-center justify-between">
+        <div className="mt-2.5 pt-2 border-t border-hairline-primary">
+          <div className="text-hud font-display uppercase text-cobalt-ink font-semibold mb-1.5 flex items-center justify-between">
             <span className="flex items-center gap-1">
               <Zap className="w-3 h-3 fill-current" />
               <span>待机自动能力</span>
@@ -181,7 +181,7 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
             {pendingTriggers.slice(0, 4).map((t) => (
               <div
                 key={t.id}
-                className="px-2 py-1 border border-teal-400/35 bg-teal-400/10 text-hud text-fg-secondary truncate"
+                className="px-2 py-1 rounded-xs border border-cobalt-border bg-cobalt-soft text-hud text-fg-secondary truncate"
                 title={t.label}
               >
                 {t.label}
@@ -192,7 +192,7 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
       )}
 
       {waitingHint && (
-        <div className="mt-2.5 py-2 px-2.5 border border-gold-300/50 bg-gold-300/10 text-gold-300 text-caption flex items-center justify-center gap-2">
+        <div className="mt-2.5 py-2 px-2.5 rounded-sm border border-amber-border bg-amber-soft text-amber-ink text-caption flex items-center justify-center gap-2">
           <Clock className="w-3.5 h-3.5 animate-spin shrink-0" />
           <span className="truncate">{waitingHint}</span>
         </div>
@@ -200,7 +200,7 @@ export const TurnFlowView: React.FC<TurnFlowViewProps> = React.memo(({
 
       {canPassTiming && (
         <Button
-          variant="primary"
+          variant="cobalt"
           size="md"
           onClick={onPassTiming}
           className="mt-3 w-full"

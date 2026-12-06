@@ -16,47 +16,47 @@ export const DeckZoneView: React.FC<DeckZoneViewProps> = React.memo(({
 }) => {
   const isLowDeck = cardCount > 0 && cardCount <= 5;
   return (
-    <div className="relative flex flex-col items-center justify-center p-1.5 border border-line bg-ink-900/85 w-full select-none">
-      <div className="text-hud text-fg-muted mb-1 flex items-center justify-between w-full px-0.5">
+    <div className="relative flex flex-col items-center justify-center p-1 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic w-full select-none">
+      <div className="text-hud text-fg-muted mb-0.5 flex items-center justify-between w-full px-0.5">
         <span className="flex items-center gap-1 truncate">
           <Layers className="w-3 h-3 shrink-0" />
           <span className="truncate">{label}</span>
         </span>
         {isLowDeck && (
-          <span className="px-1 bg-gold-300/15 border border-gold-300/60 text-gold-300 font-num">
+          <span className="px-1 rounded-xs bg-amber-soft border border-amber-border text-amber-ink font-num font-semibold">
             LOW
           </span>
         )}
       </div>
 
-      <div className="relative w-14 sm:w-16">
+      <div className="relative w-12 xl:w-14">
         {cardCount > 2 && (
           <div
             aria-hidden="true"
-            className="absolute inset-0 translate-x-1 translate-y-1 rounded-card border border-line bg-ink-950/80"
+            className="absolute inset-0 translate-x-1 translate-y-1 rounded-card border border-hairline-primary bg-sunken"
           />
         )}
         <div
-          className={`relative w-full aspect-card rounded-card overflow-hidden border bg-ink-950 flex flex-col items-center justify-center p-1 ${
+          className={`relative w-full aspect-card rounded-card overflow-hidden border bg-surface-2 shadow-card-physical flex flex-col items-center justify-center p-1 ${
             isLowDeck
-              ? 'border-gold-300/70'
+              ? 'border-amber-border'
               : isMyDeck
-                ? 'border-teal-400/45'
-                : 'border-crimson-500/45'
+                ? 'border-cobalt-border'
+                : 'border-vermilion-border'
           }`}
         >
-          <div className="w-full h-full border border-crimson-500/30 flex flex-col items-center justify-center p-1 bg-crimson-700/10">
-            <div className="h-5 w-5 border border-crimson-500/60 flex items-center justify-center font-display text-hud text-crimson-400 font-bold mb-0.5">
+          <div className="w-full h-full rounded-xs border border-hairline-primary flex flex-col items-center justify-center p-1 bg-surface">
+            <div className="h-5 w-5 rounded-xs border border-vermilion-border bg-vermilion-soft flex items-center justify-center font-display text-hud text-vermilion-ink font-bold mb-0.5">
               PR
             </div>
-            <span className="font-display text-hud text-fg-muted text-center leading-none">
+            <span className="font-display text-micro text-fg-muted text-center leading-none">
               DECK
             </span>
           </div>
 
           <div
-            className={`absolute bottom-1 inset-x-1 py-0.5 bg-ink-950/90 text-caption text-center font-num tabular-nums font-bold border ${
-              isLowDeck ? 'text-gold-300 border-gold-300/60' : 'text-fg border-line'
+            className={`absolute bottom-1 inset-x-1 py-0.5 rounded-xs bg-elevated/95 text-caption text-center font-num tabular-nums font-bold border shadow-ceramic ${
+              isLowDeck ? 'text-amber-ink border-amber-border' : 'text-fg border-hairline-primary'
             }`}
           >
             {cardCount}

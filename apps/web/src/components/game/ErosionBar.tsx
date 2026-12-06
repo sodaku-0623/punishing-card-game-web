@@ -30,21 +30,21 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
     return (
       <div
         {...(isOpponent && isAttackTargetable ? { 'data-opponent-player-target': 'true' } : {})}
-        className={`flex items-center justify-between gap-2 px-3 py-1 border bg-ink-900/90 backdrop-blur-md transition-colors duration-fast select-none min-w-48 ${
+        className={`flex items-center justify-between gap-2 px-3 py-1 rounded-panel border backdrop-blur-md transition-colors duration-fast select-none min-w-48 shadow-ceramic ${
           isAttackTargetable
-            ? 'border-crimson-500 shadow-glow-crimson'
+            ? 'border-vermilion bg-vermilion-soft shadow-float'
             : isDanger
-              ? 'border-crimson-500 bg-crimson-900/20'
-              : 'border-line'
+              ? 'border-vermilion-border bg-vermilion-soft'
+              : 'border-hairline-primary bg-surface/95'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {isDanger ? (
-            <ShieldAlert className="w-3.5 h-3.5 text-crimson-400 shrink-0" />
+            <ShieldAlert className="w-3.5 h-3.5 text-vermilion-ink shrink-0" />
           ) : (
             <Activity
               className={`w-3.5 h-3.5 shrink-0 ${
-                isOpponent ? 'text-crimson-400' : 'text-teal-400'
+                isOpponent ? 'text-vermilion-ink' : 'text-cobalt-ink'
               }`}
             />
           )}
@@ -57,19 +57,19 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* 7 段 crimson-500 实心分段条，每段 2px 间隔 */}
+          {/* 7 段模块化侵蚀刻度格 */}
           <div className="flex items-center gap-0.5" aria-label={`侵蚀度 ${current} / 7`}>
             {[1, 2, 3, 4, 5, 6, 7].map((val) => {
               const filled = val <= current;
               return (
                 <div
                   key={val}
-                  className={`w-1.5 h-3 transition-colors duration-base ${
+                  className={`w-1.5 h-3 rounded-xs border transition-colors duration-base ${
                     filled
                       ? val >= 6
-                        ? 'bg-crimson-400'
-                        : 'bg-crimson-500'
-                      : 'bg-ink-700'
+                        ? 'bg-vermilion border-vermilion animate-pulse'
+                        : 'bg-vermilion border-vermilion-border'
+                      : 'bg-sunken border-hairline-subtle'
                   }`}
                   title={`侵蚀格 ${val}`}
                 />
@@ -78,10 +78,10 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
           </div>
 
           <span
-            className={`font-num tabular-nums font-bold text-caption px-1.5 py-px border ${
+            className={`font-num tabular-nums font-bold text-caption px-1.5 py-px rounded-xs border ${
               isDanger
-                ? 'bg-crimson-500 text-fg border-crimson-500'
-                : 'bg-ink-950 text-fg border-line'
+                ? 'bg-vermilion text-fg-on-accent border-vermilion'
+                : 'bg-surface-2 text-fg border-hairline-primary'
             }`}
           >
             {current}/7
@@ -94,16 +94,16 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
   return (
     <div
       {...(isOpponent && isAttackTargetable ? { 'data-opponent-player-target': 'true' } : {})}
-      className={`flex flex-col gap-2 p-3 border bg-ink-900/90 select-none transition-colors duration-fast ${
-        isDanger ? 'border-crimson-500' : 'border-line'
+      className={`flex flex-col gap-2 p-3 rounded-panel border bg-surface shadow-ceramic select-none transition-colors duration-fast ${
+        isDanger ? 'border-vermilion-border' : 'border-hairline-primary'
       }`}
     >
       <div className="flex justify-between items-center text-caption">
         <span className="flex items-center gap-1.5 text-fg font-semibold">
           {isDanger ? (
-            <ShieldAlert className="w-4 h-4 text-crimson-400" />
+            <ShieldAlert className="w-4 h-4 text-vermilion-ink" />
           ) : (
-            <Activity className={`w-3.5 h-3.5 ${isOpponent ? 'text-crimson-400' : 'text-teal-400'}`} />
+            <Activity className={`w-3.5 h-3.5 ${isOpponent ? 'text-vermilion-ink' : 'text-cobalt-ink'}`} />
           )}
           <span>{playerName}</span>
           <span className="text-hud text-fg-muted font-normal">侵蚀</span>
@@ -112,10 +112,10 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
         <div className="flex items-center gap-2">
           <span className="text-hud text-fg-muted">败北界限 7</span>
           <span
-            className={`font-num tabular-nums font-bold px-2 py-0.5 border text-caption ${
+            className={`font-num tabular-nums font-bold px-2 py-0.5 rounded-xs border text-caption ${
               isDanger
-                ? 'bg-crimson-500 text-fg border-crimson-500'
-                : 'bg-ink-850 text-fg border-line'
+                ? 'bg-vermilion text-fg-on-accent border-vermilion'
+                : 'bg-surface-2 text-fg border-hairline-primary'
             }`}
           >
             {current} / 7
@@ -123,7 +123,7 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 bg-ink-950 p-2 border border-line">
+      <div className="flex flex-col gap-1.5 rounded-sm bg-sunken p-2 border border-hairline-subtle">
         <div className="flex items-center justify-between font-num text-hud px-0.5">
           <span className="text-fg-muted font-display uppercase">EROSION</span>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -137,7 +137,7 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
                     isCurrent
                       ? 'text-fg font-bold'
                       : isThreshold
-                        ? 'text-crimson-400 font-semibold'
+                        ? 'text-vermilion-ink font-semibold'
                         : 'text-fg-disabled'
                   }`}
                 >
@@ -148,16 +148,16 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
           </div>
         </div>
 
-        {/* 实心分段条，每段 2px 间隔 */}
+        {/* 实心分段条 */}
         <div className="grid grid-cols-11 gap-0.5 h-2 w-full">
           {TICKS.map((val) => {
             const filled = val <= current && val > 0;
             return (
               <div
                 key={val}
-                className={`h-full transition-colors duration-base ${
-                  filled ? 'bg-crimson-500' : 'bg-ink-700'
-                } ${val === 7 ? 'border-r border-crimson-400' : ''}`}
+                className={`h-full rounded-xs transition-colors duration-base ${
+                  filled ? 'bg-vermilion' : 'bg-surface border border-hairline-subtle'
+                } ${val === 7 ? 'border-r border-vermilion' : ''}`}
               />
             );
           })}
@@ -165,7 +165,7 @@ export const ErosionBar: React.FC<ErosionBarProps> = React.memo(({
       </div>
 
       {isLoss && (
-        <div className="flex items-center justify-center gap-1.5 text-caption text-crimson-400 font-semibold py-0.5">
+        <div className="flex items-center justify-center gap-1.5 text-caption text-vermilion-ink font-semibold py-0.5">
           <Skull className="w-4 h-4" />
           <span>侵蚀超限 · 达到 7 败北判定 (1.2.2.a)</span>
         </div>

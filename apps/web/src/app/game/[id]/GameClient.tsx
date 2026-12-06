@@ -6,6 +6,7 @@ import { useRouteId } from '@/lib/route-id';
 import { getTimingStatus } from '@/lib/timing';
 import { useGameStore } from '@/stores/game-store';
 import { useAuth } from '@/lib/auth-context';
+import { useTheme } from '@/lib/theme-context';
 import { getSocketUserId } from '@/lib/socket';
 import { useGameSocket } from '@/hooks/useGameSocket';
 import { useGameHotkeys, type UseGameHotkeysContext } from '@/hooks/useGameHotkeys';
@@ -34,7 +35,7 @@ import { RuleGuideModal } from '@/components/game/RuleGuideModal';
 import { CostPaymentModal } from '@/components/game/CostPaymentModal';
 import { ReportRuleIssueModal } from '@/components/game/ReportRuleIssueModal';
 import { LandscapePromptOverlay } from '@/components/game/LandscapePromptOverlay';
-import { Button, Dialog, HudBrackets } from '@/components/ui';
+import { Button, Dialog, ThemeToggle } from '@/components/ui';
 import { resolvePrimaryAction, type ActiveDragIntent } from '@/lib/action-prompt';
 import { findCardByNumberOrId } from '@/lib/cards-data';
 import {
@@ -110,6 +111,7 @@ export default function GameTabletopPage() {
   // 真实对局 ID (已解码；静态导出部署时从地址栏读取，见 src/lib/route-id.tsx)
   const gameId = useRouteId();
   const { user, isLoading: authLoading = false } = useAuth();
+  const { toggleTheme } = useTheme();
   const userId = user?.id ?? null;
   const userDisplayName = user?.nickname || user?.username || null;
 
@@ -1740,7 +1742,7 @@ export default function GameTabletopPage() {
               handleActivateAbility(freshSidebarCard.instanceId, opt.abilityIndex);
               setSelectedBattlefieldCardId(null);
             }}
-            className="px-2 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed max-w-44"
+            className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed max-w-44"
             title={opt.disabled ? opt.reason : opt.label}
           >
             <Zap className="w-3 h-3 fill-current shrink-0" />
@@ -1758,7 +1760,7 @@ export default function GameTabletopPage() {
           <button
             type="button"
             onClick={() => handleNonHandPlay(freshSidebarCard, nonHandAction)}
-            className="px-2 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Play className="w-3 h-3 shrink-0" />
             <span>{nonHandAction.label}</span>
@@ -1769,7 +1771,7 @@ export default function GameTabletopPage() {
           <button
             type="button"
             onClick={() => handleUseInstant(freshSidebarCard.instanceId)}
-            className="px-2 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Zap className="w-3 h-3 fill-current shrink-0" />
             <span>发动【瞬时】</span>
@@ -1783,7 +1785,7 @@ export default function GameTabletopPage() {
               sfx.playClick();
               setAscensionModalState({ card: freshSidebarCard });
             }}
-            className="px-2 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
           >
             <ArrowUpRight className="w-3 h-3 shrink-0" />
             <span>升变</span>
@@ -1797,7 +1799,7 @@ export default function GameTabletopPage() {
               handleAttackClick(freshSidebarCard.instanceId);
               setSelectedBattlefieldCardId(null);
             }}
-            className="px-2 py-0.5 clip-corner-sm bg-crimson-500 hover:bg-crimson-400 text-fg font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-0.5 rounded-sm bg-vermilion hover:bg-vermilion/90 text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
             title="宣告攻击对方玩家"
           >
             <Swords className="w-3 h-3" />
@@ -1834,6 +1836,7 @@ export default function GameTabletopPage() {
       onToggleRuleGuideModal: handleToggleRuleGuideModal,
       onToggleShortcutsModal: handleToggleShortcutsModal,
       onToggleSound: toggleSound,
+      onToggleTheme: toggleTheme,
       onSelectHandCard: handleSelectHandCard,
       onToggleOrbSelection: handleToggleOrbSelection,
       onEliminateOrbs: handleEliminateOrbs,
@@ -1853,6 +1856,7 @@ export default function GameTabletopPage() {
       handleToggleRuleGuideModal,
       handleToggleShortcutsModal,
       toggleSound,
+      toggleTheme,
       handleSelectHandCard,
       handleToggleOrbSelection,
       handleEliminateOrbs,
@@ -1863,28 +1867,27 @@ export default function GameTabletopPage() {
 
   if (!gameState) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-tactical-grid text-fg-secondary p-4">
-        <div className="relative flex flex-col items-center gap-4 max-w-md w-full text-center p-8 bg-ink-900 border border-line-strong clip-corner-md shadow-overlay">
-          <HudBrackets size="sm" color={lastError ? 'crimson' : 'teal'} />
+      <div className="flex min-h-screen items-center justify-center bg-canvas bg-orbital-grid text-fg-secondary p-4">
+        <div className="relative flex flex-col items-center gap-4 max-w-md w-full text-center p-8 rounded-dialog bg-surface border border-hairline-primary shadow-float">
           {lastError ? (
             <>
-              <div className="w-12 h-12 bg-crimson-500/15 border border-crimson-500/60 flex items-center justify-center text-crimson-400">
+              <div className="w-12 h-12 rounded-panel bg-vermilion-soft border border-vermilion-border flex items-center justify-center text-vermilion-ink">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div className="text-fg font-bold text-title-sm">未能连入对局作战终端</div>
-              <div className="text-caption text-crimson-400 bg-crimson-500/10 border border-crimson-500/40 px-3 py-2 w-full">
+              <div className="text-caption text-vermilion-ink bg-vermilion-soft border border-vermilion-border rounded-sm px-3 py-2 w-full">
                 {lastError}
               </div>
               <div className="text-caption text-fg-muted">
                 对局可能已结束或您未参与此对局。
               </div>
-              <Button variant="primary" size="md" onClick={() => router.push('/rooms')} className="mt-2">
+              <Button variant="cobalt" size="md" onClick={() => router.push('/rooms')} className="mt-2">
                 返回房间大厅
               </Button>
             </>
           ) : (
             <>
-              <Clock className="w-8 h-8 text-teal-400 animate-spin" />
+              <Clock className="w-8 h-8 text-cobalt-ink animate-spin" />
               <div className="text-body-sm text-fg font-medium">
                 正在连接作战终端并同步游戏状态...
               </div>
@@ -1894,7 +1897,7 @@ export default function GameTabletopPage() {
               <button
                 type="button"
                 onClick={() => router.push('/rooms')}
-                className="mt-2 text-caption text-fg-muted hover:text-teal-400 underline cursor-pointer transition-colors"
+                className="mt-2 text-caption text-fg-muted hover:text-cobalt-ink underline cursor-pointer transition-colors"
               >
                 连接超时？点击返回大厅
               </button>
@@ -1907,7 +1910,7 @@ export default function GameTabletopPage() {
 
   return (
     <div
-      className="flex h-dvh w-screen overflow-hidden bg-ink-950 text-fg font-sans relative select-none"
+      className="flex h-dvh w-screen overflow-hidden bg-board bg-board-grid text-fg font-sans relative select-none"
       onClick={() => {
         if (contextMenu) setContextMenu(null);
       }}
@@ -1940,7 +1943,7 @@ export default function GameTabletopPage() {
       {lastError && (
         <div
           role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-toast px-4 py-2 bg-crimson-500 text-fg text-caption font-medium flex items-center gap-2 shadow-overlay border border-fg/20 clip-corner-sm animate-in fade-in slide-in-from-top-2 duration-fast"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-toast px-4 py-2 rounded-panel bg-vermilion text-fg-on-accent text-caption font-medium flex items-center gap-2 shadow-float border border-vermilion-border animate-in fade-in slide-in-from-top-2 duration-fast"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{lastError}</span>
@@ -1951,7 +1954,7 @@ export default function GameTabletopPage() {
       {!socketConnected && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-ink-950/95 border border-crimson-500/80 text-crimson-400 shadow-overlay flex items-center gap-2 text-caption"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-panel bg-elevated/95 border border-vermilion-border text-vermilion-ink shadow-float flex items-center gap-2 text-caption"
         >
           <RefreshCw className="w-4 h-4 animate-spin" />
           <span>与服务器的连接已断开，正在自动重连…</span>
@@ -1960,8 +1963,8 @@ export default function GameTabletopPage() {
 
       {/* 对手掉线提示浮条 */}
       {isOpponentDisconnected && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 bg-ink-950/95 border border-gold-300 text-gold-300 shadow-overlay flex items-center gap-3 clip-corner-sm">
-          <AlertCircle className="w-5 h-5 text-gold-300 flex-shrink-0" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-panel bg-elevated/95 border border-amber-border text-amber-ink shadow-float flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-ink flex-shrink-0" />
           <div>
             <div className="font-semibold text-fg text-body-sm">对手已暂时掉线 / 失去连接</div>
             <div className="text-fg-secondary text-caption mt-0.5">
@@ -1979,8 +1982,8 @@ export default function GameTabletopPage() {
 
       {/* 主对战桌面区域 (100dvh 零滚动布局) */}
       <div className="flex-1 flex flex-col justify-between p-1.5 lg:p-2 overflow-hidden h-dvh min-w-0 relative">
-        {/* ================= 顶部紧凑指挥条 (40px) ================= */}
-        <header className="min-h-10 py-1 flex items-center justify-between gap-2 px-3 bg-ink-900/90 border border-line backdrop-blur-sm z-20 flex-shrink-0 text-caption">
+        {/* ================= 顶部紧凑指挥条 (44px) ================= */}
+        <header className="min-h-11 py-1.5 flex items-center justify-between gap-2 px-3 rounded-panel bg-glass/95 border border-hairline-primary backdrop-blur-md shadow-ceramic z-20 flex-shrink-0 text-caption">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -1991,7 +1994,7 @@ export default function GameTabletopPage() {
                   handleExitGame(false);
                 }
               }}
-              className="py-1 px-2 bg-ink-950 hover:bg-crimson-500/15 text-fg-muted hover:text-crimson-400 transition-colors border border-line hover:border-crimson-500/50 flex items-center gap-1 cursor-pointer shrink-0"
+              className="py-1 px-2.5 rounded-sm bg-surface hover:bg-vermilion-soft text-fg-secondary hover:text-vermilion-ink transition-colors border border-hairline-primary hover:border-vermilion-border flex items-center gap-1 cursor-pointer shrink-0"
               title="投降或返回大厅"
               aria-label="投降或返回大厅"
             >
@@ -2002,9 +2005,9 @@ export default function GameTabletopPage() {
             <div className="flex items-center gap-1.5 font-num tabular-nums shrink-0">
               <span className="text-fg-muted font-sans hidden sm:inline">房间</span>
               <span className="text-fg font-semibold">{gameId.slice(0, 8)}</span>
-              <span className="text-line-strong">/</span>
+              <span className="text-hairline-strong">/</span>
               <span className="text-fg-muted font-sans">T</span>
-              <span className="text-teal-400 font-bold">{gameState.turnNumber}</span>
+              <span className="text-cobalt-ink font-bold">{gameState.turnNumber}</span>
             </div>
           </div>
 
@@ -2028,13 +2031,13 @@ export default function GameTabletopPage() {
                 : '对手行动';
               const phaseBadgeClass = timing?.hasInstantPriority
                 ? timing.timingWindowKind === 'END_PHASE'
-                  ? 'bg-gold-300/20 text-gold-300 border-gold-300/70'
-                  : 'bg-crimson-500/20 text-crimson-400 border-crimson-500/70'
+                  ? 'bg-amber-soft text-amber-ink border-amber-border'
+                  : 'bg-vermilion-soft text-vermilion-ink border-vermilion-border'
                 : isMyTurn || timing?.canDeclareBlock
-                ? 'bg-teal-400/15 text-teal-400 border-teal-400/60'
-                : 'bg-ink-850 text-fg-muted border-line';
+                ? 'bg-cobalt-soft text-cobalt-ink border-cobalt-border'
+                : 'bg-surface-2 text-fg-muted border-hairline-primary';
               return (
-                <span className={`px-2.5 py-0.5 text-hud font-semibold flex items-center gap-1 border shrink-0 ${phaseBadgeClass}`}>
+                <span className={`px-2.5 py-0.5 rounded-full text-hud font-semibold flex items-center gap-1 border whitespace-nowrap shrink-0 ${phaseBadgeClass}`}>
                   <Clock className="w-3 h-3" />
                   <span>{phaseLabel}</span>
                 </span>
@@ -2044,13 +2047,15 @@ export default function GameTabletopPage() {
 
           {/* 右侧工具栏按钮 */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle compact />
+
             <button
               type="button"
               onClick={toggleSound}
-              className={`p-1.5 border transition-colors cursor-pointer ${
+              className={`p-1.5 rounded-sm border transition-colors cursor-pointer ${
                 isMuted
-                  ? 'border-line text-fg-muted bg-ink-950'
-                  : 'border-teal-400/50 text-teal-400 bg-teal-400/10'
+                  ? 'border-hairline-primary text-fg-muted bg-surface hover:border-hairline-strong'
+                  : 'border-cobalt-border text-cobalt-ink bg-cobalt-soft'
               }`}
               title={isMuted ? '取消静音 (快捷键: M)' : '静音 (快捷键: M)'}
               aria-label={isMuted ? '取消静音' : '静音'}
@@ -2062,7 +2067,7 @@ export default function GameTabletopPage() {
             <button
               type="button"
               onClick={() => setIsShortcutsModalOpen(true)}
-              className="p-1.5 border border-line hover:border-teal-400/60 text-fg-secondary hover:text-fg bg-ink-950 transition-colors cursor-pointer"
+              className="p-1.5 rounded-sm border border-hairline-primary hover:border-cobalt-border text-fg-secondary hover:text-cobalt-ink bg-surface transition-colors cursor-pointer"
               title="查看桌面快捷键指南 (快捷键: ?)"
               aria-label="查看桌面快捷键指南"
             >
@@ -2075,10 +2080,10 @@ export default function GameTabletopPage() {
               aria-label="切换手选费用支付"
               aria-pressed={manualCostSelection}
               title="开启后，支付费用时可手动指定明费或暗费"
-              className={`p-1.5 px-2 border transition-colors flex items-center gap-1 text-hud cursor-pointer ${
+              className={`p-1.5 px-2 rounded-sm border transition-colors flex items-center gap-1 text-hud whitespace-nowrap shrink-0 cursor-pointer ${
                 manualCostSelection
-                  ? 'border-gold-300/70 bg-gold-300/15 text-gold-300 font-semibold'
-                  : 'border-line hover:border-gold-300/60 text-fg-secondary hover:text-fg bg-ink-950'
+                  ? 'border-amber-border bg-amber-soft text-amber-ink font-semibold'
+                  : 'border-hairline-primary hover:border-amber-border text-fg-secondary hover:text-fg bg-surface'
               }`}
             >
               <Coins className="w-3.5 h-3.5" />
@@ -2090,18 +2095,18 @@ export default function GameTabletopPage() {
             <button
               type="button"
               onClick={() => setIsRuleGuideModalOpen(true)}
-              className="p-1.5 px-2 border border-line hover:border-gold-300/60 text-fg-secondary hover:text-fg bg-ink-950 transition-colors flex items-center gap-1 text-hud cursor-pointer"
+              className="p-1.5 px-2 rounded-sm border border-hairline-primary hover:border-amber-border text-fg-secondary hover:text-amber-ink bg-surface transition-colors flex items-center gap-1 text-hud whitespace-nowrap shrink-0 cursor-pointer"
               title="官方规则手册 / 新手指南 (快捷键: H)"
               aria-label="打开官方规则手册"
             >
-              <BookOpen className="w-3.5 h-3.5 text-gold-300" />
-              <span className="hidden sm:inline text-gold-300 font-semibold">规则手册 [H]</span>
+              <BookOpen className="w-3.5 h-3.5 text-amber-ink" />
+              <span className="hidden sm:inline text-amber-ink font-semibold">规则手册 [H]</span>
             </button>
 
             <button
               type="button"
               onClick={handleOpenReportIssueModal}
-              className="p-1.5 px-2 border border-line hover:border-crimson-500/60 text-fg-secondary hover:text-crimson-400 bg-ink-950 transition-colors flex items-center gap-1 text-hud cursor-pointer"
+              className="p-1.5 px-2 rounded-sm border border-hairline-primary hover:border-vermilion-border text-fg-secondary hover:text-vermilion-ink bg-surface transition-colors flex items-center gap-1 text-hud whitespace-nowrap shrink-0 cursor-pointer"
               title="报告规则问题并复制公开战局诊断摘要"
               aria-label="报告规则问题"
             >
@@ -2112,10 +2117,10 @@ export default function GameTabletopPage() {
             <button
               type="button"
               onClick={handleToggleHud}
-              className={`p-1.5 px-2 border transition-colors flex items-center gap-1 text-hud cursor-pointer ${
+              className={`p-1.5 px-2 rounded-sm border transition-colors flex items-center gap-1 text-hud whitespace-nowrap shrink-0 cursor-pointer ${
                 isHudOpen
-                  ? 'border-teal-400/60 bg-teal-400/10 text-teal-400'
-                  : 'border-line hover:border-teal-400/60 text-fg-secondary hover:text-fg bg-ink-950'
+                  ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+                  : 'border-hairline-primary hover:border-cobalt-border text-fg-secondary hover:text-fg bg-surface'
               }`}
               title="折叠 / 展开右侧战术终端 HUD (Tab)"
               aria-label={isHudOpen ? '折叠战术终端' : '展开战术终端'}
@@ -2154,9 +2159,9 @@ export default function GameTabletopPage() {
                 handleAttackClick(attackerId);
               }
             }}
-            className={`w-48 sm:w-56 flex-shrink-0 transition-all duration-fast ${
+            className={`w-48 sm:w-56 flex-shrink-0 rounded-panel transition-all duration-fast ${
               isAttackTargeting && selectedAttackerCaps.canAttackPlayer
-                ? 'cursor-crosshair ring-1 ring-crimson-500 shadow-glow-crimson'
+                ? 'cursor-crosshair ring-2 ring-vermilion shadow-float'
                 : ''
             }`}
             title={
@@ -2176,12 +2181,12 @@ export default function GameTabletopPage() {
 
           {/* 对手手牌背面阵列与紧凑信号球 */}
           <div className="flex items-center gap-2.5 min-w-0 flex-1 justify-center">
-            <div className="flex items-center gap-1.5 bg-ink-900/90 px-2.5 py-1 border border-line text-caption shrink-0">
+            <div className="flex items-center gap-1.5 rounded-panel bg-surface/95 px-2.5 py-1 border border-hairline-primary shadow-ceramic text-caption shrink-0">
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(gameState.opponentHandCount, 7) }, (_, i) => (
                   <div
                     key={i}
-                    className="w-3.5 h-5 rounded-card bg-ink-850 border border-line-strong"
+                    className="w-3.5 h-5 rounded-card bg-surface-2 border border-hairline-strong"
                   />
                 ))}
               </div>
@@ -2220,21 +2225,21 @@ export default function GameTabletopPage() {
           <div
             role="region"
             aria-label={timing.windowTitle || '瞬时窗口'}
-            className={`flex items-center justify-between gap-2 px-3 py-1 mx-auto w-full max-w-shell-wide border flex-shrink-0 z-20 text-caption flex-wrap ${
+            className={`flex items-center justify-between gap-2 px-3 py-1.5 mx-auto w-full max-w-shell-wide rounded-panel border shadow-float flex-shrink-0 z-20 text-caption flex-wrap ${
               timing.timingWindowKind === 'END_PHASE'
-                ? 'bg-ink-900/95 border-gold-300/70'
-                : 'bg-ink-900/95 border-crimson-500/70'
+                ? 'bg-elevated/95 border-amber-border'
+                : 'bg-elevated/95 border-vermilion-border'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
               <Zap
                 className={`w-4 h-4 shrink-0 ${
-                  timing.timingWindowKind === 'END_PHASE' ? 'text-gold-300' : 'text-crimson-400'
+                  timing.timingWindowKind === 'END_PHASE' ? 'text-amber-ink' : 'text-vermilion-ink'
                 }`}
               />
               <span
                 className={`font-semibold tracking-wide ${
-                  timing.timingWindowKind === 'END_PHASE' ? 'text-gold-300' : 'text-crimson-400'
+                  timing.timingWindowKind === 'END_PHASE' ? 'text-amber-ink' : 'text-vermilion-ink'
                 }`}
               >
                 {timing.windowTitle}
@@ -2249,7 +2254,7 @@ export default function GameTabletopPage() {
                       key={`bar-inst-${inst.card.instanceId}`}
                       type="button"
                       onClick={() => handleUseInstant(inst.card.instanceId)}
-                      className="px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors"
+                      className="px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                       title={`从${inst.sourceLabel}发动非战术【瞬时】(${inst.costLabel})`}
                     >
                       <Zap className="w-3 h-3 fill-current" />
@@ -2261,13 +2266,13 @@ export default function GameTabletopPage() {
                   <button
                     type="button"
                     onClick={handlePassTiming}
-                    className="px-2.5 py-0.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud cursor-pointer transition-colors"
+                    className="px-2.5 py-0.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud cursor-pointer transition-colors shadow-ceramic"
                   >
                     不使用【瞬时】 [Space]
                   </button>
                 </>
               ) : (
-                <span className="text-hud text-gold-300 flex items-center gap-1">
+                <span className="text-hud text-amber-ink flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{timing.waitingHint}</span>
                 </span>
@@ -2317,7 +2322,7 @@ export default function GameTabletopPage() {
         </div>
 
         {/* ================= 底部 3 栏己方战术控制台 ================= */}
-        <div className="flex-shrink-0 pt-1 border-t border-line max-w-shell-wide mx-auto w-full flex flex-col md:flex-row items-stretch gap-2">
+        <div className="flex-shrink-0 pt-1.5 px-2 pb-1.5 rounded-panel bg-glass/95 backdrop-blur-md border border-hairline-primary shadow-float max-w-shell-wide mx-auto w-full flex flex-col md:flex-row items-stretch gap-2">
           {/* 左栏：我方侵蚀与费用区 */}
           <div className="flex md:flex-col justify-between gap-1.5 md:w-56 shrink-0">
             <div className="flex-1 md:flex-none">
@@ -2577,8 +2582,8 @@ export default function GameTabletopPage() {
 
       {/* 调度完成等待对手提示条 */}
       {gameState.phase === 'MULLIGAN_PHASE' && Boolean(myPlayerState.hasMulliganed) && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 clip-corner-sm bg-ink-950/95 border border-teal-400/70 text-teal-400 text-caption flex items-center gap-3 shadow-overlay">
-          <RefreshCw className="w-4 h-4 animate-spin text-teal-400" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-panel bg-elevated/95 border border-cobalt-border text-cobalt-ink text-caption flex items-center gap-3 shadow-float">
+          <RefreshCw className="w-4 h-4 animate-spin text-cobalt-ink" />
           <span>手牌调度已确认！正在等待对手确认调度，稍后将自动开局...</span>
         </div>
       )}
@@ -2600,8 +2605,8 @@ export default function GameTabletopPage() {
         (activePendingChoice && activePendingChoice.playerId !== resolvedMyUserId) ||
         gameState.opponentPendingChoice
       ) && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 clip-corner-sm bg-ink-950/95 border border-gold-300/80 text-gold-300 text-caption flex items-center gap-2.5 shadow-overlay">
-          <Clock className="w-4 h-4 text-gold-300" />
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-panel bg-elevated/95 border border-amber-border text-amber-ink text-caption flex items-center gap-2.5 shadow-float">
+          <Clock className="w-4 h-4 text-amber-ink" />
           <span>
             {gameState.opponentPendingChoice?.effectType === 'OPPONENT_CONFIRM_REVEAL'
               ? '已公开卡牌！正在等待对手查阅确认，稍后将继续处理...'
@@ -2796,30 +2801,26 @@ export default function GameTabletopPage() {
           role="dialog"
           aria-modal="true"
           aria-label="对局结算"
-          className="fixed inset-0 bg-ink-950/85 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-base"
+          className="fixed inset-0 bg-scrim/45 dark:bg-scrim/70 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-base"
         >
-          <div className="relative max-w-md w-full p-8 clip-corner-md border border-line-strong bg-ink-900 flex flex-col items-center text-center shadow-overlay animate-in zoom-in-95 duration-fast">
+          <div className="relative max-w-md w-full p-8 rounded-dialog overflow-hidden border border-hairline-primary bg-elevated flex flex-col items-center text-center shadow-float animate-in zoom-in-95 duration-fast">
             <div
-              className={`absolute inset-x-0 top-0 h-0.5 ${
-                gameOverResult.winnerId === resolvedMyUserId ? 'bg-gold-300' : 'bg-crimson-500'
+              className={`absolute inset-x-0 top-0 h-1 ${
+                gameOverResult.winnerId === resolvedMyUserId ? 'bg-amber' : 'bg-vermilion'
               }`}
-            />
-            <HudBrackets
-              size="md"
-              color={gameOverResult.winnerId === resolvedMyUserId ? 'teal' : 'crimson'}
             />
 
             <div
-              className={`w-16 h-16 flex items-center justify-center mb-4 border ${
+              className={`w-16 h-16 rounded-panel flex items-center justify-center mb-4 border ${
                 gameOverResult.winnerId === resolvedMyUserId
-                  ? 'bg-gold-300/15 text-gold-300 border-gold-300/60'
-                  : 'bg-crimson-500/15 text-crimson-400 border-crimson-500/60'
+                  ? 'bg-amber-soft text-amber-ink border-amber-border'
+                  : 'bg-vermilion-soft text-vermilion-ink border-vermilion-border'
               }`}
             >
               <Trophy className="w-8 h-8" />
             </div>
 
-            <div className="text-hud font-display uppercase tracking-widest text-fg-muted mb-1">
+            <div className="text-micro font-display uppercase tracking-widest text-fg-muted mb-1">
               {gameOverResult.isDraw
                 ? 'OPERATION DRAW'
                 : gameOverResult.winnerId === resolvedMyUserId
@@ -2840,7 +2841,7 @@ export default function GameTabletopPage() {
             </p>
 
             <Button
-              variant="primary"
+              variant="cobalt"
               size="lg"
               onClick={() => handleExitGame(false)}
               className="w-full"

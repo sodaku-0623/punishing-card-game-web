@@ -6,7 +6,6 @@ import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
 import { findCardByNumberOrId, formatCardType, getAttributeDisplay } from '@/lib/cards-data';
 import { getCardThumbnailUrl, getCardFullImageUrl, handleThumbnailError } from '@/lib/card-image';
 import { formatBonus, formatCardModifiers, formatCardProhibitions, getDisplayStats } from '@/lib/card-stats';
-import { HudBrackets } from '@/components/ui';
 import { CardRulesText } from './CardRulesText';
 
 interface CardHoverTooltipProps {
@@ -119,22 +118,20 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
 
   return (
     <div
-      className="fixed z-50 pointer-events-none select-none w-80 max-w-sm border border-teal-400/70 bg-ink-950/95 backdrop-blur-md shadow-overlay p-3.5 text-caption animate-in fade-in duration-fast flex flex-col gap-2.5"
+      className="fixed z-50 pointer-events-none select-none w-80 max-w-sm rounded-panel border border-cobalt-border bg-elevated/95 backdrop-blur-md shadow-float p-3.5 text-caption animate-in fade-in duration-fast flex flex-col gap-2.5"
       style={tooltipStyle}
     >
-      <HudBrackets size="sm" color="teal" />
-
       {/* 头部：卡名、卡号、费用、属性 */}
-      <div className="flex items-start justify-between gap-2 border-b border-line pb-2">
+      <div className="flex items-start justify-between gap-2 border-b border-hairline-primary pb-2">
         <div className="flex-1 min-w-0">
-          <div className="text-hud font-num text-teal-400 flex items-center gap-1.5 flex-wrap">
+          <div className="text-hud font-num text-cobalt-ink flex items-center gap-1.5 flex-wrap">
             <span>{activeCard.cardNumber || cardDef?.cardNumber}</span>
             <span className="text-fg-disabled">/</span>
             <span className="text-fg-muted font-sans">
               {formatCardType(cardDef?.cardType || CardType.ROLE)}
             </span>
             {isCardApproximatelyImplemented(activeCard.cardNumber || cardDef?.cardNumber, cardDef?.rulesText) && (
-              <span className="px-1 py-px bg-gold-300/15 border border-gold-300/50 text-gold-300 font-sans font-semibold">
+              <span className="px-1.5 py-px rounded-xs bg-amber-soft border border-amber-border text-amber-ink font-sans font-semibold">
                 近似效果
               </span>
             )}
@@ -146,11 +143,11 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
 
         <div className="flex items-center gap-1 flex-shrink-0">
           {attrMeta && (
-            <span className={`px-1.5 py-0.5 border text-hud font-medium ${attrMeta.tagColor}`}>
+            <span className={`px-1.5 py-0.5 rounded-xs border text-hud font-medium ${attrMeta.tagColor}`}>
               {attrMeta.badgeText}
             </span>
           )}
-          <span className="px-2 py-0.5 bg-gold-300/15 border border-gold-300/50 text-gold-300 font-num tabular-nums font-bold text-hud">
+          <span className="px-2 py-0.5 rounded-xs bg-amber-soft border border-amber-border text-amber-ink font-num tabular-nums font-bold text-hud">
             {cardDef?.cost ?? 0}费
           </span>
         </div>
@@ -158,7 +155,7 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
 
       {/* 中部：微型卡图预览与战斗力数据 */}
       <div className="flex items-center gap-3">
-        <div className="w-16 h-22 rounded-card overflow-hidden border border-line-strong bg-ink-900 flex-shrink-0 relative">
+        <div className="w-16 h-22 rounded-card overflow-hidden border border-hairline-primary bg-sunken flex-shrink-0 relative shadow-card-physical">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={cardImgSrc}
@@ -171,12 +168,12 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
 
         <div className="flex-1 flex flex-col justify-center gap-1.5">
           {cardDef?.cardType === CardType.ROLE && (
-            <div className="grid grid-cols-2 gap-1.5 bg-ink-900 p-1.5 border border-line">
+            <div className="grid grid-cols-2 gap-1.5 rounded-sm bg-sunken p-1.5 border border-hairline-subtle">
               <div className="flex flex-col">
                 <span className="text-hud text-fg-muted">攻击力 PP</span>
                 <span
                   className={`text-caption font-num tabular-nums font-bold ${
-                    ppBonus > 0 ? 'text-teal-400' : ppBonus < 0 ? 'text-crimson-400' : 'text-fg'
+                    ppBonus > 0 ? 'text-emerald-ink' : ppBonus < 0 ? 'text-vermilion-ink' : 'text-fg'
                   }`}
                 >
                   {totalPP}
@@ -187,7 +184,7 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
                 <span className="text-hud text-fg-muted">破坏力 DP</span>
                 <span
                   className={`text-caption font-num tabular-nums font-bold ${
-                    dpBonus > 0 ? 'text-gold-300' : dpBonus < 0 ? 'text-crimson-400' : 'text-fg'
+                    dpBonus > 0 ? 'text-amber-ink' : dpBonus < 0 ? 'text-vermilion-ink' : 'text-fg'
                   }`}
                 >
                   {totalDP}
@@ -202,7 +199,7 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
               {displayTraits.map((trait, i) => (
                 <span
                   key={i}
-                  className="px-1.5 py-px bg-ink-850 text-fg-secondary text-hud border border-line"
+                  className="px-1.5 py-px rounded-xs bg-surface-2 text-fg-secondary text-hud border border-hairline-primary"
                 >
                   &lt;{trait}&gt;
                 </span>
@@ -215,7 +212,7 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
               {activeCard.effectiveKeywords.map((kw, i) => (
                 <span
                   key={i}
-                  className="px-1.5 py-px bg-teal-400/15 text-teal-400 text-hud border border-teal-400/40 font-semibold"
+                  className="px-1.5 py-px rounded-xs bg-cobalt-soft text-cobalt-ink text-hud border border-cobalt-border font-semibold"
                 >
                   【{kw}】
                 </span>
@@ -228,7 +225,7 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
               {activeProhibitions.map((label, i) => (
                 <span
                   key={i}
-                  className="px-1.5 py-px bg-crimson-500/15 text-crimson-400 text-hud border border-crimson-500/40 font-semibold"
+                  className="px-1.5 py-px rounded-xs bg-vermilion-soft text-vermilion-ink text-hud border border-vermilion-border font-semibold"
                 >
                   {label}
                 </span>
@@ -240,11 +237,11 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
 
       {/* 生效中的持续效果修改器 (8.9) */}
       {activeModifiers.length > 0 && (
-        <div className="bg-ink-900/90 px-2 py-1.5 border border-teal-400/35 flex flex-wrap gap-1">
+        <div className="rounded-sm bg-cobalt-soft px-2 py-1.5 border border-cobalt-border flex flex-wrap gap-1">
           {activeModifiers.map((tag, i) => (
             <span
               key={i}
-              className="px-1.5 py-px bg-teal-400/10 text-teal-400 text-hud font-num border border-teal-400/30"
+              className="px-1.5 py-px rounded-xs bg-surface text-cobalt-ink text-hud font-num border border-cobalt-border"
             >
               {tag}
             </span>
@@ -253,15 +250,15 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
       )}
 
       {/* 下部：效果规则文本 */}
-      <div className="bg-ink-900 p-2.5 border border-line text-hud max-h-40 overflow-y-auto">
+      <div className="rounded-sm bg-sunken p-2.5 border border-hairline-subtle text-hud max-h-40 overflow-y-auto">
         <CardRulesText text={cardDef?.rulesText} emptyText="通常卡牌，无特殊效果记述" />
       </div>
 
       {/* 底部：状态 */}
-      <div className="flex items-center justify-between text-hud text-fg-muted pt-0.5 border-t border-line">
+      <div className="flex items-center justify-between text-hud text-fg-muted pt-0.5 border-t border-hairline-primary">
         <span className="truncate max-w-44">{cardDef?.flavorText || '战双帕弥什 TCG'}</span>
         {activeCard.isReady !== undefined && (
-          <span className={`font-medium shrink-0 ${activeCard.isReady ? 'text-success' : 'text-gold-300'}`}>
+          <span className={`font-medium shrink-0 ${activeCard.isReady ? 'text-emerald-ink' : 'text-amber-ink'}`}>
             {activeCard.isReady ? '竖直 · READY' : '横置 · REST'}
           </span>
         )}

@@ -47,7 +47,6 @@ import {
   Badge,
   Panel,
   Dialog,
-  HudBrackets,
   HudRule,
 } from '@/components/ui';
 
@@ -169,7 +168,7 @@ export default function CardDetailPage() {
                   return (
                     <span
                       key={pIdx}
-                      className="inline-block px-1.5 py-0.5 mx-0.5 bg-crimson-900/70 text-crimson-400 font-semibold border border-line-crimson text-caption leading-none"
+                      className="inline-block rounded-xs px-1.5 py-0.5 mx-0.5 bg-vermilion-soft text-vermilion-ink font-semibold border border-vermilion-border text-label-sm leading-none"
                     >
                       {part}
                     </span>
@@ -179,7 +178,7 @@ export default function CardDetailPage() {
                   return (
                     <span
                       key={pIdx}
-                      className="inline-block px-1.5 py-0.5 mx-0.5 bg-teal-900/60 text-teal-400 font-semibold border border-line-teal text-caption leading-none"
+                      className="inline-block rounded-xs px-1.5 py-0.5 mx-0.5 bg-cobalt-soft text-cobalt-ink font-semibold border border-cobalt-border text-label-sm leading-none"
                     >
                       {part}
                     </span>
@@ -189,7 +188,7 @@ export default function CardDetailPage() {
                   return (
                     <span
                       key={pIdx}
-                      className="inline-block px-1.5 py-0.5 mx-0.5 bg-gold-900/60 text-gold-300 font-semibold border border-line-gold text-caption leading-none"
+                      className="inline-block rounded-xs px-1.5 py-0.5 mx-0.5 bg-amber-soft text-amber-ink font-semibold border border-amber-border text-label-sm leading-none"
                     >
                       {part}
                     </span>
@@ -199,7 +198,7 @@ export default function CardDetailPage() {
                   return (
                     <span
                       key={pIdx}
-                      className="inline-block px-1.5 py-0.5 mx-0.5 bg-success/15 text-success font-semibold border border-success/50 text-caption leading-none"
+                      className="inline-block rounded-xs px-1.5 py-0.5 mx-0.5 bg-emerald-soft text-emerald-ink font-semibold border border-emerald-border text-label-sm leading-none"
                     >
                       {part}
                     </span>
@@ -216,7 +215,7 @@ export default function CardDetailPage() {
                   return (
                     <span
                       key={pIdx}
-                      className="inline-block px-1.5 py-0.5 mx-0.5 bg-ink-700 text-gold-300 font-num text-caption font-semibold leading-none"
+                      className="inline-block rounded-xs px-1.5 py-0.5 mx-0.5 bg-amber-soft border border-amber-border text-amber-ink font-mono text-label-sm font-semibold leading-none"
                     >
                       {part}
                     </span>
@@ -224,7 +223,7 @@ export default function CardDetailPage() {
                 }
                 if (part.startsWith('<') && part.endsWith('>')) {
                   return (
-                    <span key={pIdx} className="text-steel-300 underline underline-offset-2">
+                    <span key={pIdx} className="text-cobalt-ink underline underline-offset-2">
                       {part}
                     </span>
                   );
@@ -241,18 +240,18 @@ export default function CardDetailPage() {
   return (
     <AppShell className="space-y-6">
       {/* 顶部面包屑与前后切换 */}
-      <header className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pgr-enter">
-        <div className="flex flex-wrap items-center gap-2 text-caption text-fg-muted">
+      <header className="border-b border-hairline-subtle pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2 text-label-sm text-fg-muted">
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1 hover:text-fg transition-colors"
+            className="inline-flex items-center gap-1 text-fg-secondary hover:text-cobalt-ink transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>返回卡牌图鉴</span>
           </Link>
           <span>/</span>
-          <span className="font-num text-crimson-400 font-semibold">{card.cardNumber}</span>
-          <span className="text-fg-secondary">{card.name}</span>
+          <span className="font-mono text-cobalt-ink font-semibold">{card.cardNumber}</span>
+          <span className="text-fg font-medium">{card.name}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -262,7 +261,7 @@ export default function CardDetailPage() {
                 returnQuery: effectiveReturnQuery,
               })}
             >
-              <Button variant="secondary" size="sm" className="font-num">
+              <Button variant="secondary" size="sm" className="font-mono">
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>{prevCard.cardNumber}</span>
               </Button>
@@ -274,7 +273,7 @@ export default function CardDetailPage() {
                 returnQuery: effectiveReturnQuery,
               })}
             >
-              <Button variant="secondary" size="sm" className="font-num">
+              <Button variant="secondary" size="sm" className="font-mono">
                 <span>{nextCard.cardNumber}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Button>
@@ -285,46 +284,46 @@ export default function CardDetailPage() {
 
       {/* 主检视区 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* 左侧深钢蓝卡面典藏展台 */}
-        <section className="lg:col-span-5 flex flex-col items-center pgr-enter">
-          <div className="group relative w-full max-w-sm p-3.5 border border-line bg-steel-grid shadow-inset-top">
-            <HudBrackets color="steel" interactive />
+        {/* 左侧粘性博物馆白瓷展台 */}
+        <section className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center">
+          <div className="group relative w-full max-w-sm p-4 rounded-dialog border border-hairline-primary bg-vitrine-grid shadow-ceramic">
+            <div className="p-2 rounded-panel bg-surface border border-hairline-primary shadow-float">
+              <div className="relative aspect-card w-full overflow-hidden rounded-sm bg-sunken">
+                <img
+                  key={activeImage}
+                  src={activeImage}
+                  alt={card.name}
+                  className="w-full h-full object-cover transition-transform duration-slow ease-enter group-hover:scale-105"
+                  onError={(e) => handleFullImageError(e, card.cardNumber)}
+                />
 
-            <div className="relative aspect-card w-full overflow-hidden rounded-card border border-line-strong bg-ink-950 shadow-card-lift">
-              <img
-                key={activeImage}
-                src={activeImage}
-                alt={card.name}
-                className="w-full h-full object-cover transition-transform duration-slow ease-enter group-hover:scale-105"
-                onError={(e) => handleFullImageError(e, card.cardNumber)}
-              />
+                <button
+                  type="button"
+                  onClick={() => setIsZoomOpen(true)}
+                  aria-label="全屏检视卡牌原图"
+                  title="全屏检视卡牌原图"
+                  className="absolute top-2.5 right-2.5 h-8 w-8 rounded-full bg-surface/92 backdrop-blur-md border border-hairline-primary text-fg shadow-xs inline-flex items-center justify-center opacity-85 group-hover:opacity-100 hover:border-cobalt transition-all cursor-pointer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setIsZoomOpen(true)}
-                aria-label="全屏检视卡牌原图"
-                title="全屏检视卡牌原图"
-                className="absolute top-2.5 right-2.5 h-9 w-9 bg-ink-950/85 backdrop-blur-md border border-line-strong text-fg inline-flex items-center justify-center opacity-85 group-hover:opacity-100 hover:border-fg transition-all cursor-pointer"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-
-              {variants.length > 1 && (
-                <div className="absolute top-2.5 left-2.5">
-                  <Badge variant="gold">
-                    <Sparkles className="w-3 h-3" />
-                    <span>{variants[selectedVariantIndex]?.badge || '异画版本'}</span>
-                  </Badge>
-                </div>
-              )}
+                {variants.length > 1 && (
+                  <div className="absolute top-2.5 left-2.5">
+                    <Badge variant="amber">
+                      <Sparkles className="w-3 h-3" />
+                      <span>{variants[selectedVariantIndex]?.badge || '异画版本'}</span>
+                    </Badge>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {/* 异画形态切换 */}
           {variants.length > 1 && (
             <div className="mt-4 w-full max-w-sm space-y-2">
-              <div className="font-display text-hud uppercase text-fg-muted flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-gold-300" />
+              <div className="font-mono text-eyebrow uppercase text-fg-muted flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-ink" />
                 <span>卡面形态切换 · VARIANTS</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -333,10 +332,10 @@ export default function CardDetailPage() {
                     key={v.name}
                     type="button"
                     onClick={() => setSelectedVariantIndex(i)}
-                    className={`h-8 px-2 border border-l-2 text-caption font-medium truncate transition-colors cursor-pointer ${
+                    className={`h-8 px-2 rounded-sm border text-label-sm font-medium truncate transition-colors cursor-pointer ${
                       selectedVariantIndex === i
-                        ? 'border-line-gold border-l-gold-300 bg-gold-900/50 text-fg'
-                        : 'border-line border-l-transparent bg-ink-900 text-fg-muted hover:text-fg hover:border-line-strong'
+                        ? 'border-amber-border bg-amber-soft text-amber-ink font-semibold shadow-xs'
+                        : 'border-hairline-primary bg-surface text-fg-secondary hover:text-fg hover:border-hairline-strong'
                     }`}
                   >
                     {v.name}
@@ -347,9 +346,9 @@ export default function CardDetailPage() {
           )}
 
           {/* 快捷操作 */}
-          <div className="mt-4 w-full max-w-sm grid grid-cols-2 gap-2">
+          <div className="mt-4 w-full max-w-sm grid grid-cols-2 gap-2.5">
             <Button variant="secondary" size="md" onClick={copyCardCode}>
-              {copied ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
+              {copied ? <Check className="w-4 h-4 text-emerald" /> : <Copy className="w-4 h-4" />}
               <span>{copied ? '已复制卡号' : '复制卡号'}</span>
             </Button>
             <Link href="/decks" className="w-full">
@@ -362,104 +361,102 @@ export default function CardDetailPage() {
         </section>
 
         {/* 右侧档案数据与规则文本 */}
-        <section className="lg:col-span-7 space-y-5 pgr-enter pgr-delay-1">
-          <div className="border-b border-line pb-5 space-y-3">
+        <section className="lg:col-span-7 space-y-5">
+          <div className="border-b border-hairline-subtle pb-5 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="crimson" className="font-num">
+              <Badge variant="cobalt" className="font-mono">
                 {card.cardNumber}
               </Badge>
               <span
-                className={`inline-flex items-center h-5 px-2 text-caption font-medium border ${attrBadge.color}`}
+                className={`inline-flex items-center h-6 px-2.5 rounded-full text-label-sm font-medium border ${attrBadge.color}`}
               >
                 {attrBadge.badgeText}
               </span>
-              <Badge variant="steel">
+              <Badge variant="neutral">
                 {formatCardType(card.cardType, card.isInstant)}
               </Badge>
-              {card.isInstant && <Badge variant="gold">瞬时 INSTANT</Badge>}
+              {card.isInstant && <Badge variant="amber">瞬时 INSTANT</Badge>}
               {card.signalOrb && (
                 <Badge variant="neutral">{card.signalOrb} 信号球</Badge>
               )}
               {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) ? (
-                <Badge variant="gold">近似效果 · 待逐卡精确转换</Badge>
+                <Badge variant="amber">近似效果</Badge>
               ) : (
-                <Badge variant="teal">精确规则实现</Badge>
+                <Badge variant="emerald" dot>精确规则实现</Badge>
               )}
             </div>
 
-            <h1 className="text-display font-bold text-fg tracking-tight">{card.name}</h1>
+            <h1 className="font-display text-display-xl font-bold text-fg tracking-tight">{card.name}</h1>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-label-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-fg-muted">特征词条：</span>
                 {card.traits.map((trait) => (
-                  <span
+                  <Link
                     key={trait}
-                    className="px-2 py-0.5 border border-line bg-ink-900 text-fg-secondary"
+                    href={`/cards?q=${encodeURIComponent(trait)}`}
+                    className="px-2.5 py-0.5 rounded-full border border-hairline-primary bg-surface-2 text-fg-secondary hover:border-cobalt-border hover:text-cobalt-ink transition-colors"
                   >
                     &lt;{trait}&gt;
-                  </span>
+                  </Link>
                 ))}
               </div>
               <span className="text-fg-muted">
-                收录系列：<strong className="text-steel-300 font-medium">{packageName}</strong>
+                收录系列：<strong className="text-fg font-semibold">{packageName}</strong>
               </span>
             </div>
           </div>
 
-          {/* 3 列纯数值大卡（移出截断的卡包格） */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="border border-line bg-ink-850 p-3.5 shadow-inset-top">
-              <div className="font-display text-hud uppercase text-fg-muted">COST 费用</div>
-              <div className="font-num tabular-nums text-stat md:text-display font-bold text-gold-300 mt-1">
+          {/* 3 列纯数值大卡 */}
+          <div className="grid grid-cols-3 gap-3.5">
+            <div className="rounded-panel border border-hairline-primary bg-surface p-4 shadow-ceramic">
+              <div className="font-mono text-eyebrow uppercase text-fg-muted">COST 费用</div>
+              <div className="font-mono tabular-nums text-stat md:text-display font-bold text-amber-ink mt-1">
                 {card.cost}
               </div>
             </div>
 
-            <div className="border border-line bg-ink-850 p-3.5 shadow-inset-top">
-              <div className="font-display text-hud uppercase text-fg-muted">BASE PP</div>
-              <div className="font-num tabular-nums text-stat md:text-display font-bold text-fg mt-1">
+            <div className="rounded-panel border border-hairline-primary bg-surface p-4 shadow-ceramic">
+              <div className="font-mono text-eyebrow uppercase text-fg-muted">BASE PP</div>
+              <div className="font-mono tabular-nums text-stat md:text-display font-bold text-fg mt-1">
                 {card.basePP !== undefined ? card.basePP : '—'}
               </div>
             </div>
 
-            <div className="border border-line bg-ink-850 p-3.5 shadow-inset-top">
-              <div className="font-display text-hud uppercase text-fg-muted">BASE DP</div>
-              <div className="font-num tabular-nums text-stat md:text-display font-bold text-crimson-400 mt-1">
+            <div className="rounded-panel border border-hairline-primary bg-surface p-4 shadow-ceramic">
+              <div className="font-mono text-eyebrow uppercase text-fg-muted">BASE DP</div>
+              <div className="font-mono tabular-nums text-stat md:text-display font-bold text-vermilion-ink mt-1">
                 {card.baseDP !== undefined ? card.baseDP : '—'}
               </div>
             </div>
           </div>
 
-          {/* 规则效果文本 */}
           <Panel
+            accentTop="cobalt"
             title="官方规则效果文本"
-            subtitle="RULES SPECIFICATIONS"
-            headerRight={<BookOpen className="w-4 h-4 text-fg-muted" />}
+            eyebrow="RULES SPECIFICATIONS"
+            headerRight={<BookOpen className="w-4 h-4 text-cobalt-ink" />}
           >
             {renderRulesText(card.rulesText)}
           </Panel>
 
-          {/* 风味文本 */}
           {card.flavorText && (
-            <blockquote className="border-l-2 border-steel-500 bg-ink-900 px-4 py-3 text-body-sm italic text-fg-muted">
+            <blockquote className="rounded-r-md border-l-2 border-cobalt bg-surface-2 px-4 py-3 text-body-sm italic text-fg-secondary">
               “{card.flavorText}”
             </blockquote>
           )}
 
-          {/* 5.1 构筑上限提示 */}
-          <div className="border border-line bg-ink-900/70 p-4 flex items-start gap-3 text-caption text-fg-secondary">
-            <Info className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+          <div className="rounded-panel border border-hairline-subtle bg-surface-2 p-4 flex items-start gap-3 text-label-sm text-fg-secondary">
+            <Info className="w-4 h-4 text-cobalt-ink shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div className="font-semibold text-fg">《综合规则》5.1 同名卡牌投入限制</div>
               <p>
-                本卡牌在 50 张标准卡组中最多投入 <strong className="font-num text-fg">4</strong> 张；
+                本卡牌在 50 张标准卡组中最多投入 <strong className="font-mono text-fg">4</strong> 张；
                 与其他不同卡号但完全同名（《{card.name}》）的卡牌合计亦不得超过 4 张。
               </p>
             </div>
           </div>
 
-          {/* 关联形态 */}
           {relatedCards.length > 0 && (
             <div className="space-y-3 pt-2">
               <HudRule code={`RELATED FORMS // ${String(relatedCards.length).padStart(2, '0')}`} />
@@ -470,13 +467,9 @@ export default function CardDetailPage() {
                     href={buildCardDetailUrl(rc.cardNumber, {
                       returnQuery: effectiveReturnQuery,
                     })}
-                    className="group relative p-2 border border-line bg-ink-850 hover:border-line-strong hover:bg-ink-800 transition-colors flex items-center gap-2.5"
+                    className="group relative p-2.5 rounded-panel border border-hairline-primary bg-surface shadow-xs hover:border-cobalt-border hover:shadow-ceramic transition-all flex items-center gap-2.5"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-0 bottom-0 w-0.5 bg-crimson-500 scale-y-0 origin-top transition-transform duration-fast group-hover:scale-y-100"
-                    />
-                    <div className="w-10 aspect-card rounded-card overflow-hidden bg-ink-950 shrink-0 border border-line">
+                    <div className="w-10 aspect-card rounded-xs overflow-hidden bg-sunken shrink-0 border border-hairline-subtle">
                       <img
                         src={getCardThumbnailUrl(rc.imageUrl, rc.cardNumber)}
                         alt={rc.name}
@@ -488,13 +481,13 @@ export default function CardDetailPage() {
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-num text-hud text-crimson-400 font-semibold">
+                      <div className="font-mono text-micro text-cobalt-ink font-semibold">
                         {rc.cardNumber}
                       </div>
-                      <div className="text-caption font-semibold text-fg truncate">
+                      <div className="text-label-sm font-semibold text-fg truncate">
                         {rc.name}
                       </div>
-                      <div className="font-num text-hud text-fg-muted mt-0.5">
+                      <div className="font-mono text-micro text-fg-muted mt-0.5">
                         {rc.cost}费 · {rc.basePP ? `${rc.basePP}PP` : formatCardType(rc.cardType, rc.isInstant)}
                       </div>
                     </div>
@@ -520,7 +513,7 @@ export default function CardDetailPage() {
             key={activeImage}
             src={activeImage}
             alt={card.name}
-            className="w-full max-w-md aspect-card object-contain rounded-card border border-line-strong bg-ink-950"
+            className="w-full max-w-md aspect-card object-contain rounded-panel border border-hairline-primary bg-sunken"
             onError={(e) => handleFullImageError(e, card.cardNumber)}
           />
         </div>

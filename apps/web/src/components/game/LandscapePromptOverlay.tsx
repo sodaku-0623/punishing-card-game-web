@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { Button, HudBrackets } from '@/components/ui';
+import { Button } from '@/components/ui';
 
 /**
  * 移动端竖屏游玩横屏提示浮层 (docs/design/design-spec.md §9)
@@ -17,15 +17,15 @@ export const LandscapePromptOverlay: React.FC = () => {
     <div
       role="status"
       aria-label="横屏游玩建议"
-      className="fixed inset-0 z-banner hidden portrait:flex md:hidden items-center justify-center p-6 bg-ink-950/90 backdrop-blur-md"
+      className="fixed inset-0 z-banner hidden portrait:flex md:hidden items-center justify-center p-6 bg-scrim/55 dark:bg-scrim/75 backdrop-blur-md"
     >
-      <div className="relative max-w-sm w-full p-6 bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col items-center text-center gap-4">
-        <HudBrackets size="sm" color="teal" />
-        <div className="w-12 h-12 border border-gold-300/60 bg-gold-300/10 flex items-center justify-center text-gold-300">
+      <div className="relative max-w-sm w-full p-6 rounded-dialog bg-elevated border border-hairline-primary shadow-float flex flex-col items-center text-center gap-4 overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-cobalt" />
+        <div className="w-12 h-12 rounded-panel border border-amber-border bg-amber-soft flex items-center justify-center text-amber-ink">
           <RotateCw className="w-6 h-6" />
         </div>
         <div className="space-y-1.5">
-          <div className="font-display text-hud uppercase tracking-widest text-teal-400">
+          <div className="font-display text-micro uppercase tracking-widest text-cobalt-ink">
             ORIENTATION ADVISORY
           </div>
           <h2 className="text-title-sm font-semibold text-fg">建议横屏进行对局</h2>

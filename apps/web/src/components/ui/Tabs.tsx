@@ -13,34 +13,35 @@ export interface TabsProps<T extends string = string> {
   items: TabItem<T>[];
   value: T;
   onChange: (value: T) => void;
-  variant?: 'line' | 'pill';
+  variant?: 'line' | 'underline' | 'pill' | 'segmented';
   className?: string;
 }
 
 /**
- * 官网新闻区风格标签页 (docs/design/design-spec.md 5.5)
- * line: 当前项白字 + 下方 24px 宽红色短线 + 左上角红色序号 (01)
- * pill: 紧凑直角分段切换器
+ * 巴比伦尼亚 V2.0 双形态标签导航
+ * underline/line: 瑞士细底线 + 钴蓝指示线
+ * segmented/pill: 凹槽圆角胶囊轨 + 浮起白瓷/碳灰激活态
  */
 export function Tabs<T extends string = string>({
   items,
   value,
   onChange,
-  variant = 'line',
+  variant = 'underline',
   className,
 }: TabsProps<T>) {
-  if (variant === 'pill') {
+  const isSegmented = variant === 'pill' || variant === 'segmented';
+
+  if (isSegmented) {
     return (
       <div
         role="tablist"
         className={cn(
-          'inline-flex flex-wrap items-center border border-line bg-ink-900 p-0.5 gap-0.5',
+          'inline-flex flex-wrap items-center gap-0.5 rounded-full bg-sunken border border-hairline-subtle p-0.5 shadow-inset-well',
           className,
         )}
       >
-        {items.map((item, idx) => {
+        {items.map((item) => {
           const active = item.id === value;
-          const indexLabel = String(idx + 1).padStart(2, '0');
           return (
             <button
               key={item.id}
@@ -49,27 +50,18 @@ export function Tabs<T extends string = string>({
               aria-selected={active}
               onClick={() => onChange(item.id)}
               className={cn(
-                'relative inline-flex items-center gap-1.5 h-8 px-2.5 text-caption font-medium whitespace-nowrap shrink-0 transition-colors duration-fast cursor-pointer',
+                'relative inline-flex items-center gap-1.5 rounded-full h-7 px-3 text-label-sm font-medium whitespace-nowrap shrink-0 transition-all duration-fast cursor-pointer',
                 active
-                  ? 'bg-ink-750 text-fg border-b-2 border-b-crimson-500'
-                  : 'text-fg-muted hover:text-fg hover:bg-ink-850',
+                  ? 'bg-surface text-fg border border-hairline-subtle shadow-ceramic'
+                  : 'text-fg-muted hover:text-fg',
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'font-num text-hud tabular-nums',
-                  active ? 'text-crimson-400' : 'text-fg-disabled',
-                )}
-              >
-                {indexLabel}
-              </span>
               <span>{item.label}</span>
               {typeof item.count === 'number' && (
                 <span
                   className={cn(
-                    'font-num tabular-nums text-hud px-1 py-0.5',
-                    active ? 'bg-crimson-500/20 text-fg' : 'text-fg-muted',
+                    'font-mono tabular-nums text-micro px-1.5 py-0.5 rounded-full',
+                    active ? 'bg-cobalt-soft text-cobalt-ink' : 'text-fg-muted',
                   )}
                 >
                   {item.count}
@@ -86,7 +78,7 @@ export function Tabs<T extends string = string>({
     <div
       role="tablist"
       className={cn(
-        'flex flex-wrap items-end gap-6 border-b border-line',
+        'flex flex-wrap items-end gap-6 border-b border-hairline-subtle',
         className,
       )}
     >
@@ -102,32 +94,37 @@ export function Tabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              'group relative pb-3 pt-2 text-left transition-colors duration-base ease-enter cursor-pointer',
-              active ? 'text-fg' : 'text-fg-muted hover:text-fg-secondary',
+              'group relative pb-3 pt-1.5 text-left whitespace-nowrap shrink-0 transition-colors duration-fast cursor-pointer',
+              active ? 'text-fg font-semibold' : 'text-fg-muted hover:text-fg',
             )}
           >
             <div className="flex items-baseline gap-1.5">
               <span
                 aria-hidden="true"
                 className={cn(
-                  'font-num text-hud tabular-nums transition-colors duration-fast',
-                  active ? 'text-crimson-400 font-semibold' : 'text-fg-disabled group-hover:text-fg-muted',
+                  'font-mono text-micro tabular-nums transition-colors duration-fast',
+                  active ? 'text-cobalt-ink font-semibold' : 'text-fg-subtle group-hover:text-fg-muted',
                 )}
               >
                 {indexLabel}
               </span>
-              <span className="text-body font-medium">{item.label}</span>
+              <span className="text-body-md">{item.label}</span>
               {typeof item.count === 'number' && (
-                <span className="font-num tabular-nums text-caption text-fg-muted">
-                  ({item.count})
+                <span
+                  className={cn(
+                    'font-mono tabular-nums text-micro px-1.5 py-0.5 rounded-full',
+                    active ? 'bg-cobalt-soft text-cobalt-ink' : 'bg-sunken text-fg-muted',
+                  )}
+                >
+                  {item.count}
                 </span>
               )}
             </div>
             <span
               aria-hidden="true"
               className={cn(
-                'absolute bottom-0 left-0 h-0.5 bg-crimson-500 transition-all duration-base ease-enter',
-                active ? 'w-6 opacity-100' : 'w-0 opacity-0 group-hover:w-3 group-hover:opacity-50',
+                'absolute inset-x-0 -bottom-px h-0.5 bg-cobalt transition-all duration-base ease-enter',
+                active ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-0 group-hover:opacity-40 group-hover:scale-x-50',
               )}
             />
           </button>

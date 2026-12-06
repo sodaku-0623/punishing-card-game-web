@@ -172,7 +172,7 @@ export interface GuideCardExampleStripProps {
  */
 export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleStripProps) {
   return (
-    <div className="pt-2 border-t border-line">
+    <div className="pt-3 border-t border-hairline-subtle">
       <div className="flex flex-wrap justify-center gap-6 pt-2">
         {examples.map((item) => (
           <button
@@ -191,7 +191,7 @@ export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleS
             aria-label={`放大查看${item.roleLabel} ${item.name} (${item.cardNumber})`}
             className="group flex flex-col items-center gap-2 text-center cursor-pointer focus:outline-none"
           >
-            <div className="relative w-36 aspect-[7/10] bg-ink-950 border border-line rounded-card overflow-hidden transition-colors duration-fast group-hover:border-line-strong">
+            <div className="relative w-36 aspect-card bg-sunken border border-hairline-primary rounded-card shadow-ceramic overflow-hidden transition-all duration-fast group-hover:border-cobalt-border group-hover:-translate-y-0.5">
               <img
                 src={getCardThumbnailUrl(undefined, item.cardNumber)}
                 alt={`${item.roleLabel}：${item.name}`}
@@ -202,16 +202,16 @@ export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleS
               />
               <span
                 aria-hidden="true"
-                className="absolute bottom-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center bg-ink-950/85 border border-line text-fg-secondary group-hover:text-fg group-hover:border-crimson-500 transition-colors"
+                className="absolute bottom-1.5 right-1.5 h-6 w-6 rounded-full inline-flex items-center justify-center bg-surface/92 border border-hairline-primary text-fg-secondary shadow-xs group-hover:text-cobalt-ink group-hover:border-cobalt-border transition-colors"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </span>
             </div>
             <div className="flex flex-col items-center gap-1">
               <Badge variant={item.badgeVariant ?? 'neutral'}>{item.roleLabel}</Badge>
-              <div className="text-caption text-fg-secondary group-hover:text-fg transition-colors">
-                <span>{item.name}</span>
-                <span className="font-num text-fg-muted ml-1.5">{item.cardNumber}</span>
+              <div className="text-label-sm text-fg-secondary group-hover:text-fg transition-colors">
+                <span className="font-medium">{item.name}</span>
+                <span className="font-mono text-fg-muted ml-1.5">{item.cardNumber}</span>
               </div>
             </div>
           </button>
@@ -231,7 +231,7 @@ export interface GuideDiagramFigureProps {
  */
 export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigureProps) {
   return (
-    <figure className="bg-ink-950 border border-line p-4 flex flex-col items-center gap-3">
+    <figure className="rounded-panel bg-surface-2 border border-hairline-primary p-4 flex flex-col items-center gap-3 shadow-xs">
       <button
         type="button"
         onClick={() =>
@@ -250,18 +250,18 @@ export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigurePro
           src={diagram.src}
           alt={diagram.alt}
           referrerPolicy="no-referrer"
-          className={`${diagram.maxHeightClass ?? 'max-h-96'} w-auto max-w-full object-contain border border-line transition-colors duration-fast group-hover:border-line-strong`}
+          className={`${diagram.maxHeightClass ?? 'max-h-96'} w-auto max-w-full object-contain rounded-sm border border-hairline-primary transition-colors duration-fast group-hover:border-cobalt-border`}
           onError={(e) => handleFallbackImageError(e, diagram.fallbackSrc)}
         />
         <span
           aria-hidden="true"
-          className="absolute top-2 right-2 px-2 py-1 bg-ink-950/85 border border-line text-fg-secondary text-caption inline-flex items-center gap-1 group-hover:text-fg group-hover:border-crimson-500 transition-colors"
+          className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-surface/92 border border-hairline-primary text-fg-secondary text-label-sm shadow-xs inline-flex items-center gap-1 group-hover:text-cobalt-ink group-hover:border-cobalt-border transition-colors"
         >
           <ZoomIn className="w-3.5 h-3.5" />
           <span>放大</span>
         </span>
       </button>
-      <figcaption className="text-caption text-fg-muted text-center">
+      <figcaption className="text-label-sm text-fg-muted text-center">
         {diagram.caption}
       </figcaption>
     </figure>
@@ -297,7 +297,7 @@ export function GuideImagePreviewDialog({ media, onClose }: GuideImagePreviewDia
       }
     >
       {media && (
-        <div className="flex items-center justify-center bg-ink-950 border border-line p-3">
+        <div className="flex items-center justify-center rounded-panel bg-sunken border border-hairline-primary p-3">
           <img
             key={media.src}
             src={media.src}

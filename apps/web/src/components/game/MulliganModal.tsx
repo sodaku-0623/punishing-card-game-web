@@ -13,7 +13,7 @@ import {
 import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
 import { getCardThumbnailUrl, getCardFullImageUrl, handleThumbnailError } from '@/lib/card-image';
 import { sfx } from '@/lib/audio';
-import { Button, HudBrackets } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { CardRulesText } from './CardRulesText';
 
 interface MulliganModalProps {
@@ -108,15 +108,15 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
       role="dialog"
       aria-modal="true"
       aria-label="开局手牌调度"
-      className="fixed inset-0 z-50 bg-ink-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-fast"
+      className="fixed inset-0 z-50 bg-scrim/45 dark:bg-scrim/70 backdrop-blur-md flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-fast"
     >
-      <div className="relative w-full max-w-4xl bg-ink-900 border border-line-strong clip-corner-md shadow-overlay flex flex-col overflow-hidden text-fg max-h-screen animate-in zoom-in-95 duration-fast">
-        <div className="h-0.5 w-full bg-crimson-500 shrink-0" />
+      <div className="relative w-full max-w-4xl bg-elevated border border-hairline-primary rounded-dialog shadow-float flex flex-col overflow-hidden text-fg max-h-screen animate-in zoom-in-95 duration-fast">
+        <div className="h-0.5 w-full bg-cobalt shrink-0" />
 
         {/* 顶部标题栏 */}
-        <div className="px-5 py-4 border-b border-line bg-ink-950/90 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-hairline-primary bg-surface flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-teal-400/10 border border-teal-400/50 flex items-center justify-center text-teal-400 shrink-0">
+            <div className="w-10 h-10 rounded-panel bg-cobalt-soft border border-cobalt-border flex items-center justify-center text-cobalt-ink shrink-0">
               <RefreshCw className="w-5 h-5" />
             </div>
             <div>
@@ -124,10 +124,10 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
                 <h2 className="text-title-sm font-bold text-fg tracking-tight">
                   开局手牌调度
                 </h2>
-                <span className="text-hud font-display uppercase tracking-widest text-fg-muted">
+                <span className="text-micro font-display uppercase tracking-widest text-fg-muted">
                   MULLIGAN
                 </span>
-                <span className="text-hud px-2 py-0.5 bg-teal-400/10 text-teal-400 border border-teal-400/40 font-num">
+                <span className="text-hud px-2 py-0.5 rounded-full bg-cobalt-soft text-cobalt-ink border border-cobalt-border font-num font-semibold">
                   规则 5.2.1.e
                 </span>
               </div>
@@ -138,15 +138,15 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
           </div>
 
           {/* 对手状态提示 */}
-          <div className="flex items-center gap-2 bg-ink-900 px-3 py-1.5 border border-line text-caption">
+          <div className="flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 border border-hairline-primary text-caption">
             <Clock className="w-3.5 h-3.5 text-fg-muted" />
             <span className="text-fg-muted">对手状态</span>
             {isOpponentReady ? (
-              <span className="text-success font-semibold flex items-center gap-1">
+              <span className="text-emerald-ink font-semibold flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> 已完成调度
               </span>
             ) : (
-              <span className="text-gold-300 font-semibold">
+              <span className="text-amber-ink font-semibold">
                 调度确认中...
               </span>
             )}
@@ -154,20 +154,20 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
         </div>
 
         {/* 卡牌选择展示区 */}
-        <div className="p-4 md:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
+        <div className="p-4 md:p-6 overflow-y-auto flex-1 flex flex-col gap-4 bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-secondary pb-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-fg">点击选择要放回牌组底的手牌：</span>
               <span className="font-num tabular-nums text-fg-muted">
-                [ 放回 <strong className="text-gold-300">{replaceCount}</strong> 张 / 保留{' '}
-                <strong className="text-success">{keepCount}</strong> 张 ]
+                [ 放回 <strong className="text-amber-ink">{replaceCount}</strong> 张 / 保留{' '}
+                <strong className="text-emerald-ink">{keepCount}</strong> 张 ]
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-2 px-2 py-1 border border-line bg-ink-950 text-hud font-num text-fg-secondary">
-                <span>低费(0~2): <strong className="text-teal-400">{costStats.low}</strong></span>
-                <span>中费(3~4): <strong className="text-gold-300">{costStats.mid}</strong></span>
-                <span>高费(5+): <strong className="text-crimson-400">{costStats.high}</strong></span>
+              <span className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-hairline-primary bg-sunken text-hud font-num text-fg-secondary">
+                <span>低费(0~2): <strong className="text-cobalt-ink">{costStats.low}</strong></span>
+                <span>中费(3~4): <strong className="text-amber-ink">{costStats.mid}</strong></span>
+                <span>高费(5+): <strong className="text-vermilion-ink">{costStats.high}</strong></span>
               </span>
               <Button variant="secondary" size="sm" onClick={selectAll}>
                 全选
@@ -192,36 +192,35 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
                   onClick={() => toggleCard(card.instanceId)}
                   onMouseEnter={() => setHoveredCard(card)}
                   onMouseLeave={() => setHoveredCard(null)}
-                  className={`group relative w-full max-w-48 aspect-card rounded-card overflow-hidden cursor-pointer transition-all duration-fast select-none border-2 ${
+                  className={`group relative w-full max-w-48 aspect-card rounded-card overflow-hidden cursor-pointer transition-all duration-fast select-none border-2 shadow-card-physical bg-surface ${
                     isSelected
-                      ? 'border-gold-300 ring-2 ring-gold-300/40 -translate-y-1'
-                      : 'border-line-strong hover:border-teal-400/80 hover:-translate-y-0.5'
+                      ? 'border-amber ring-2 ring-amber/40 -translate-y-1 shadow-float'
+                      : 'border-hairline-primary hover:border-cobalt hover:-translate-y-0.5'
                   }`}
                 >
-                  <HudBrackets size="sm" color={isSelected ? 'crimson' : 'steel'} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={thumbImg}
                     onError={(e) => handleThumbnailError(e, fullImg)}
                     alt={cardDef?.name || card.cardNumber}
                     className={`w-full h-full object-cover transition-all duration-fast ${
-                      isSelected ? 'brightness-50' : 'brightness-100'
+                      isSelected ? 'opacity-45' : 'opacity-100'
                     }`}
                     loading="eager"
                   />
 
                   {/* 状态徽章 */}
                   <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-                    <span className="text-hud px-1.5 py-0.5 bg-ink-950/90 border border-line text-fg-secondary font-num">
+                    <span className="text-hud px-1.5 py-0.5 rounded-xs bg-elevated/95 border border-hairline-primary text-fg font-num shadow-ceramic">
                       {card.cardNumber}
                     </span>
                     {isSelected ? (
-                      <span className="px-2 py-0.5 bg-gold-300 text-ink-950 text-hud font-semibold flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full bg-amber text-fg-on-amber text-hud font-semibold flex items-center gap-1 shadow-ceramic">
                         <ArrowDownToLine className="w-3 h-3" />
                         放回牌底
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 bg-ink-950/90 border border-success/60 text-success text-hud font-semibold flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full bg-elevated/95 border border-emerald-border text-emerald-ink text-hud font-semibold flex items-center gap-1 shadow-ceramic">
                         <Check className="w-3 h-3" />
                         保留
                       </span>
@@ -230,24 +229,24 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
 
                   {/* 选定遮罩 */}
                   {isSelected && (
-                    <div className="absolute inset-0 bg-gold-300/15 flex flex-col items-center justify-center pointer-events-none p-3 text-center">
-                      <div className="w-11 h-11 bg-gold-300 text-ink-950 flex items-center justify-center mb-1.5 clip-corner-sm">
+                    <div className="absolute inset-0 bg-amber-soft/75 flex flex-col items-center justify-center pointer-events-none p-3 text-center">
+                      <div className="w-11 h-11 rounded-panel bg-amber text-fg-on-amber flex items-center justify-center mb-1.5 shadow-float">
                         <ArrowDownToLine className="w-5 h-5" />
                       </div>
-                      <span className="text-caption font-semibold text-gold-300 bg-ink-950/85 px-2 py-0.5 border border-gold-300/50">
+                      <span className="text-caption font-semibold text-amber-ink bg-elevated/95 px-2.5 py-0.5 rounded-full border border-amber-border shadow-ceramic">
                         放回牌组底
                       </span>
                     </div>
                   )}
 
                   {/* 底部简明信息条 */}
-                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-ink-950 via-ink-950/85 to-transparent flex flex-col justify-end text-left pointer-events-none">
+                  <div className="absolute bottom-0 inset-x-0 p-2 bg-elevated/95 border-t border-hairline-primary flex flex-col justify-end text-left pointer-events-none">
                     <div className="text-caption font-semibold text-fg truncate">
                       {cardDef?.name || card.cardNumber}
                     </div>
                     <div className="flex items-center justify-between text-hud text-fg-muted mt-0.5 font-num">
                       <span className="font-sans">{formatCardType(cardDef?.cardType || 'ROLE')}</span>
-                      <span>费用 {cardDef?.cost ?? 0}</span>
+                      <span className="text-amber-ink font-semibold">费用 {cardDef?.cost ?? 0}</span>
                     </div>
                   </div>
                 </div>
@@ -256,15 +255,15 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
           </div>
 
           {/* 悬停卡牌效果速览或调度建议 */}
-          <div className="p-3 bg-ink-950 border border-line text-caption text-fg-muted flex items-start gap-2.5 min-h-16">
-            <Info className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-panel bg-sunken border border-hairline-subtle text-caption text-fg-muted flex items-start gap-2.5 min-h-16">
+            <Info className="w-4 h-4 text-cobalt-ink shrink-0 mt-0.5" />
             {hoveredDef ? (
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 text-fg font-semibold">
                   <span>{hoveredDef.name}</span>
-                  <span className="font-num text-hud text-gold-300">{hoveredDef.cost}费</span>
+                  <span className="font-num text-hud text-amber-ink">{hoveredDef.cost}费</span>
                   {hoveredDef.basePP !== undefined && (
-                    <span className="font-num text-hud text-teal-400">
+                    <span className="font-num text-hud text-cobalt-ink">
                       PP {hoveredDef.basePP} / DP {hoveredDef.baseDP ?? 0}
                     </span>
                   )}
@@ -281,26 +280,26 @@ export const MulliganModal: React.FC<MulliganModalProps> = React.memo(({
         </div>
 
         {/* 底部操作决策栏 */}
-        <div className="px-5 py-4 border-t border-line bg-ink-950/90 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 border-t border-hairline-primary bg-surface-2 flex flex-wrap items-center justify-between gap-3">
           <div className="text-caption text-fg-muted">
             {replaceCount === 0 ? (
               <span>当前未选择任何手牌，点击右侧将保留全部初始手牌</span>
             ) : (
               <span>
-                将放回 <strong className="text-gold-300 font-num">{replaceCount}</strong> 张，从牌组顶重抽{' '}
-                <strong className="text-teal-400 font-num">{replaceCount}</strong> 张并洗牌
+                将放回 <strong className="text-amber-ink font-num">{replaceCount}</strong> 张，从牌组顶重抽{' '}
+                <strong className="text-cobalt-ink font-num">{replaceCount}</strong> 张并洗牌
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-3">
             <Button variant="secondary" size="md" onClick={handleKeepAll}>
-              <Check className="w-4 h-4 text-success" />
+              <Check className="w-4 h-4 text-emerald-ink" />
               <span>保留全部手牌</span>
             </Button>
 
             <Button
-              variant="primary"
+              variant="cobalt"
               size="md"
               onClick={handleConfirmMulligan}
               disabled={replaceCount === 0}

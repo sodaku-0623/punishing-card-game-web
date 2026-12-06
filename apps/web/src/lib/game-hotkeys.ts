@@ -39,6 +39,7 @@ export interface GameHotkeyContext {
   onToggleRuleGuideModal: () => void;
   onToggleShortcutsModal: () => void;
   onToggleSound: () => void;
+  onToggleTheme?: () => void;
   onSelectHandCard: (card: CardInstance) => void;
   onToggleOrbSelection: (orbId: string) => void;
   onEliminateOrbs: (sortedOrbIds: string[]) => void;
@@ -132,6 +133,11 @@ export function dispatchGameHotkey(
 
   if (event.key === 'm' || event.key === 'M') {
     ctx.onToggleSound();
+    return true;
+  }
+
+  if ((event.key === 'd' || event.key === 'D') && ctx.onToggleTheme) {
+    ctx.onToggleTheme();
     return true;
   }
 

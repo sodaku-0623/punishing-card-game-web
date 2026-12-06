@@ -58,7 +58,7 @@ export const ReplayTransportBar: React.FC<ReplayTransportBarProps> = React.memo(
         {/* 关键节点快跳胶囊 */}
         {keyMoments.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <span className="text-hud text-fg-muted font-display uppercase tracking-wider shrink-0">
+            <span className="text-micro text-fg-muted font-display uppercase tracking-wider shrink-0">
               KEY MOMENTS:
             </span>
             {keyMoments.slice(0, 14).map((m) => {
@@ -69,14 +69,14 @@ export const ReplayTransportBar: React.FC<ReplayTransportBarProps> = React.memo(
                   type="button"
                   onClick={() => onSeekStep(m.stepIndex)}
                   title={`跳转至第 ${m.turnNumber} 回合 · ${m.label}`}
-                  className={`px-2 py-0.5 border text-hud font-sans shrink-0 cursor-pointer transition-colors ${
+                  className={`px-2 py-0.5 rounded-full border text-hud font-sans shrink-0 cursor-pointer transition-colors ${
                     active
-                      ? 'border-fg bg-ink-700 text-fg font-semibold'
+                      ? 'border-cobalt bg-cobalt text-fg-on-accent font-semibold shadow-ceramic'
                       : m.tone === 'crimson'
-                        ? 'border-crimson-500/40 bg-crimson-500/10 text-crimson-400 hover:border-crimson-500'
+                        ? 'border-vermilion-border bg-vermilion-soft text-vermilion-ink hover:border-vermilion'
                         : m.tone === 'gold'
-                          ? 'border-gold-300/40 bg-gold-300/10 text-gold-300 hover:border-gold-300'
-                          : 'border-teal-400/40 bg-teal-400/10 text-teal-400 hover:border-teal-400'
+                          ? 'border-amber-border bg-amber-soft text-amber-ink hover:border-amber'
+                          : 'border-cobalt-border bg-cobalt-soft text-cobalt-ink hover:border-cobalt'
                   }`}
                 >
                   #{m.stepIndex} {m.label}
@@ -96,7 +96,7 @@ export const ReplayTransportBar: React.FC<ReplayTransportBarProps> = React.memo(
             value={currentStep}
             aria-label="回放时间轴"
             onChange={(e) => onSeekStep(Number(e.target.value))}
-            className="flex-1 accent-crimson-500 cursor-pointer"
+            className="flex-1 accent-cobalt cursor-pointer"
           />
           <span className="font-num tabular-nums text-caption text-fg">
             {String(maxStep).padStart(2, '0')}
@@ -137,7 +137,7 @@ export const ReplayTransportBar: React.FC<ReplayTransportBarProps> = React.memo(
               <SkipBack className="w-4 h-4" />
             </Button>
             <Button
-              variant="primary"
+              variant="cobalt"
               size="md"
               disabled={totalSteps <= 1}
               onClick={onTogglePlay}
@@ -185,10 +185,10 @@ export const ReplayTransportBar: React.FC<ReplayTransportBarProps> = React.memo(
                   key={spd}
                   type="button"
                   onClick={() => onSetSpeed(spd)}
-                  className={`h-7 px-2.5 border transition-colors cursor-pointer ${
+                  className={`h-7 px-2.5 rounded-sm border transition-colors cursor-pointer ${
                     playSpeed === spd
-                      ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                      : 'border-line bg-ink-900 text-fg-muted hover:text-fg'
+                      ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold shadow-ceramic'
+                      : 'border-hairline-primary bg-surface-2 text-fg-muted hover:text-fg'
                   }`}
                 >
                   {spd}x

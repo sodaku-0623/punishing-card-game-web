@@ -21,15 +21,14 @@ import { OFFICIAL_STARTER_DECKS, StarterDeck } from '@/lib/starter-decks';
 import { findCardByNumberOrId } from '@/lib/cards-data';
 import { copyText } from '@/lib/clipboard';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import { cn } from '@/lib/cn';
 import {
   AppShell,
   Button,
   Badge,
   SectionHeader,
   Dialog,
-  HudBrackets,
-  HudCaution,
-  HudRule,
+  Panel,
 } from '@/components/ui';
 
 export type SavedDeck = StarterDeck;
@@ -116,7 +115,7 @@ export default function DecksPage() {
       const newDeck: SavedDeck = {
         id: `deck-${Date.now()}`,
         name: parsed.name,
-        description: parsed.description || '导入的自定义牌组',
+        description: parsed.description || '导入的自定义卡组',
         cards: parsed.cards,
         coverImage: parsed.coverImage,
         isOfficial: false,
@@ -153,14 +152,12 @@ export default function DecksPage() {
   );
 
   return (
-    <AppShell className="space-y-8">
-      {/* 子品牌钢蓝网格标题头 (design-spec 5.3) */}
+    <AppShell className="space-y-9">
       <SectionHeader
         variant="card"
         code="SECTOR 02 // RULE 5.1 STANDARD"
-        title="作战构筑中心"
-        subtitle="DECK ARCHITECT · 50-CARD OFFICIAL REGULATION"
-        watermark="DECKS"
+        title="卡组构筑工坊"
+        subtitle="DECK WORKSHOP · 50-CARD ARCHIVE"
         action={
           <>
             <Button
@@ -182,204 +179,116 @@ export default function DecksPage() {
         }
       />
 
-      {/* 官方标准入门预组 */}
-      <section className="space-y-4 pgr-enter">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 01 // 我的自定卡组 */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2 border-b border-hairline-subtle pb-3">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-4 w-0.5 bg-crimson-500" />
-            <Shield className="w-4 h-4 text-gold-300" />
-            <h2 className="text-title-sm font-semibold text-fg">官方标准入门预组</h2>
-            <Badge variant="gold">只读权威卡表</Badge>
-          </div>
-          <span className="text-caption text-fg-muted">
-            严格符合 5.1 规则书 50 张构筑标准
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {presetSummaries.map(({ deck, total, orbs, cover }) => (
-            <div
-              key={deck.id}
-              className="group relative border border-line bg-ink-850 flex flex-col justify-between shadow-inset-top transition-colors duration-fast ease-enter hover:border-line-strong"
-            >
-              <HudBrackets color="steel" interactive />
-
-              {/* 封面图（object-top 防止人物面部被截断） */}
-              <div className="relative h-44 bg-steel-950 overflow-hidden border-b border-line">
-                {cover && (
-                  <img
-                    src={getCardThumbnailUrl(cover)}
-                    onError={(e) => handleThumbnailError(e, cover)}
-                    loading="lazy"
-                    alt={deck.name}
-                    className="w-full h-full object-cover object-top opacity-85 transition-transform duration-base ease-enter group-hover:scale-105"
-                  />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-ink-850 via-ink-950/25 to-transparent" />
-                <div className="absolute top-3 left-3">
-                  <Badge variant="gold">OFFICIAL STARTER</Badge>
-                </div>
-                <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-ink-950/90 border border-line font-num text-hud">
-                    <span className="text-orb-red">R{orbs.red}</span>
-                    <span className="text-orb-blue">B{orbs.blue}</span>
-                    <span className="text-orb-yellow">Y{orbs.yellow}</span>
-                  </div>
-                  <div className="px-2 py-0.5 bg-ink-950/90 border border-line font-num tabular-nums text-caption font-semibold text-fg">
-                    {total} / 50
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 flex-1 flex flex-col justify-between gap-4">
-                <div>
-                  <h3 className="text-title-sm font-semibold text-fg mb-1">
-                    {deck.name}
-                  </h3>
-                  <p className="text-body-sm text-fg-secondary line-clamp-2 leading-relaxed">
-                    {deck.description}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-line">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleCloneDeck(deck)}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>复制为我的</span>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => router.push(`/decks/${deck.id}`)}
-                  >
-                    <span>检视卡表</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <HudRule code={`CUSTOM DECKS // ${String(userDecks.length).padStart(2, '0')}`} />
-
-      {/* 指挥官自定义卡组（带封面封头与信号球统计） */}
-      <section className="space-y-4 pgr-enter pgr-delay-1">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-4 w-0.5 bg-crimson-500" />
-            <Layers className="w-4 h-4 text-teal-400" />
-            <h2 className="text-title-sm font-semibold text-fg">
-              指挥官自定牌组
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cobalt" />
+            <Layers className="w-4 h-4 text-cobalt-ink" />
+            <h2 className="font-display text-title-sm font-bold text-fg">
+              我的自建卡组
             </h2>
-            <span className="font-num tabular-nums text-caption text-fg-muted">
+            <span className="font-mono tabular-nums text-label-sm text-fg-muted">
               ({userDecks.length})
             </span>
           </div>
         </div>
 
         {userDecks.length === 0 ? (
-          <div className="border border-dashed border-line-strong bg-ink-900/60 pgr-diagonal-hatch py-14 px-6 flex flex-col items-center text-center gap-3">
-            <div className="h-12 w-12 border border-line bg-ink-950 flex items-center justify-center text-fg-muted">
+          <div className="rounded-panel border border-dashed border-hairline-strong bg-surface/80 bg-vitrine-grid py-12 px-6 flex flex-col items-center text-center gap-3">
+            <div className="h-12 w-12 rounded-full border border-hairline-primary bg-surface flex items-center justify-center text-cobalt-ink shadow-xs">
               <Layers className="w-6 h-6" />
             </div>
             <p className="text-body-sm text-fg-secondary max-w-md">
-              暂无自定义牌组。可点击上方官方预组「复制为我的」快速改组，或立即开启一套全新构筑。
+              暂无个人自建卡组。您可以从下方官方预组「克隆改造」快速上手，或直接创建一个全新的 50 张构筑方案。
             </p>
-            <Button variant="secondary" size="md" onClick={handleCreateDeck} className="mt-1">
+            <Button variant="primary" size="md" onClick={handleCreateDeck}>
               <Plus className="w-4 h-4" />
               <span>开启全新构筑</span>
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {userDecks.map((deck) => {
               const total = calculateTotalCards(deck.cards);
-              const isValid = total === 50;
-              const pct = Math.min(100, Math.round((total / 50) * 100));
               const orbs = resolveDeckOrbStats(deck.cards);
+              const isOrbValid = orbs.red >= 4 && orbs.blue >= 4 && orbs.yellow >= 4;
+              const isValid = total === 50 && isOrbValid;
+              const pct = Math.min(100, Math.round((total / 50) * 100));
               const cover = resolveDeckCover(deck);
 
               return (
-                <div
+                <Panel
                   key={deck.id}
-                  className="group relative border border-line bg-ink-850 flex flex-col justify-between shadow-inset-top transition-colors duration-fast ease-enter hover:bg-ink-800 hover:border-line-strong"
+                  accentTop={isValid ? 'emerald' : 'vermilion'}
+                  padded={false}
+                  className="p-4 flex flex-col justify-between gap-4 hover:border-hairline-strong hover:shadow-float transition-all"
                 >
-                  <HudBrackets color="steel" interactive />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-0 top-0 bottom-0 w-0.5 z-10 ${
-                      isValid ? 'bg-teal-400' : 'bg-crimson-500'
-                    }`}
-                  />
-
-                  {/* 自定义卡组封面封头 */}
-                  <div className="relative h-36 bg-steel-950 overflow-hidden border-b border-line">
-                    {cover ? (
-                      <img
-                        src={getCardThumbnailUrl(cover)}
-                        onError={(e) => handleThumbnailError(e, cover)}
-                        loading="lazy"
-                        alt={deck.name}
-                        className="w-full h-full object-cover object-top opacity-75 transition-transform duration-base ease-enter group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="w-full h-full pgr-diagonal-hatch flex items-center justify-center text-fg-disabled">
-                        <Layers className="w-8 h-8" />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-ink-850 via-ink-950/35 to-transparent" />
-                    <div className="absolute top-2.5 left-3">
-                      <Badge variant={isValid ? 'teal' : 'crimson'}>
-                        {isValid ? (
-                          <CheckCircle2 className="w-3 h-3" />
-                        ) : (
-                          <AlertCircle className="w-3 h-3" />
-                        )}
-                        <span className="font-num tabular-nums">
-                          {isValid ? '合规 50/50' : `未满 ${total}/50`}
-                        </span>
-                      </Badge>
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-18 shrink-0 aspect-card rounded-sm overflow-hidden border border-hairline-primary bg-sunken shadow-xs">
+                      {cover ? (
+                        <img
+                          src={getCardThumbnailUrl(cover)}
+                          onError={(e) => handleThumbnailError(e, cover)}
+                          loading="lazy"
+                          alt={deck.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-fg-disabled">
+                          <Layers className="w-6 h-6" />
+                        </div>
+                      )}
                     </div>
-                    <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
-                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-ink-950/90 border border-line font-num text-hud">
-                        <span className="text-orb-red">R{orbs.red}</span>
-                        <span className="text-orb-blue">B{orbs.blue}</span>
-                        <span className="text-orb-yellow">Y{orbs.yellow}</span>
+
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <Badge variant={isValid ? 'emerald' : 'vermilion'} dot>
+                          <span className="font-mono tabular-nums">
+                            {isValid ? '5.1 合规' : `${total}/50`}
+                          </span>
+                        </Badge>
+                        <span className="font-mono tabular-nums text-micro text-fg-muted">
+                          {new Date(deck.createdAt).toLocaleDateString()}
+                        </span>
                       </div>
-                      <span className="font-num tabular-nums text-hud text-fg-muted bg-ink-950/85 px-1.5 py-0.5 border border-line">
-                        {new Date(deck.createdAt).toLocaleDateString()}
-                      </span>
+
+                      <h3 className="font-display text-title-sm font-bold text-fg truncate">
+                        {deck.name}
+                      </h3>
+
+                      <p className="text-label-sm text-fg-secondary line-clamp-2 leading-relaxed">
+                        {deck.description || '暂无构筑说明'}
+                      </p>
+
+                      {/* 信号球迷你胶囊 + 进度条 */}
+                      <div className="flex items-center gap-1.5 pt-1 font-mono text-micro">
+                        <span className="rounded-full bg-orbTint-red-soft border border-orbTint-red-border text-orbTint-red-ink px-2 py-0.5">
+                          R{orbs.red}
+                        </span>
+                        <span className="rounded-full bg-orbTint-blue-soft border border-orbTint-blue-border text-orbTint-blue-ink px-2 py-0.5">
+                          B{orbs.blue}
+                        </span>
+                        <span className="rounded-full bg-orbTint-yellow-soft border border-orbTint-yellow-border text-orbTint-yellow-ink px-2 py-0.5">
+                          Y{orbs.yellow}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                    <div className="space-y-2">
-                      <div>
-                        <h3 className="text-title-sm font-semibold text-fg mb-1 truncate">
-                          {deck.name}
-                        </h3>
-                        <p className="text-body-sm text-fg-secondary line-clamp-2">
-                          {deck.description || '暂无战术说明'}
-                        </p>
-                      </div>
-
-                      {/* 构筑进度条 */}
-                      <div className="h-1 w-full bg-ink-700 overflow-hidden">
-                        <div
-                          className={`h-full transition-all duration-base ease-enter ${
-                            isValid ? 'bg-teal-400' : 'bg-crimson-500'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                  {/* 构筑张数进度轨 */}
+                  <div className="space-y-3">
+                    <div className="h-1.5 w-full rounded-full bg-sunken overflow-hidden">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all duration-base',
+                          isValid ? 'bg-emerald' : 'bg-cobalt',
+                        )}
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-line">
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-hairline-subtle">
                       <div className="flex items-center gap-1">
                         <Button
                           variant="icon"
@@ -405,7 +314,7 @@ export default function DecksPage() {
                           aria-label="删除卡组"
                           title="删除卡组"
                           onClick={() => setDeleteTargetDeck(deck)}
-                          className="hover:border-line-crimson hover:text-crimson-400"
+                          className="hover:border-vermilion-border hover:text-vermilion-ink"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -421,18 +330,108 @@ export default function DecksPage() {
                       </Button>
                     </div>
                   </div>
-                </div>
+                </Panel>
               );
             })}
           </div>
         )}
       </section>
 
-      {/* 删除卡组确认弹窗（替代原生 confirm） */}
+      {/* 02 // 官方标准入门预组 */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline-subtle pb-3">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-bright" />
+            <Shield className="w-4 h-4 text-amber-ink" />
+            <h2 className="font-display text-title-sm font-bold text-fg">
+              官方标准入门预组
+            </h2>
+            <Badge variant="amber">只读权威卡表</Badge>
+          </div>
+          <span className="text-label-sm text-fg-muted">
+            严格符合 5.1 规则书 50 张构筑标准
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {presetSummaries.map(({ deck, total, orbs, cover }, idx) => (
+            <Panel
+              key={deck.id}
+              accentTop={idx === 0 ? 'vermilion' : idx === 1 ? 'cobalt' : 'amber'}
+              padded={false}
+              className="p-4 flex flex-col justify-between gap-4 hover:border-hairline-strong hover:shadow-float transition-all"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="w-18 shrink-0 aspect-card rounded-sm overflow-hidden border border-hairline-primary bg-sunken shadow-xs">
+                  {cover && (
+                    <img
+                      src={getCardThumbnailUrl(cover)}
+                      onError={(e) => handleThumbnailError(e, cover)}
+                      loading="lazy"
+                      alt={deck.name}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="amber">官方预组</Badge>
+                    <span className="font-mono tabular-nums text-micro font-semibold text-fg-muted">
+                      {total} / 50
+                    </span>
+                  </div>
+
+                  <h3 className="font-display text-title-sm font-bold text-fg truncate">
+                    {deck.name}
+                  </h3>
+
+                  <p className="text-label-sm text-fg-secondary line-clamp-2 leading-relaxed">
+                    {deck.description}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 pt-1 font-mono text-micro">
+                    <span className="rounded-full bg-orbTint-red-soft border border-orbTint-red-border text-orbTint-red-ink px-2 py-0.5">
+                      R{orbs.red}
+                    </span>
+                    <span className="rounded-full bg-orbTint-blue-soft border border-orbTint-blue-border text-orbTint-blue-ink px-2 py-0.5">
+                      B{orbs.blue}
+                    </span>
+                    <span className="rounded-full bg-orbTint-yellow-soft border border-orbTint-yellow-border text-orbTint-yellow-ink px-2 py-0.5">
+                      Y{orbs.yellow}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-hairline-subtle">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleCloneDeck(deck)}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>克隆改造</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.push(`/decks/${deck.id}`)}
+                >
+                  <span>检视卡表</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            </Panel>
+          ))}
+        </div>
+      </section>
+
+      {/* 删除确认弹窗 */}
       <Dialog
         open={Boolean(deleteTargetDeck)}
         onClose={() => setDeleteTargetDeck(null)}
-        title="确认销毁该战术牌组"
+        title="确认删除自建卡组"
         subtitle="CONFIRM DECK REMOVAL"
         size="sm"
         footer={
@@ -448,15 +447,12 @@ export default function DecksPage() {
         }
       >
         {deleteTargetDeck && (
-          <div className="space-y-3">
-            <HudCaution label="IRREVERSIBLE OPERATION" accent="crimson" />
-            <div className="flex items-start gap-2.5 text-body-sm text-fg-secondary">
-              <AlertTriangle className="w-4 h-4 text-crimson-400 shrink-0 mt-0.5" />
-              <p>
-                确定要删除自定义牌组{' '}
-                <strong className="text-fg">《{deleteTargetDeck.name}》</strong> 吗？该操作不可撤销。
-              </p>
-            </div>
+          <div className="flex items-start gap-2.5 text-body-sm text-fg-secondary">
+            <AlertTriangle className="w-4 h-4 text-vermilion-ink shrink-0 mt-0.5" />
+            <p>
+              确定要删除自定义卡组{' '}
+              <strong className="text-fg">《{deleteTargetDeck.name}》</strong> 吗？该操作不可撤销。
+            </p>
           </div>
         )}
       </Dialog>
@@ -474,6 +470,7 @@ export default function DecksPage() {
               取消
             </Button>
             <Button variant="primary" size="sm" onClick={handleImportDeck}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>确认导入</span>
             </Button>
           </>
@@ -489,11 +486,12 @@ export default function DecksPage() {
             }}
             placeholder="在此粘贴导出的卡组 JSON 代码..."
             aria-label="卡组 JSON 代码"
-            className="w-full p-3 bg-ink-800 border border-line text-body-sm font-num text-fg placeholder:text-fg-disabled focus:border-teal-400 focus:outline-none rounded-none"
+            className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm font-mono text-fg placeholder:text-fg-disabled focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
           />
           {importError && (
-            <p role="alert" className="text-caption text-crimson-400">
-              {importError}
+            <p role="alert" className="text-label-sm text-vermilion-ink flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{importError}</span>
             </p>
           )}
         </div>
@@ -512,11 +510,7 @@ export default function DecksPage() {
               关闭
             </Button>
             <Button variant="primary" size="sm" onClick={handleCopyExport}>
-              {copySuccess ? (
-                <Check className="w-3.5 h-3.5" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
+              {copySuccess ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copySuccess ? '已复制至剪贴板' : '复制卡组代码'}</span>
             </Button>
           </>
@@ -528,7 +522,7 @@ export default function DecksPage() {
             rows={10}
             aria-label="导出的卡组 JSON"
             value={JSON.stringify(exportModalDeck, null, 2)}
-            className="w-full p-3 bg-ink-800 border border-line text-caption font-num text-teal-400 focus:border-teal-400 focus:outline-none rounded-none select-all"
+            className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-label-sm font-mono text-cobalt-ink focus:border-cobalt focus:outline-none select-all"
           />
         )}
       </Dialog>

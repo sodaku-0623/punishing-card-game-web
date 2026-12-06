@@ -79,11 +79,11 @@ export const ReplayStepSpotlight: React.FC<ReplayStepSpotlightProps> = React.mem
     }
 
     return (
-      <div className="px-4 py-2.5 bg-ink-900/95 border border-line-strong text-caption space-y-1.5">
+      <div className="px-4 py-2.5 rounded-panel bg-surface border border-hairline-primary shadow-ceramic text-caption space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 font-semibold text-fg">
-            <Zap className="w-3.5 h-3.5 text-crimson-400 shrink-0" />
-            <span className="font-num text-crimson-400">
+            <Zap className="w-3.5 h-3.5 text-cobalt-ink shrink-0" />
+            <span className="font-num text-cobalt-ink">
               STEP {String(currStep.step).padStart(2, '0')}
             </span>
             <span>{headline}</span>
@@ -101,12 +101,12 @@ export const ReplayStepSpotlight: React.FC<ReplayStepSpotlightProps> = React.mem
             {diffPills.map((pill) => (
               <span
                 key={pill.key}
-                className={`px-1.5 py-px border text-hud font-sans font-medium ${
+                className={`px-2 py-px rounded-full border text-hud font-sans font-medium ${
                   pill.tone === 'crimson'
-                    ? 'border-crimson-500/50 bg-crimson-500/15 text-crimson-400'
+                    ? 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
                     : pill.tone === 'gold'
-                      ? 'border-gold-300/50 bg-gold-300/15 text-gold-300'
-                      : 'border-teal-400/50 bg-teal-400/15 text-teal-400'
+                      ? 'border-amber-border bg-amber-soft text-amber-ink'
+                      : 'border-cobalt-border bg-cobalt-soft text-cobalt-ink'
                 }`}
               >
                 {pill.text}

@@ -115,20 +115,20 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
 
   function getOrbStyle(orb: OrbDisplayInfo) {
     if (!orb.isFaceUp) {
-      return 'bg-ink-950 border-steel-500/70 text-steel-300 border-dashed';
+      return 'bg-surface-2 border-hairline-strong text-fg-secondary border-dashed';
     }
     if (orb.cannotEliminate) {
-      return 'bg-ink-850 border-line-strong text-fg-muted opacity-65';
+      return 'bg-sunken border-hairline-strong text-fg-muted opacity-65';
     }
     switch (orb.color) {
       case 'RED':
-        return 'bg-orb-red border-fg/40 text-fg';
+        return 'bg-orb-red border-vermilion-border text-fg-on-accent shadow-ceramic';
       case 'BLUE':
-        return 'bg-orb-blue border-fg/40 text-fg';
+        return 'bg-orb-blue border-cobalt-border text-fg-on-accent shadow-ceramic';
       case 'YELLOW':
-        return 'bg-orb-yellow border-fg/50 text-ink-950';
+        return 'bg-orb-yellow border-amber-border text-fg-on-amber shadow-ceramic';
       default:
-        return 'bg-ink-700 border-line-strong text-fg';
+        return 'bg-surface-2 border-hairline-strong text-fg shadow-ceramic';
     }
   }
 
@@ -160,51 +160,51 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
 
   if (compact) {
     return (
-      <div className="flex items-center justify-between px-3 py-1 border border-line bg-ink-900/90 backdrop-blur-sm select-none w-full gap-2 text-caption h-11">
+      <div className="flex items-center justify-between px-3 py-1 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic backdrop-blur-sm select-none w-full gap-2 text-caption h-11">
         {/* 左侧：标签与三色计数 */}
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-fg-secondary font-semibold flex items-center gap-1 text-hud">
-            <Zap className="w-3.5 h-3.5 text-teal-400" />
+            <Zap className="w-3.5 h-3.5 text-cobalt-ink" />
             <span>信号球</span>
           </span>
           <div className="flex items-center gap-1.5 text-hud font-num tabular-nums">
             <span
               aria-label={`红球 ${counts.red} 个`}
               title={`红球 (R)：${counts.red}`}
-              className={`px-1 flex items-center gap-1 border ${
+              className={`px-1.5 py-px rounded-full flex items-center gap-1 border ${
                 counts.red >= 3
-                  ? 'border-orb-red/70 bg-orb-red/15 text-orb-red font-bold'
-                  : 'border-line bg-ink-950 text-fg-muted'
+                  ? 'border-orbTint-red-border bg-orbTint-red-soft text-orbTint-red-ink font-bold'
+                  : 'border-hairline-subtle bg-surface-2 text-fg-muted'
               }`}
             >
               <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-orb-red shrink-0" />
-              <span aria-hidden="true" className="font-display font-bold text-orb-red">R</span>
+              <span aria-hidden="true" className="font-display font-bold text-orbTint-red-ink">R</span>
               <span>{counts.red}</span>
             </span>
             <span
               aria-label={`蓝球 ${counts.blue} 个`}
               title={`蓝球 (B)：${counts.blue}`}
-              className={`px-1 flex items-center gap-1 border ${
+              className={`px-1.5 py-px rounded-full flex items-center gap-1 border ${
                 counts.blue >= 3
-                  ? 'border-orb-blue/70 bg-orb-blue/15 text-orb-blue font-bold'
-                  : 'border-line bg-ink-950 text-fg-muted'
+                  ? 'border-orbTint-blue-border bg-orbTint-blue-soft text-orbTint-blue-ink font-bold'
+                  : 'border-hairline-subtle bg-surface-2 text-fg-muted'
               }`}
             >
               <span aria-hidden="true" className="w-1.5 h-1.5 bg-orb-blue shrink-0" />
-              <span aria-hidden="true" className="font-display font-bold text-orb-blue">B</span>
+              <span aria-hidden="true" className="font-display font-bold text-orbTint-blue-ink">B</span>
               <span>{counts.blue}</span>
             </span>
             <span
               aria-label={`黄球 ${counts.yellow} 个`}
               title={`黄球 (Y)：${counts.yellow}`}
-              className={`px-1 flex items-center gap-1 border ${
+              className={`px-1.5 py-px rounded-full flex items-center gap-1 border ${
                 counts.yellow >= 3
-                  ? 'border-orb-yellow/70 bg-orb-yellow/15 text-orb-yellow font-bold'
-                  : 'border-line bg-ink-950 text-fg-muted'
+                  ? 'border-orbTint-yellow-border bg-orbTint-yellow-soft text-orbTint-yellow-ink font-bold'
+                  : 'border-hairline-subtle bg-surface-2 text-fg-muted'
               }`}
             >
               <span aria-hidden="true" className="w-1.5 h-1.5 rotate-45 bg-orb-yellow shrink-0" />
-              <span aria-hidden="true" className="font-display font-bold text-orb-yellow">Y</span>
+              <span aria-hidden="true" className="font-display font-bold text-orbTint-yellow-ink">Y</span>
               <span>{counts.yellow}</span>
             </span>
           </div>
@@ -243,33 +243,33 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                       orb
                     )} ${
                       isSelected
-                        ? 'ring-2 ring-fg scale-110 z-10 shadow-glow-teal'
+                        ? 'ring-2 ring-cobalt scale-110 z-10 shadow-float'
                         : isPartOfAvailableTriple
-                        ? 'ring-2 ring-gold-300/80 hover:scale-105'
+                        ? 'ring-2 ring-amber scale-105'
                         : orb.isEliminatable
-                        ? 'opacity-90 hover:opacity-100 hover:scale-105'
+                        ? 'opacity-95 hover:opacity-100 hover:scale-105'
                         : ''
                     }`}
                     title={buildOrbTitle(orb)}
                   >
                     <span className="leading-none">{orb.label}</span>
                     {!isOpponent && orb.isEliminatable && orb.index < ORB_HOTKEYS.length && (
-                      <span className="absolute -bottom-1 -left-1 px-0.5 bg-ink-950 border border-teal-400/60 text-hud text-teal-400 font-num font-bold leading-none pointer-events-none scale-75 origin-bottom-left">
+                      <span className="absolute -bottom-1 -left-1 px-0.5 rounded-xs bg-elevated border border-cobalt-border text-hud text-cobalt-ink font-num font-bold leading-none pointer-events-none scale-75 origin-bottom-left shadow-ceramic">
                         {ORB_HOTKEYS[orb.index]}
                       </span>
                     )}
                     {orb.orbValue > 1 && orb.isFaceUp && (
-                      <span className="absolute -top-1 -right-1 px-1 bg-ink-950 border border-gold-300 text-gold-300 font-num text-hud font-bold leading-none pointer-events-none scale-75 origin-top-right">
+                      <span className="absolute -top-1 -right-1 px-1 rounded-xs bg-elevated border border-amber-border text-amber-ink font-num text-hud font-bold leading-none pointer-events-none scale-75 origin-top-right shadow-ceramic">
                         x{orb.orbValue}
                       </span>
                     )}
                     {orb.isFaceUp && orb.cannotEliminate && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-ink-950 border border-crimson-500/80 flex items-center justify-center pointer-events-none">
-                        <Lock className="w-2 h-2 text-crimson-400" />
+                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-elevated border border-vermilion-border flex items-center justify-center pointer-events-none shadow-ceramic">
+                        <Lock className="w-2 h-2 text-vermilion-ink" />
                       </span>
                     )}
                     {isPartOfAvailableTriple && !isSelected && orb.orbValue <= 1 && (
-                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-gold-300 border border-ink-950" />
+                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-bright border border-elevated" />
                     )}
                   </button>
                 </div>
@@ -289,7 +289,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                   disabled={option.disabled}
                   onClick={() => onActivateAbility(card, option.abilityIndex)}
                   title={option.disabled ? option.reason : `${name}：${option.label}`}
-                  className="px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-2.5 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Zap className="w-3 h-3 fill-current" />
                   <span>信号球【起】</span>
@@ -299,7 +299,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onEliminate(sortedSelectedIds)}
-                className="pgr-sweep px-2.5 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer"
+                className="px-2.5 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                 title="消除所选的相邻信号球 (等效3球) 并抽 1 张牌 (快捷键: X)"
               >
                 <Layers className="w-3 h-3" />
@@ -310,7 +310,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onEliminate(availableTriple.orbIds)}
-                className="pgr-sweep px-2.5 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer"
+                className="px-2.5 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud font-sans flex items-center gap-1 active:scale-95 transition-all duration-fast cursor-pointer shadow-ceramic"
                 title={`一键发动【${availableTriple.label}】并抽 1 张牌`}
               >
                 <Zap className="w-3 h-3 fill-current" />
@@ -324,24 +324,24 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
   }
 
   return (
-    <div className="flex flex-col gap-2 p-3 border border-line bg-ink-900/75 backdrop-blur-sm select-none w-full">
+    <div className="flex flex-col gap-2 p-3 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic select-none w-full">
       {/* 标题 + 球色数量统计 */}
       <div className="flex justify-between items-center text-caption">
         <span className="flex items-center gap-1.5 text-fg font-semibold tracking-wider">
-          <span className="text-teal-400 font-num">[</span>
+          <span className="text-cobalt-ink font-num">[</span>
           <span>{isOpponent ? '对方信号球区' : '信号球区'}</span>
-          <span className="text-teal-400 font-num">]</span>
-          <span className="text-hud text-fg-muted font-display uppercase tracking-widest">
+          <span className="text-cobalt-ink font-num">]</span>
+          <span className="text-micro text-fg-muted font-display uppercase tracking-widest">
             SIGNAL ORB
           </span>
         </span>
 
         <div className="flex items-center gap-2 text-hud font-num tabular-nums">
           <span
-            className={`px-1.5 py-0.5 flex items-center gap-1 border ${
+            className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
               counts.red >= 3
-                ? 'bg-orb-red/20 border-orb-red text-fg font-bold'
-                : 'bg-ink-950 border-line text-fg-muted'
+                ? 'bg-orbTint-red-soft border-orbTint-red-border text-orbTint-red-ink font-bold'
+                : 'bg-surface-2 border-hairline-subtle text-fg-muted'
             }`}
             title="正面红球等效数量"
           >
@@ -350,10 +350,10 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
           </span>
 
           <span
-            className={`px-1.5 py-0.5 flex items-center gap-1 border ${
+            className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
               counts.blue >= 3
-                ? 'bg-orb-blue/20 border-orb-blue text-fg font-bold'
-                : 'bg-ink-950 border-line text-fg-muted'
+                ? 'bg-orbTint-blue-soft border-orbTint-blue-border text-orbTint-blue-ink font-bold'
+                : 'bg-surface-2 border-hairline-subtle text-fg-muted'
             }`}
             title="正面蓝球等效数量"
           >
@@ -362,10 +362,10 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
           </span>
 
           <span
-            className={`px-1.5 py-0.5 flex items-center gap-1 border ${
+            className={`px-2 py-0.5 rounded-full flex items-center gap-1 border ${
               counts.yellow >= 3
-                ? 'bg-orb-yellow/20 border-orb-yellow text-fg font-bold'
-                : 'bg-ink-950 border-line text-fg-muted'
+                ? 'bg-orbTint-yellow-soft border-orbTint-yellow-border text-orbTint-yellow-ink font-bold'
+                : 'bg-surface-2 border-hairline-subtle text-fg-muted'
             }`}
             title="正面黄球等效数量"
           >
@@ -414,11 +414,11 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                     orb
                   )} ${
                     isSelected
-                      ? 'ring-2 ring-fg scale-110 -translate-y-1 z-10'
+                      ? 'ring-2 ring-cobalt scale-110 -translate-y-1 z-10 shadow-float'
                       : isPartOfAvailableTriple
-                      ? 'hover:scale-105 ring-1 ring-gold-300/80'
+                      ? 'hover:scale-105 ring-2 ring-amber'
                       : orb.isEliminatable
-                      ? 'hover:scale-105 opacity-90 hover:opacity-100'
+                      ? 'hover:scale-105 opacity-95 hover:opacity-100'
                       : ''
                   }`}
                   title={buildOrbTitle(orb)}
@@ -426,24 +426,24 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                   <span className="text-hud font-bold leading-none">
                     {orb.label}
                   </span>
-                  <span className="text-hud font-num opacity-80 leading-none scale-75">
+                  <span className="text-hud font-num opacity-85 leading-none scale-75">
                     {orb.orbValue > 1 && orb.isFaceUp ? `x${orb.orbValue}` : orb.index + 1}
                   </span>
 
                   {!isOpponent && orb.isEliminatable && orb.index < ORB_HOTKEYS.length && (
-                    <span className="absolute -bottom-1 -left-1 px-1 bg-ink-950 border border-teal-400/60 text-hud text-teal-400 font-num font-bold leading-none pointer-events-none scale-75 origin-bottom-left">
+                    <span className="absolute -bottom-1 -left-1 px-1 rounded-xs bg-elevated border border-cobalt-border text-hud text-cobalt-ink font-num font-bold leading-none pointer-events-none scale-75 origin-bottom-left shadow-ceramic">
                       {ORB_HOTKEYS[orb.index]}
                     </span>
                   )}
 
                   {orb.isFaceUp && orb.cannotEliminate && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-ink-950 border border-crimson-500/80 flex items-center justify-center pointer-events-none">
-                      <Lock className="w-2.5 h-2.5 text-crimson-400" />
+                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-elevated border border-vermilion-border flex items-center justify-center pointer-events-none shadow-ceramic">
+                      <Lock className="w-2.5 h-2.5 text-vermilion-ink" />
                     </span>
                   )}
 
                   {isPartOfAvailableTriple && !isSelected && !orb.cannotEliminate && (
-                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-gold-300 border border-ink-950" />
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-bright border border-elevated" />
                   )}
                 </button>
               </div>
@@ -462,7 +462,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
                   disabled={option.disabled}
                   onClick={() => onActivateAbility(card, option.abilityIndex)}
                   title={option.disabled ? option.reason : `${name}：${option.label}`}
-                  className="px-3 py-1.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Zap className="w-3.5 h-3.5 fill-current" />
                   <span>信号球【起】· {name}</span>
@@ -473,7 +473,7 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onEliminate(sortedSelectedIds)}
-                className="pgr-sweep px-3.5 py-1.5 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer shadow-ceramic"
                 title="消除所选相邻信号球 (等效3球) 并抽 1 张牌 (快捷键: X)"
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -485,14 +485,14 @@ export const SignalOrbQueueView: React.FC<SignalOrbQueueViewProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onEliminate(availableTriple.orbIds)}
-                className={`pgr-sweep px-3 py-1.5 clip-corner-sm font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-sm font-semibold text-caption font-sans flex items-center gap-1.5 transition-all duration-fast active:scale-95 cursor-pointer border shadow-ceramic ${
                   availableTriple.type === 'RED'
-                    ? 'bg-crimson-500 hover:bg-crimson-400 text-fg border-fg/30'
+                    ? 'bg-vermilion hover:bg-vermilion/90 text-fg-on-accent border-vermilion'
                     : availableTriple.type === 'BLUE'
-                    ? 'bg-orb-blue hover:bg-orb-blue/90 text-fg border-fg/30'
+                    ? 'bg-orb-blue hover:bg-orb-blue/90 text-fg-on-accent border-cobalt'
                     : availableTriple.type === 'YELLOW'
-                    ? 'bg-orb-yellow hover:bg-orb-yellow/90 text-ink-950 border-ink-950/20'
-                    : 'bg-teal-400 hover:bg-teal-400/90 text-ink-950 border-ink-950/20'
+                    ? 'bg-orb-yellow hover:bg-orb-yellow/90 text-fg-on-amber border-amber-border'
+                    : 'bg-cobalt hover:bg-cobalt-hover text-fg-on-accent border-cobalt'
                 }`}
                 title={`一键触发【${availableTriple.label}】并抽 1 张牌 (4.16.2 / 6.4.1.b.5)`}
               >

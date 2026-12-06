@@ -25,7 +25,7 @@ import type {
 } from '@/lib/replay-engine';
 import { SignalOrbQueueView } from '@/components/game/SignalOrbQueueView';
 import { ErosionBar } from '@/components/game/ErosionBar';
-import { Badge, HudBrackets } from '@/components/ui';
+import { Badge } from '@/components/ui';
 import { ReplayStepSpotlight } from './ReplayStepSpotlight';
 
 const EMPTY_ORB_IDS: string[] = [];
@@ -56,25 +56,25 @@ function ReplaySideHeader({
 }) {
   const isTopAccent = side.seatOrder === 1;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border border-line bg-ink-900/90 text-caption">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic text-caption">
       <div className="flex items-center gap-2 min-w-0">
         <span
-          className={`px-1.5 py-px border font-num text-hud font-bold ${
+          className={`px-2 py-px rounded-xs border font-num text-hud font-bold ${
             isTopAccent
-              ? 'border-crimson-500/60 bg-crimson-500/15 text-crimson-400'
-              : 'border-teal-400/60 bg-teal-400/15 text-teal-400'
+              ? 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
+              : 'border-cobalt-border bg-cobalt-soft text-cobalt-ink'
           }`}
         >
           {label}
         </span>
         <span className="font-semibold text-fg truncate max-w-32">{side.playerId}</span>
         {isActive && (
-          <Badge variant="teal" className="text-hud">
+          <Badge variant="cobalt" className="text-hud">
             行动回合
           </Badge>
         )}
         {isWinner && (
-          <Badge variant="gold" className="text-hud">
+          <Badge variant="amber" className="text-hud">
             <Trophy className="w-3 h-3 mr-0.5" />
             胜者
           </Badge>
@@ -83,7 +83,7 @@ function ReplaySideHeader({
 
       <div className="flex flex-wrap items-center gap-3 font-num tabular-nums text-hud text-fg-secondary">
         <span className="flex items-center gap-1" title="手牌数量">
-          <Hand className="w-3 h-3 text-teal-400" />
+          <Hand className="w-3 h-3 text-cobalt-ink" />
           手牌 {side.handCount}
         </span>
         <span className="flex items-center gap-1" title="牌组剩余">
@@ -94,11 +94,11 @@ function ReplaySideHeader({
           <Archive className="w-3 h-3 text-fg-muted" />
           墓地 {side.graveyardCards.length}
         </span>
-        <span className="flex items-center gap-1 text-gold-300" title="费用区可用明费/总费与暗费">
+        <span className="flex items-center gap-1 text-amber-ink font-semibold" title="费用区可用明费/总费与暗费">
           <Coins className="w-3 h-3" />
           费用 {side.playerState?.availableOpenCostCount ?? 0}/{side.playerState?.totalCostCount ?? 0}
           {(side.playerState?.hiddenCostCount ?? 0) > 0 && (
-            <span className="text-steel-300 flex items-center gap-0.5">
+            <span className="text-airborne flex items-center gap-0.5">
               <Moon className="w-2.5 h-2.5" />
               暗{side.playerState.hiddenCostCount}
             </span>
@@ -118,8 +118,8 @@ function ReplayProcessingStrip({
 }) {
   if (processingCards.length === 0) return null;
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto px-2 py-1 border border-teal-400/40 bg-teal-900/20">
-      <span className="text-hud text-teal-400 font-semibold flex items-center gap-1 shrink-0">
+    <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 rounded-panel border border-cobalt-border bg-cobalt-soft/60">
+      <span className="text-hud text-cobalt-ink font-semibold flex items-center gap-1 shrink-0">
         <Zap className="w-3 h-3 fill-current" />
         <span>处理区/浮空：</span>
       </span>
@@ -130,10 +130,10 @@ function ReplayProcessingStrip({
             key={c.instanceId}
             type="button"
             onClick={() => onSelectCard(c)}
-            className={`px-2 py-0.5 border text-hud shrink-0 cursor-pointer transition-colors ${
+            className={`px-2 py-0.5 rounded-full border text-hud shrink-0 cursor-pointer transition-colors shadow-ceramic ${
               c.isAirborne
-                ? 'border-gold-300/60 bg-gold-300/15 text-gold-300'
-                : 'border-teal-400/60 bg-ink-900 text-fg hover:border-teal-400'
+                ? 'border-amber-border bg-amber-soft text-amber-ink'
+                : 'border-cobalt-border bg-surface text-fg hover:border-cobalt'
             }`}
           >
             {c.isAirborne ? '[浮空] ' : ''}
@@ -185,7 +185,7 @@ function ReplayBattlefieldRow({
           return (
             <div
               key={slotIdx}
-              className="aspect-card border border-line bg-ink-900/50 flex items-center justify-center text-hud font-num text-fg-disabled"
+              className="h-28 xl:h-32 mx-auto aspect-card max-w-full rounded-panel border border-hairline-primary bg-board-zone/85 shadow-inset-well flex items-center justify-center text-hud font-num text-fg-muted"
             >
               0{slotIdx + 1}
             </div>
@@ -198,13 +198,13 @@ function ReplayBattlefieldRow({
             type="button"
             onClick={() => onSelectCard(card)}
             aria-label={`查看卡位 ${slotIdx + 1} ${def?.name || card.cardNumber}`}
-            className={`relative aspect-card border p-1 bg-ink-950/90 flex flex-col justify-between text-left transition-colors cursor-pointer overflow-hidden ${
+            className={`relative h-28 xl:h-32 mx-auto aspect-card max-w-full rounded-panel border p-1 bg-surface flex flex-col justify-between text-left transition-all cursor-pointer overflow-hidden shadow-card-physical ${
               isSelected
-                ? 'border-teal-400 ring-1 ring-teal-400 shadow-glow-teal'
-                : 'border-line-strong hover:border-teal-400/70'
+                ? 'border-cobalt ring-2 ring-cobalt/45 shadow-float'
+                : 'border-hairline-primary hover:border-cobalt-border'
             }`}
           >
-            <div className="relative flex-1 w-full overflow-hidden rounded-card bg-ink-900">
+            <div className="relative flex-1 w-full overflow-hidden rounded-card bg-sunken">
               {def?.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -212,7 +212,7 @@ function ReplayBattlefieldRow({
                   onError={(e) => handleThumbnailError(e, def.imageUrl)}
                   alt={def.name}
                   className={`w-full h-full object-cover transition-transform duration-fast ${
-                    !card.isReady ? 'rotate-90 scale-75 brightness-75' : ''
+                    !card.isReady ? 'rotate-90 scale-75 opacity-75' : ''
                   }`}
                 />
               ) : (
@@ -223,29 +223,29 @@ function ReplayBattlefieldRow({
 
               <div className="absolute top-0.5 left-0.5 flex flex-col gap-0.5">
                 {!card.isReady && (
-                  <span className="px-1 bg-ink-950/90 border border-gold-300/60 text-gold-300 text-hud">
+                  <span className="px-1 rounded-xs bg-elevated/95 border border-amber-border text-amber-ink text-hud font-semibold shadow-ceramic">
                     横
                   </span>
                 )}
                 {card.isFrozen && (
-                  <span className="px-1 bg-ink-950/90 border border-teal-400/60 text-teal-400 text-hud">
+                  <span className="px-1 rounded-xs bg-elevated/95 border border-cobalt-border text-frost text-hud font-semibold shadow-ceramic">
                     冰
                   </span>
                 )}
                 {occ.kind === 'ASSIST' && (
-                  <span className="px-1 bg-ink-950/90 border border-teal-400/60 text-teal-400 text-hud">
+                  <span className="px-1 rounded-xs bg-elevated/95 border border-cobalt-border text-cobalt-ink text-hud font-semibold shadow-ceramic">
                     辅
                   </span>
                 )}
                 {occ.kind === 'STANDALONE_EQUIPMENT' && (
-                  <span className="px-1 bg-ink-950/90 border border-gold-300/60 text-gold-300 text-hud">
+                  <span className="px-1 rounded-xs bg-elevated/95 border border-amber-border text-amber-ink text-hud font-semibold shadow-ceramic">
                     装
                   </span>
                 )}
               </div>
 
               {underneathCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 px-1 bg-ink-950/90 border border-steel-300/60 text-steel-300 text-hud font-num">
+                <span className="absolute top-0.5 right-0.5 px-1 rounded-xs bg-elevated/95 border border-hairline-strong text-fg-secondary text-hud font-num shadow-ceramic">
                   下{underneathCount}
                 </span>
               )}
@@ -260,28 +260,28 @@ function ReplayBattlefieldRow({
                   <span
                     className={
                       stats.ppBonus > 0
-                        ? 'text-teal-400 font-bold'
+                        ? 'text-emerald-ink font-bold'
                         : stats.ppBonus < 0
-                          ? 'text-crimson-400 font-bold'
+                          ? 'text-vermilion-ink font-bold'
                           : 'text-fg'
                     }
                   >
                     {stats.pp}
                   </span>
-                  <span className="text-gold-300">DP {stats.dp}</span>
+                  <span className="text-amber-ink">DP {stats.dp}</span>
                 </div>
               )}
               {(equipIds.length > 0 || partnerCard) && (
                 <div className="flex items-center gap-1 flex-wrap text-hud">
                   {equipIds.length > 0 && (
-                    <span className="px-1 bg-gold-300/15 border border-gold-300/40 text-gold-300 flex items-center gap-0.5">
+                    <span className="px-1 rounded-xs bg-amber-soft border border-amber-border text-amber-ink flex items-center gap-0.5">
                       <Shield className="w-2.5 h-2.5" />
                       {equipIds.length}
                     </span>
                   )}
                   {partnerCard && (
                     <span
-                      className="px-1 bg-teal-400/15 border border-teal-400/40 text-teal-400 flex items-center gap-0.5 truncate max-w-full"
+                      className="px-1 rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink flex items-center gap-0.5 truncate max-w-full"
                       title={partnerDef?.name || partnerCard.cardNumber}
                     >
                       <Users className="w-2.5 h-2.5 shrink-0" />
@@ -309,11 +309,11 @@ function ReplayHandStrip({
 }) {
   if (!side.isHandVisible) {
     return (
-      <div className="flex items-center gap-1 px-2 py-1 border border-line bg-ink-950/70 text-hud text-fg-muted">
+      <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-panel border border-hairline-primary bg-surface/90 text-hud text-fg-muted shadow-ceramic">
         <span>手牌（隐藏）：</span>
         <div className="flex items-center gap-1">
           {Array.from({ length: Math.min(side.handCount, 7) }).map((_, i) => (
-            <span key={i} className="w-3 h-4 rounded-card bg-ink-850 border border-line-strong" />
+            <span key={i} className="w-3 h-4 rounded-card bg-surface-2 border border-hairline-strong" />
           ))}
         </div>
         <span className="font-num ml-1">{side.handCount} 张</span>
@@ -322,7 +322,7 @@ function ReplayHandStrip({
   }
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto px-2 py-1 border border-line bg-ink-950/70">
+    <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 rounded-panel border border-hairline-primary bg-surface/90 shadow-ceramic">
       <span className="text-hud text-fg-muted shrink-0">手牌：</span>
       {side.handCards.length === 0 ? (
         <span className="text-hud text-fg-disabled">空</span>
@@ -335,10 +335,10 @@ function ReplayHandStrip({
               key={c.instanceId}
               type="button"
               onClick={() => onSelectCard(c)}
-              className={`px-1.5 py-0.5 border text-hud shrink-0 cursor-pointer transition-colors ${
+              className={`px-2 py-0.5 rounded-full border text-hud shrink-0 cursor-pointer transition-colors ${
                 isSelected
-                  ? 'border-teal-400 bg-teal-400/15 text-teal-400 font-semibold'
-                  : 'border-line bg-ink-900 hover:border-teal-400 text-fg-secondary hover:text-fg'
+                  ? 'border-cobalt bg-cobalt-soft text-cobalt-ink font-semibold shadow-ceramic'
+                  : 'border-hairline-primary bg-surface-2 hover:border-cobalt-border text-fg-secondary hover:text-fg'
               }`}
             >
               {def?.name || c.cardNumber}
@@ -367,13 +367,12 @@ export const ReplayArenaBoard: React.FC<ReplayArenaBoardProps> = React.memo(
     const bottomLabel = boardPerspective.bottomSide.seatOrder === 0 ? 'P1' : 'P2';
 
     return (
-      <div className="relative border border-line bg-arena-tactical p-3 sm:p-4 space-y-3 overflow-hidden">
-        <HudBrackets color="steel" />
-        <div aria-hidden="true" className="absolute top-0 inset-x-0 h-px bg-crimson-500/35" />
-        <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-px bg-teal-400/35" />
+      <div className="relative rounded-panel border border-hairline-primary bg-surface-2/85 bg-board-grid shadow-ceramic p-2.5 space-y-2 overflow-hidden">
+        <div aria-hidden="true" className="absolute top-0 inset-x-0 h-0.5 bg-vermilion/35" />
+        <div aria-hidden="true" className="absolute bottom-0 inset-x-0 h-0.5 bg-cobalt/40" />
 
         {/* 上半区玩家 */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <ReplaySideHeader
             side={boardPerspective.topSide}
             label={topLabel}
@@ -421,7 +420,7 @@ export const ReplayArenaBoard: React.FC<ReplayArenaBoardProps> = React.memo(
         />
 
         {/* 下半区玩家 */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <ReplayBattlefieldRow
             side={boardPerspective.bottomSide}
             publicState={simState}

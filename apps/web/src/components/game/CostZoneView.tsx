@@ -61,10 +61,10 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
           e.preventDefault();
           onDropCardToCostZone(cardId);
         }}
-        className={`flex items-center justify-between px-2.5 py-1 border backdrop-blur-sm select-none w-full text-caption cursor-pointer hover:border-teal-400/60 hover:bg-ink-850 active:scale-99 transition-all duration-fast group text-left ${
+        className={`flex items-center justify-between px-2.5 py-1 rounded-panel border backdrop-blur-sm select-none w-full text-caption cursor-pointer hover:border-cobalt-border hover:bg-surface-2 active:scale-99 transition-all duration-fast group text-left shadow-ceramic ${
           isChargeDropTarget
-            ? 'border-gold-300 bg-gold-900/30 shadow-glow-teal'
-            : 'border-line bg-ink-900/90'
+            ? 'border-amber bg-amber-soft ring-1 ring-amber/50 shadow-float'
+            : 'border-hairline-primary bg-surface/95'
         }`}
         title={
           isChargeDropTarget
@@ -73,16 +73,16 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
         }
       >
         <div className="flex items-center gap-1.5">
-          <Coins className="w-3.5 h-3.5 text-gold-300 flex-shrink-0" />
-          <span className="text-hud font-sans font-semibold text-fg-secondary group-hover:text-teal-400 transition-colors">
+          <Coins className="w-3.5 h-3.5 text-amber-ink flex-shrink-0" />
+          <span className="text-hud font-sans font-semibold text-fg-secondary group-hover:text-cobalt-ink transition-colors">
             {isOpponent ? '对方费用' : '费用'}
           </span>
-          <span className="px-1.5 py-px bg-ink-800 text-teal-400 text-hud border border-line flex items-center gap-0.5 opacity-80 group-hover:opacity-100 group-hover:border-teal-400/40 transition-all">
+          <span className="px-1.5 py-px rounded-full bg-surface-2 text-cobalt-ink text-hud border border-hairline-primary flex items-center gap-0.5 opacity-85 group-hover:opacity-100 group-hover:border-cobalt-border transition-all">
             <Eye className="w-2.5 h-2.5" />
             <span>检视</span>
           </span>
           {!isOpponent && manualCostSelection && (
-            <span className="px-1 py-px bg-gold-300/15 border border-gold-300/60 text-gold-300 text-hud font-semibold">
+            <span className="px-1.5 py-px rounded-full bg-amber-soft border border-amber-border text-amber-ink text-hud font-semibold">
               {selectedCostCardIds.length > 0 ? `手选 ${selectedCostCardIds.length}` : '手选'}
             </span>
           )}
@@ -97,12 +97,12 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
               return (
                 <div
                   key={i}
-                  className={`w-2 h-2 transition-colors duration-fast ${
+                  className={`w-2 h-2 rounded-xs transition-colors duration-fast ${
                     isDark
-                      ? 'bg-steel-500 border border-steel-300/60'
+                      ? 'bg-airborne/35 border border-airborne/70'
                       : isAvailable
-                      ? 'bg-teal-400'
-                      : 'bg-ink-800 border border-line'
+                      ? 'bg-cobalt'
+                      : 'bg-sunken border border-hairline-strong'
                   }`}
                   title={isDark ? '暗费' : isAvailable ? '可用明费' : '已横置已用'}
                 />
@@ -110,12 +110,12 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
             })}
           </div>
 
-          <span className="text-teal-400 font-num tabular-nums font-bold text-caption ml-0.5">
+          <span className="text-cobalt-ink font-num tabular-nums font-bold text-caption ml-0.5">
             {availableCount}/{totalCount}
           </span>
 
           {hiddenCount > 0 && (
-            <span className="text-steel-300 font-num tabular-nums font-semibold flex items-center gap-0.5 text-hud">
+            <span className="text-fg-muted font-num tabular-nums font-semibold flex items-center gap-0.5 text-hud">
               <Moon className="w-2.5 h-2.5" />
               <span>{hiddenCount}</span>
             </span>
@@ -126,13 +126,13 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
   }
 
   return (
-    <div className="flex flex-col gap-2 p-3 border border-line bg-ink-900/70 backdrop-blur-sm select-none w-full">
+    <div className="flex flex-col gap-2 p-3 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic select-none w-full">
       {/* 头部摘要统计 */}
       <div className="flex justify-between items-center text-caption">
         <span className="flex items-center gap-1.5 text-fg font-semibold tracking-wide">
-          <Coins className="w-3.5 h-3.5 text-gold-300" />
+          <Coins className="w-3.5 h-3.5 text-amber-ink" />
           <span>{isOpponent ? '对方费用区' : '费用区 (3.6)'}</span>
-          <span className="text-hud text-fg-muted font-display uppercase tracking-widest">
+          <span className="text-micro text-fg-muted font-display uppercase tracking-widest">
             COST ZONE
           </span>
         </span>
@@ -142,10 +142,10 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
               type="button"
               aria-pressed={manualCostSelection}
               onClick={onToggleManualCostSelection}
-              className={`px-2 py-0.5 border text-hud cursor-pointer transition-colors duration-fast ${
+              className={`px-2 py-0.5 rounded-sm border text-hud cursor-pointer transition-colors duration-fast ${
                 manualCostSelection
-                  ? 'bg-gold-300/20 border-gold-300/70 text-gold-300 font-semibold'
-                  : 'bg-ink-950 border-line text-fg-secondary hover:border-line-strong'
+                  ? 'bg-amber-soft border-amber-border text-amber-ink font-semibold'
+                  : 'bg-surface-2 border-hairline-primary text-fg-secondary hover:border-hairline-strong'
               }`}
               title="开启后支付费用时可手动点选明费或暗费"
             >
@@ -156,18 +156,18 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
             <button
               type="button"
               onClick={onOpenModal}
-              className="px-2 py-0.5 bg-teal-400/10 hover:bg-teal-400/20 text-teal-400 border border-teal-400/40 text-hud flex items-center gap-1 cursor-pointer transition-colors duration-fast"
+              className="px-2 py-0.5 rounded-sm bg-cobalt-soft hover:bg-cobalt hover:text-fg-on-accent text-cobalt-ink border border-cobalt-border text-hud flex items-center gap-1 cursor-pointer transition-colors duration-fast"
               title="检视费用区卡牌完整清单"
             >
               <Eye className="w-3 h-3" />
               <span>检视全部</span>
             </button>
           )}
-          <span className="text-teal-400 font-bold font-num tabular-nums">
+          <span className="text-cobalt-ink font-bold font-num tabular-nums">
             可用: {availableCount} / {totalCount}
           </span>
           {hiddenCount > 0 && (
-            <span className="text-steel-300 font-semibold font-num tabular-nums flex items-center gap-0.5 text-hud">
+            <span className="text-fg-secondary font-semibold font-num tabular-nums flex items-center gap-0.5 text-hud">
               <Moon className="w-3 h-3" /> 暗: {hiddenCount}
             </span>
           )}
@@ -201,16 +201,16 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                   e.preventDefault();
                   onCardLongPress?.(c);
                 }}
-                className={`relative w-10 sm:w-11 aspect-card rounded-card border flex-shrink-0 transition-all duration-fast cursor-pointer overflow-hidden group ${
+                className={`relative w-10 sm:w-11 aspect-card rounded-card border flex-shrink-0 transition-all duration-fast cursor-pointer overflow-hidden shadow-card-physical group ${
                   !c.isReady ? 'rotate-90 origin-center opacity-70 my-1' : 'hover:-translate-y-1'
                 } ${
                   isPreselected
-                    ? 'ring-2 ring-gold-300 border-gold-300 bg-gold-300/15'
+                    ? 'ring-2 ring-amber border-amber-border bg-amber-soft'
                     : isHidden
-                    ? 'border-steel-500/70 bg-ink-850 text-steel-300'
+                    ? 'border-airborne/60 bg-surface-2 text-fg-secondary'
                     : c.isReady
-                    ? 'border-teal-400/80 bg-ink-900'
-                    : 'border-line bg-ink-900'
+                    ? 'border-cobalt-border bg-surface'
+                    : 'border-hairline-primary bg-surface-2'
                 }`}
                 title={
                   isHidden
@@ -219,9 +219,9 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                 }
               >
                 {isHidden ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-0.5 bg-steel-700/25">
-                    <Moon className="w-3.5 h-3.5 text-steel-300" />
-                    <span className="text-hud font-sans text-steel-300 mt-0.5">
+                  <div className="w-full h-full flex flex-col items-center justify-center p-0.5 bg-sunken">
+                    <Moon className="w-3.5 h-3.5 text-airborne" />
+                    <span className="text-hud font-sans text-fg-secondary mt-0.5">
                       暗费
                     </span>
                   </div>
@@ -236,12 +236,12 @@ export const CostZoneView: React.FC<CostZoneViewProps> = React.memo(({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-hud font-num text-teal-400 p-0.5">
+                      <div className="w-full h-full flex flex-col items-center justify-center text-hud font-num text-cobalt-ink p-0.5">
                         <span>{def?.attribute || '明'}</span>
                         <span className="text-fg-muted">{c.cardNumber}</span>
                       </div>
                     )}
-                    <div className="absolute bottom-0 inset-x-0 bg-ink-950/85 text-hud text-center font-sans text-teal-400 leading-tight py-px">
+                    <div className="absolute bottom-0 inset-x-0 bg-elevated/95 border-t border-hairline-primary text-hud text-center font-sans text-cobalt-ink leading-tight py-px">
                       {c.isReady ? '可用' : '已用'}
                     </div>
                   </>

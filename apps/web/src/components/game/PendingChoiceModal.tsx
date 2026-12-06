@@ -108,17 +108,17 @@ function getAttributeBadge(attr?: string) {
   if (!attr || attr === 'NONE') return null;
   switch (attr) {
     case 'FIRE':
-      return <span className="text-hud px-1 bg-crimson-500/15 border border-crimson-500/50 text-crimson-400">火</span>;
+      return <span className="text-hud px-1 rounded-xs bg-orbTint-red-soft border border-orbTint-red-border text-orbTint-red-ink">火</span>;
     case 'LIGHTNING':
-      return <span className="text-hud px-1 bg-gold-300/15 border border-gold-300/50 text-gold-300">雷</span>;
+      return <span className="text-hud px-1 rounded-xs bg-amber-soft border border-amber-border text-amber-ink">雷</span>;
     case 'DARK':
-      return <span className="text-hud px-1 bg-steel-700/25 border border-steel-500/50 text-steel-300">暗</span>;
+      return <span className="text-hud px-1 rounded-xs bg-vermilion-soft border border-vermilion-border text-vermilion-ink">暗</span>;
     case 'ICE':
-      return <span className="text-hud px-1 bg-teal-400/15 border border-teal-400/50 text-teal-400">冰</span>;
+      return <span className="text-hud px-1 rounded-xs bg-cobalt-soft border border-cobalt-border text-cobalt-ink">冰</span>;
     case 'PHYSICAL':
-      return <span className="text-hud px-1 bg-ink-850 border border-line-strong text-fg-secondary">物</span>;
+      return <span className="text-hud px-1 rounded-xs bg-surface-2 border border-hairline-strong text-fg-secondary">物</span>;
     case 'VOID':
-      return <span className="text-hud px-1 bg-teal-400/15 border border-teal-400/50 text-teal-400">空</span>;
+      return <span className="text-hud px-1 rounded-xs bg-airborne/10 border border-airborne/45 text-airborne">空</span>;
     default:
       return null;
   }
@@ -184,12 +184,12 @@ function RevealedCardItem({
       }}
       onMouseEnter={onHover}
       style={{ width: `${cardWidth}px`, height: `${cardHeight}px` }}
-      className={`relative flex-shrink-0 flex flex-col rounded-card border-2 transition-all duration-fast select-none overflow-hidden group ${
+      className={`relative flex-shrink-0 flex flex-col rounded-card border-2 transition-all duration-fast select-none overflow-hidden group shadow-card-physical ${
         isEligible
           ? isSelected
-            ? 'border-teal-400 bg-teal-400/15 ring-2 ring-teal-400/60 shadow-glow-teal -translate-y-2 cursor-pointer z-10'
-            : 'border-line-strong bg-ink-900 hover:border-teal-400 hover:-translate-y-1 cursor-pointer'
-          : 'border-line bg-ink-950 opacity-40 grayscale cursor-not-allowed'
+            ? 'border-cobalt bg-cobalt-soft ring-2 ring-cobalt/45 shadow-float -translate-y-2 cursor-pointer z-10'
+            : 'border-hairline-primary bg-surface hover:border-cobalt hover:-translate-y-1 cursor-pointer'
+          : 'border-hairline-subtle bg-sunken opacity-50 grayscale cursor-not-allowed'
       }`}
     >
       {/* 顶部状态徽章 */}
@@ -197,14 +197,14 @@ function RevealedCardItem({
         className={`px-1.5 py-0.5 text-hud font-sans font-semibold flex items-center justify-between border-b flex-shrink-0 ${
           isEligible
             ? isSelected
-              ? 'bg-teal-400 text-ink-950 border-teal-400'
-              : 'bg-teal-400/15 text-teal-400 border-teal-400/30'
-            : 'bg-ink-900 text-fg-muted border-line'
+              ? 'bg-cobalt text-fg-on-accent border-cobalt'
+              : 'bg-cobalt-soft text-cobalt-ink border-cobalt-border'
+            : 'bg-surface-2 text-fg-muted border-hairline-subtle'
         }`}
       >
         <span className="flex items-center gap-0.5 truncate min-w-0 flex-1">
           {slotIndex !== undefined && (
-            <span className="px-1 py-px bg-ink-950 text-fg-secondary border border-line font-num mr-0.5">
+            <span className="px-1 py-px rounded-xs bg-elevated text-fg-secondary border border-hairline-primary font-num mr-0.5">
               位{slotIndex + 1}
             </span>
           )}
@@ -222,7 +222,7 @@ function RevealedCardItem({
         </span>
 
         {isSelected && (
-          <span className="flex items-center gap-0.5 bg-ink-950 text-teal-400 px-1 font-num font-bold">
+          <span className="flex items-center gap-0.5 rounded-xs bg-elevated text-cobalt-ink px-1 font-num font-bold">
             {selectionOrder !== undefined ? (
               <span>#{selectionOrder}</span>
             ) : (
@@ -233,7 +233,7 @@ function RevealedCardItem({
       </div>
 
       {/* 卡面画廊区域 */}
-      <div className="relative flex-1 w-full bg-ink-950 overflow-hidden flex flex-col justify-between p-1 min-h-0">
+      <div className="relative flex-1 w-full bg-sunken overflow-hidden flex flex-col justify-between p-1 min-h-0">
         {imgSrc && !imageError ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -251,7 +251,7 @@ function RevealedCardItem({
             loading="lazy"
           />
         ) : (
-          <div className="absolute inset-0 bg-ink-900 flex flex-col items-center justify-center p-2 text-center">
+          <div className="absolute inset-0 bg-surface-2 flex flex-col items-center justify-center p-2 text-center">
             <Shield className="w-6 h-6 text-fg-disabled mb-1" />
             <span className="text-hud font-semibold text-fg-secondary line-clamp-2">{name}</span>
             <span className="text-hud text-fg-muted font-num mt-0.5">{cardNumber}</span>
@@ -261,7 +261,7 @@ function RevealedCardItem({
         {/* 顶部标签层：费用、卡种与属性 */}
         <div className="relative z-10 flex items-center justify-between pointer-events-none">
           {cost !== undefined ? (
-            <div className="w-5 h-5 bg-ink-950/90 border border-teal-400/80 flex items-center justify-center text-teal-400 font-num font-bold text-hud">
+            <div className="w-5 h-5 rounded-xs bg-elevated/95 border border-cobalt-border flex items-center justify-center text-cobalt-ink font-num font-bold text-hud shadow-ceramic">
               {cost}
             </div>
           ) : (
@@ -271,7 +271,7 @@ function RevealedCardItem({
           <div className="flex items-center gap-0.5">
             {!isCompact && getAttributeBadge(attribute)}
             {cardType && !isCompact && (
-              <div className="px-1 py-px bg-ink-950/90 border border-line text-fg-secondary font-sans text-hud">
+              <div className="px-1 py-px rounded-xs bg-elevated/95 border border-hairline-primary text-fg-secondary font-sans text-hud shadow-ceramic">
                 {formatCardType(cardType)}
               </div>
             )}
@@ -280,25 +280,25 @@ function RevealedCardItem({
 
         {/* 选中高亮蒙层 */}
         {isSelected && (
-          <div className="absolute inset-0 bg-teal-400/15 pointer-events-none z-10 border border-teal-400" />
+          <div className="absolute inset-0 bg-cobalt-soft/50 pointer-events-none z-10 border-2 border-cobalt" />
         )}
 
         {/* 不可选遮罩 */}
         {!isEligible && (
-          <div className="absolute inset-0 bg-ink-950/65 pointer-events-none z-10 flex items-center justify-center p-1 text-center">
-            <span className="px-1.5 py-0.5 bg-ink-950/95 border border-line text-hud text-fg-muted">
+          <div className="absolute inset-0 bg-scrim/45 dark:bg-scrim/65 pointer-events-none z-10 flex items-center justify-center p-1 text-center">
+            <span className="px-2 py-0.5 rounded-full bg-elevated border border-hairline-primary text-hud text-fg-secondary shadow-ceramic">
               {ineligibleReason}
             </span>
           </div>
         )}
 
         {/* 底部卡牌简讯小条 */}
-        <div className="relative z-10 px-1.5 py-0.5 bg-ink-950/90 border border-line flex flex-col pointer-events-none">
+        <div className="relative z-10 px-1.5 py-0.5 rounded-xs bg-elevated/95 border border-hairline-primary flex flex-col pointer-events-none shadow-ceramic">
           <div className="text-hud font-semibold text-fg truncate">{name}</div>
           <div className="flex items-center justify-between text-hud font-num text-fg-muted">
             <span className="truncate font-sans">{traits.length > 0 ? `<${traits[0]}>` : cardNumber}</span>
             {basePP !== undefined && (
-              <span className="text-teal-400 font-bold shrink-0 ml-1">PP {basePP}</span>
+              <span className="text-cobalt-ink font-bold shrink-0 ml-1">PP {basePP}</span>
             )}
           </div>
         </div>
@@ -309,9 +309,9 @@ function RevealedCardItem({
         className={`py-1 px-1 text-center text-hud font-sans font-semibold transition-colors flex-shrink-0 truncate ${
           isEligible
             ? isSelected
-              ? 'bg-teal-400 text-ink-950'
-              : 'bg-ink-900 text-fg-secondary group-hover:text-teal-400 group-hover:bg-ink-850'
-            : 'bg-ink-950 text-fg-disabled'
+              ? 'bg-cobalt text-fg-on-accent'
+              : 'bg-surface-2 text-fg-secondary group-hover:text-cobalt-ink group-hover:bg-cobalt-soft'
+            : 'bg-sunken text-fg-disabled'
         }`}
         title={!isEligible ? ineligibleReason : undefined}
       >
@@ -630,12 +630,12 @@ export function PendingChoiceModal({
 
   if (isPeekingBoard) {
     return (
-      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 bg-ink-950/95 border border-teal-400 px-4 py-2 shadow-overlay flex items-center gap-3 select-none">
-        <span className="text-caption font-semibold text-teal-400">
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 rounded-full bg-elevated/95 border border-cobalt-border px-4 py-2 shadow-float flex items-center gap-3 select-none">
+        <span className="text-caption font-semibold text-cobalt-ink">
           正在检视战场 · {modalTitle} ({selectedIds.length}/{maxAllowed})
         </span>
         <Button
-          variant="primary"
+          variant="cobalt"
           size="sm"
           onClick={() => setIsPeekingBoard(false)}
         >
@@ -650,23 +650,23 @@ export function PendingChoiceModal({
       role="dialog"
       aria-modal="true"
       aria-label={modalTitle}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-ink-950/85 backdrop-blur-md animate-in fade-in duration-fast select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-scrim/45 dark:bg-scrim/70 backdrop-blur-md animate-in fade-in duration-fast select-none"
     >
       <div
         className={`w-full ${
           isCardGalleryMode ? 'max-w-5xl h-auto max-h-screen' : 'max-w-lg h-auto max-h-screen'
-        } bg-ink-900 border border-teal-400/70 clip-corner-md shadow-overlay overflow-hidden flex flex-col animate-in zoom-in-95 duration-fast`}
+        } bg-elevated border border-hairline-primary rounded-dialog shadow-float overflow-hidden flex flex-col animate-in zoom-in-95 duration-fast`}
       >
-        <div className="h-0.5 w-full bg-crimson-500 shrink-0" />
+        <div className="h-0.5 w-full bg-cobalt shrink-0" />
 
         {/* 顶部标题栏 */}
-        <div className="px-5 py-3 bg-ink-950 border-b border-line flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2 text-teal-400">
+        <div className="px-5 py-3 bg-surface border-b border-hairline-primary flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-2 text-cobalt-ink">
             <Zap className="w-4 h-4 fill-current" />
             <span className="font-semibold text-body-sm tracking-wide text-fg">
               {modalTitle}
             </span>
-            <span className="text-hud font-display uppercase tracking-widest text-fg-muted hidden sm:inline">
+            <span className="text-micro font-display uppercase tracking-widest text-fg-muted hidden sm:inline">
               EFFECT RESOLUTION
             </span>
           </div>
@@ -675,13 +675,13 @@ export function PendingChoiceModal({
             <button
               type="button"
               onClick={() => setIsPeekingBoard(true)}
-              className="px-2 py-0.5 bg-ink-900 hover:bg-ink-800 border border-line hover:border-teal-400/60 text-hud text-teal-400 flex items-center gap-1 cursor-pointer transition-colors"
+              className="px-2.5 py-0.5 rounded-sm bg-surface-2 hover:bg-cobalt-soft border border-hairline-primary hover:border-cobalt-border text-hud text-cobalt-ink flex items-center gap-1 cursor-pointer transition-colors"
               title="暂时收起弹窗以查看当前战场情况"
             >
               <Eye className="w-3 h-3" />
               <span>查看战场</span>
             </button>
-            <div className="text-hud font-num px-2 py-0.5 bg-teal-400/15 text-teal-400 border border-teal-400/40">
+            <div className="text-hud font-num px-2 py-0.5 rounded-full bg-cobalt-soft text-cobalt-ink border border-cobalt-border font-semibold">
               {isCardGalleryMode
                 ? `可选卡牌 (${choice.options.length}张)`
                 : choice.choiceType}
@@ -691,7 +691,7 @@ export function PendingChoiceModal({
                 type="button"
                 onClick={onCancel}
                 aria-label="放弃并关闭"
-                className="p-1 text-fg-muted hover:text-fg hover:bg-ink-800 transition-colors cursor-pointer"
+                className="p-1 rounded-sm text-fg-muted hover:text-fg hover:bg-surface-2 transition-colors cursor-pointer"
                 title="放弃 / 关闭"
               >
                 <X className="w-4 h-4" />
@@ -701,10 +701,10 @@ export function PendingChoiceModal({
         </div>
 
         {/* 效果描述与卡牌展示主体 */}
-        <div className="p-3 sm:p-4 flex flex-col flex-1 min-h-0 gap-3 overflow-hidden">
+        <div className="p-3 sm:p-4 flex flex-col flex-1 min-h-0 gap-3 overflow-hidden bg-surface">
           {/* 效果描述条 */}
-          <div className="p-2.5 border border-line bg-ink-950 flex items-start gap-2.5 flex-shrink-0">
-            <AlertCircle className="w-4 h-4 text-gold-300 flex-shrink-0 mt-0.5" />
+          <div className="p-2.5 rounded-panel border border-hairline-subtle bg-sunken flex items-start gap-2.5 flex-shrink-0">
+            <AlertCircle className="w-4 h-4 text-amber-ink flex-shrink-0 mt-0.5" />
             <div className="text-caption text-fg whitespace-pre-wrap leading-relaxed">
               {choice.prompt}
             </div>
@@ -716,13 +716,13 @@ export function PendingChoiceModal({
             uniqueNames ||
             uniqueCardNumbers ||
             distinctAttributes) && (
-            <div className="px-2.5 py-1.5 border border-line bg-ink-950/90 flex flex-wrap items-center gap-2 text-hud flex-shrink-0">
+            <div className="px-2.5 py-1.5 rounded-panel border border-hairline-subtle bg-sunken flex flex-wrap items-center gap-2 text-hud flex-shrink-0">
               {maxTotalCost !== undefined && (
                 <span
-                  className={`px-2 py-0.5 border font-num font-semibold ${
+                  className={`px-2 py-0.5 rounded-full border font-num font-semibold ${
                     costConstraintValid
-                      ? 'border-teal-400/50 bg-teal-400/10 text-teal-400'
-                      : 'border-crimson-500/70 bg-crimson-500/15 text-crimson-400'
+                      ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink'
+                      : 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
                   }`}
                 >
                   费用合计：{selectedTotalCost} / {maxTotalCost}
@@ -730,10 +730,10 @@ export function PendingChoiceModal({
               )}
               {distinctTraits && distinctTraits.length > 0 && (
                 <span
-                  className={`px-2 py-0.5 border font-medium ${
+                  className={`px-2 py-0.5 rounded-full border font-medium ${
                     traitsConstraintValid
-                      ? 'border-gold-300/50 bg-gold-300/10 text-gold-300'
-                      : 'border-crimson-500/70 bg-crimson-500/15 text-crimson-400'
+                      ? 'border-amber-border bg-amber-soft text-amber-ink'
+                      : 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
                   }`}
                 >
                   特征要求：{distinctTraits.map((t) => `<${t}>`).join(' + ')}
@@ -742,10 +742,10 @@ export function PendingChoiceModal({
               )}
               {uniqueNames && (
                 <span
-                  className={`px-2 py-0.5 border ${
+                  className={`px-2 py-0.5 rounded-full border ${
                     uniqueNamesValid
-                      ? 'border-line text-fg-secondary bg-ink-900'
-                      : 'border-crimson-500/70 text-crimson-400 bg-crimson-500/15'
+                      ? 'border-hairline-primary text-fg-secondary bg-surface'
+                      : 'border-vermilion-border text-vermilion-ink bg-vermilion-soft'
                   }`}
                 >
                   不可同名
@@ -753,10 +753,10 @@ export function PendingChoiceModal({
               )}
               {uniqueCardNumbers && (
                 <span
-                  className={`px-2 py-0.5 border ${
+                  className={`px-2 py-0.5 rounded-full border ${
                     uniqueCardNumbersValid
-                      ? 'border-line text-fg-secondary bg-ink-900'
-                      : 'border-crimson-500/70 text-crimson-400 bg-crimson-500/15'
+                      ? 'border-hairline-primary text-fg-secondary bg-surface'
+                      : 'border-vermilion-border text-vermilion-ink bg-vermilion-soft'
                   }`}
                 >
                   不可同编号
@@ -764,10 +764,10 @@ export function PendingChoiceModal({
               )}
               {distinctAttributes && (
                 <span
-                  className={`px-2 py-0.5 border ${
+                  className={`px-2 py-0.5 rounded-full border ${
                     distinctAttributesValid
-                      ? 'border-line text-fg-secondary bg-ink-900'
-                      : 'border-crimson-500/70 text-crimson-400 bg-crimson-500/15'
+                      ? 'border-hairline-primary text-fg-secondary bg-surface'
+                      : 'border-vermilion-border text-vermilion-ink bg-vermilion-soft'
                   }`}
                 >
                   不同属性
@@ -780,21 +780,21 @@ export function PendingChoiceModal({
             <div className="flex flex-col flex-1 min-h-0 justify-between gap-1.5">
               <div className="flex items-center justify-between text-caption text-fg-muted px-1 flex-shrink-0">
                 <span className="flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-teal-400" />
+                  <Layers className="w-3.5 h-3.5 text-cobalt-ink" />
                   <span>{isMulti ? '按顺序点击卡牌完成选取（点击顺序即排列顺序）' : '点击卡牌完成选取'}</span>
                 </span>
                 <span className="font-num tabular-nums">
                   {hasEligibleCards ? (
-                    <span className="text-teal-400 font-bold">
+                    <span className="text-cobalt-ink font-bold">
                       {selectedIds.length} / {maxAllowed} 已选
                       {minRequired < choice.minSelections && (
-                        <span className="ml-1 text-gold-300 font-sans font-normal">
+                        <span className="ml-1 text-amber-ink font-sans font-normal">
                           (可用目标不足，选满 {minRequired} 张即可)
                         </span>
                       )}
                     </span>
                   ) : (
-                    <span className="text-gold-300 font-semibold font-sans">未检出符合条件的目标</span>
+                    <span className="text-amber-ink font-semibold font-sans">未检出符合条件的目标</span>
                   )}
                 </span>
               </div>
@@ -828,8 +828,8 @@ export function PendingChoiceModal({
               </div>
 
               {previewDef && (
-                <div className="px-3 py-2 border border-line bg-ink-950/90 text-hud flex-shrink-0 max-h-24 overflow-y-auto">
-                  <div className="font-semibold text-teal-400 mb-0.5">
+                <div className="px-3 py-2 rounded-panel border border-hairline-subtle bg-sunken text-hud flex-shrink-0 max-h-24 overflow-y-auto">
+                  <div className="font-semibold text-cobalt-ink mb-0.5">
                     {previewDef.name} ({previewDef.cardNumber}) · {previewDef.cost}费
                   </div>
                   <CardRulesText text={previewDef.rulesText} />
@@ -866,22 +866,22 @@ export function PendingChoiceModal({
                       }
                     }}
                     onMouseEnter={() => setHoveredOptionId(opt.id)}
-                    className={`w-full p-2.5 border text-left transition-colors duration-fast flex items-center justify-between gap-3 text-caption ${
+                    className={`w-full p-2.5 rounded-panel border text-left transition-colors duration-fast flex items-center justify-between gap-3 text-caption ${
                       isRowDisabled
-                        ? 'border-line bg-ink-950/60 text-fg-disabled opacity-50 cursor-not-allowed'
+                        ? 'border-hairline-subtle bg-sunken text-fg-disabled opacity-50 cursor-not-allowed'
                         : isSelected
-                        ? 'border-teal-400 bg-teal-400/15 text-fg cursor-pointer'
-                        : 'border-line bg-ink-950 text-fg-secondary hover:border-teal-400/50 hover:bg-ink-850 cursor-pointer'
+                        ? 'border-cobalt bg-cobalt-soft text-fg shadow-ceramic cursor-pointer'
+                        : 'border-hairline-primary bg-surface-2 text-fg-secondary hover:border-cobalt-border hover:bg-surface cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className={`w-5 h-5 shrink-0 ${
-                          isMulti ? '' : 'rounded-full'
+                          isMulti ? 'rounded-xs' : 'rounded-full'
                         } border flex items-center justify-center font-num text-hud font-bold transition-colors ${
                           isSelected
-                            ? 'border-teal-400 bg-teal-400 text-ink-950'
-                            : 'border-line-strong bg-ink-900'
+                            ? 'border-cobalt bg-cobalt text-fg-on-accent'
+                            : 'border-hairline-strong bg-surface'
                         }`}
                       >
                         {isSelected ? (
@@ -893,7 +893,7 @@ export function PendingChoiceModal({
                         ) : null}
                       </div>
                       {choice.effectType === 'CHOOSE_TRIGGER_ORDER' && payload?.cardNumber && (
-                        <span className="px-1.5 py-px bg-ink-900 border border-line text-hud font-num text-teal-400 shrink-0">
+                        <span className="px-1.5 py-px rounded-xs bg-surface border border-hairline-primary text-hud font-num text-cobalt-ink shrink-0">
                           {payload.cardNumber}
                         </span>
                       )}
@@ -901,13 +901,13 @@ export function PendingChoiceModal({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {disabledReason && (
-                        <span className="px-1.5 py-px bg-ink-900 border border-line text-hud text-crimson-400">
+                        <span className="px-1.5 py-px rounded-xs bg-vermilion-soft border border-vermilion-border text-hud text-vermilion-ink">
                           {disabledReason}
                         </span>
                       )}
                       <ChevronRight
                         className={`w-4 h-4 shrink-0 transition-transform duration-fast ${
-                          isSelected ? 'text-teal-400 rotate-90' : 'text-fg-disabled'
+                          isSelected ? 'text-cobalt-ink rotate-90' : 'text-fg-disabled'
                         }`}
                       />
                     </div>
@@ -918,11 +918,11 @@ export function PendingChoiceModal({
           )}
 
           {/* 底部操作与确认栏 */}
-          <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-line flex-shrink-0">
+          <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-hairline-primary flex-shrink-0">
             <div className="text-caption text-fg-secondary flex items-center gap-1.5 truncate">
               {isCardGalleryMode && (
                 <>
-                  <Info className="w-3.5 h-3.5 text-teal-400 flex-shrink-0" />
+                  <Info className="w-3.5 h-3.5 text-cobalt-ink flex-shrink-0" />
                   {selectedIds.length > 0 ? (
                     <span className="truncate">
                       已选择：<strong className="text-fg">{selectedCardsNames}</strong>
@@ -930,7 +930,7 @@ export function PendingChoiceModal({
                   ) : hasEligibleCards ? (
                     <span className="text-fg-muted">请点击高亮卡牌选取</span>
                   ) : (
-                    <span className="text-gold-300">无符合条件的目标卡牌，点击确认继续</span>
+                    <span className="text-amber-ink">无符合条件的目标卡牌，点击确认继续</span>
                   )}
                 </>
               )}
@@ -944,7 +944,7 @@ export function PendingChoiceModal({
               )}
 
               <Button
-                variant="primary"
+                variant="cobalt"
                 size="sm"
                 disabled={!isValid}
                 onClick={() => onConfirm(selectedIds)}

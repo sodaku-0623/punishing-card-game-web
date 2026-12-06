@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Swords,
   Plus,
   Users,
   ArrowRight,
@@ -20,6 +19,7 @@ import { apiUrl } from '@/lib/api';
 import { getSocket, getSocketUserId } from '@/lib/socket';
 import { stashPendingRoomPassword } from '@/lib/room-password';
 import { useGameStore } from '@/stores/game-store';
+import { cn } from '@/lib/cn';
 import {
   AppShell,
   Button,
@@ -28,8 +28,7 @@ import {
   SectionHeader,
   Tabs,
   Dialog,
-  HudBrackets,
-  HudRule,
+  Panel,
 } from '@/components/ui';
 
 type LobbyFilter = 'ALL' | 'WAITING' | 'PLAYING';
@@ -41,13 +40,13 @@ export default function RoomsLobbyPage() {
   const [rooms, setRooms] = useState<PublicRoomState[]>([]);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<LobbyFilter>('ALL');
+  const [onlyPublic, setOnlyPublic] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [targetRoomId, setTargetRoomId] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
-
-  // 预生成的 6 位随机 Room ID
   const [previewRoomId, setPreviewRoomId] = useState('');
 
   const generateRandomRoomId = () => {
@@ -71,7 +70,7 @@ export default function RoomsLobbyPage() {
         }
       }
     } catch {
-      // 保持当前状态
+      // ignore network error cleanly
     }
   };
 
@@ -79,7 +78,6 @@ export default function RoomsLobbyPage() {
     useGameStore.getState().reset();
   }, []);
 
-  // 当前浏览器的真实身份 (登录用户 ID 或服务端签发的本机唯一游客 ID)
   const [currentUserId, setCurrentUserId] = useState<string>('');
   useEffect(() => {
     if (authLoading) return;
@@ -89,7 +87,7 @@ export default function RoomsLobbyPage() {
   useEffect(() => {
     fetchRooms();
     if (authLoading) return;
-    // 页面不可见时暂停轮询，回到前台立即刷新
+
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') fetchRooms();
     }, 3000);
@@ -132,7 +130,7 @@ export default function RoomsLobbyPage() {
   }, [user, authLoading]);
 
   const handleOpenCreateModal = () => {
-    const defaultName = user?.nickname ? `${user.nickname}的作战推演` : '空中花园特遣战术室';
+    const defaultName = user?.nickname ? `${user.nickname}的对战演习室` : '巴比伦尼亚公开演习室';
     setNewTitle(defaultName);
     setNewPassword('');
     setPreviewRoomId(generateRandomRoomId());
@@ -144,8 +142,6 @@ export default function RoomsLobbyPage() {
     if (!newTitle.trim()) return;
 
     const roomId = previewRoomId || generateRandomRoomId();
-    // 房间由房主通过已认证的 Socket 连接首次加入时创建 (确保房主身份与连接身份一致)。
-    // 密码仅暂存于本标签页 sessionStorage，不会出现在 URL 中。
     stashPendingRoomPassword(roomId, newPassword.trim());
     router.push(`/rooms/${roomId}?title=${encodeURIComponent(newTitle.trim())}`);
   }
@@ -174,24 +170,36 @@ export default function RoomsLobbyPage() {
   );
 
   const visibleRooms = useMemo(() => {
-    if (statusFilter === 'WAITING') {
-      return rooms.filter((r) => r.status === RoomStatus.WAITING || r.status === RoomStatus.READY);
-    }
-    if (statusFilter === 'PLAYING') {
-      return rooms.filter((r) => r.status === RoomStatus.PLAYING);
-    }
-    return rooms;
-  }, [rooms, statusFilter]);
+    const q = searchText.trim().toLowerCase();
+    return rooms.filter((r) => {
+      if (statusFilter === 'WAITING' && r.status !== RoomStatus.WAITING && r.status !== RoomStatus.READY) {
+        return false;
+      }
+      if (statusFilter === 'PLAYING' && r.status !== RoomStatus.PLAYING) {
+        return false;
+      }
+      if (onlyPublic && r.hasPassword) {
+        return false;
+      }
+      if (q) {
+        const hitTitle = r.title.toLowerCase().includes(q);
+        const hitId = r.roomId.toLowerCase().includes(q);
+        const hitPlayer = r.players?.some((p) =>
+          (p.nickname || p.username || '').toLowerCase().includes(q),
+        );
+        if (!hitTitle && !hitId && !hitPlayer) return false;
+      }
+      return true;
+    });
+  }, [rooms, statusFilter, onlyPublic, searchText]);
 
   return (
     <AppShell className="space-y-6">
-      {/* 页头：全屏唯一实心绯红主行动按钮 */}
       <SectionHeader
-        code="SECTOR 01"
-        pageLabel={`${String(rooms.length).padStart(2, '0')} ACTIVE`}
-        title="作战终端大厅"
-        subtitle="MULTIPLAYER BATTLE LOBBY"
-        watermark="LOBBY"
+        code="SECTOR 01 // BATTLE LOBBY"
+        pageLabel={`${String(rooms.length).padStart(2, '0')} 活跃房间`}
+        title="多人对战大厅"
+        subtitle="REALTIME MATCHMAKING LOBBY"
         action={
           <>
             <Button
@@ -204,142 +212,152 @@ export default function RoomsLobbyPage() {
                 fetchRooms().finally(() => setLoading(false));
               }}
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-teal-400' : ''}`} />
+              <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin text-cobalt-ink')} />
             </Button>
             <Button variant="primary" size="lg" onClick={handleOpenCreateModal}>
               <Plus className="w-4 h-4" />
-              <span>创建作战房间</span>
+              <span>新建对战室</span>
             </Button>
           </>
         }
       />
 
-      {/* 正在进行中的对局一键重连通报栏 */}
+      {/* 断线重连提示栏 */}
       {myActiveRoom && (
-        <div className="relative border border-line-teal border-l-2 border-l-teal-400 bg-teal-900/50 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pgr-enter">
-          <div className="flex items-start gap-3">
-            <div className="h-10 w-10 border border-line-teal bg-ink-950/80 flex items-center justify-center text-teal-400 shrink-0">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-title-sm font-semibold text-fg">
-                  检测到进行中的推演对决
-                </span>
-                <Badge variant="teal" className="font-num">
-                  ROOM {myActiveRoom.roomId}
-                </Badge>
+        <Panel accentTop="cobalt" padded={false} className="p-4 bg-cobalt-soft/50 border-cobalt-border">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-panel border border-cobalt-border bg-surface flex items-center justify-center text-cobalt-ink shrink-0 shadow-xs">
+                <Zap className="w-5 h-5" />
               </div>
-              <p className="text-body-sm text-fg-secondary mt-0.5">
-                对战会话已为您保留，另一名指挥官正在战局中等待您重新接入。
-              </p>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-title-sm font-bold text-fg">
+                    检测到正在进行中的对局
+                  </span>
+                  <Badge variant="cobalt" className="font-mono">
+                    ROOM {myActiveRoom.roomId}
+                  </Badge>
+                </div>
+                <p className="text-body-sm text-fg-secondary mt-0.5">
+                  您的战场会话已保留，对手正在对局中等待您重新接入。
+                </p>
+              </div>
             </div>
+            <Button
+              variant="primary"
+              size="md"
+              className="shrink-0"
+              onClick={() =>
+                router.push(
+                  myActiveRoom.currentGameId
+                    ? `/game/${myActiveRoom.currentGameId}`
+                    : `/rooms/${myActiveRoom.roomId}`,
+                )
+              }
+            >
+              <Zap className="w-4 h-4" />
+              <span>立即重连战场</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
           </div>
-          <Button
-            variant="teal"
-            size="md"
-            className="shrink-0"
-            onClick={() =>
-              router.push(
-                myActiveRoom.currentGameId
-                  ? `/game/${myActiveRoom.currentGameId}`
-                  : `/rooms/${myActiveRoom.roomId}`,
-              )
-            }
-          >
-            <Zap className="w-4 h-4" />
-            <span>立即重连战局</span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
-        </div>
+        </Panel>
       )}
 
-      {/* 一体化单行战术控制条：左状态筛选 + 右 Room ID 定向接入 */}
-      <div className="border border-line bg-ink-850 p-3.5 space-y-2.5 shadow-inset-top pgr-enter">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <Tabs
-            variant="pill"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            items={[
-              { id: 'ALL', label: '全部频道', count: rooms.length },
-              { id: 'WAITING', label: '等待加入', count: waitingCount },
-              { id: 'PLAYING', label: '激战中', count: playingCount },
-            ]}
-          />
-
-          <form
-            onSubmit={handleJoinByRoomId}
-            className="flex items-center gap-2 w-full lg:w-auto lg:min-w-80"
-          >
-            <div className="hidden sm:flex items-center gap-1.5 text-caption text-fg-muted shrink-0">
-              <Hash className="w-3.5 h-3.5 text-gold-300" />
-              <span>定向直连</span>
-            </div>
-            <Input
-              value={targetRoomId}
-              onChange={(e) => {
-                setTargetRoomId(e.target.value);
-                setJoinError(null);
-              }}
-              placeholder="输入 6 位 Room ID（如 739102）"
-              aria-label="房间 ID 或房间代码"
-              leftSlot={<Search className="w-4 h-4" />}
-              className="font-num"
+      {/* 一体化白瓷筛选与直连控制条 */}
+      <Panel padded={false} className="p-4 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Tabs
+              variant="segmented"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              items={[
+                { id: 'ALL', label: '全部频道', count: rooms.length },
+                { id: 'WAITING', label: '等待加入', count: waitingCount },
+                { id: 'PLAYING', label: '对战中', count: playingCount },
+              ]}
             />
-            <Button type="submit" variant="secondary" size="md" className="shrink-0">
-              <span>接入</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
-          </form>
+
+            <button
+              type="button"
+              onClick={() => setOnlyPublic((v) => !v)}
+              aria-pressed={onlyPublic}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full h-8 px-3 text-label-sm border transition-colors cursor-pointer whitespace-nowrap',
+                onlyPublic
+                  ? 'bg-cobalt-soft text-cobalt-ink border-cobalt-border font-semibold'
+                  : 'bg-surface text-fg-secondary border-hairline-primary hover:border-hairline-strong',
+              )}
+            >
+              <span>仅看无密码房</span>
+            </button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="sm:w-52">
+              <Input
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="搜房名 / 房主..."
+                aria-label="搜索房间或房主"
+                leftSlot={<Search className="w-3.5 h-3.5" />}
+              />
+            </div>
+
+            <form
+              onSubmit={handleJoinByRoomId}
+              className="flex items-center gap-2 sm:w-72"
+            >
+              <Input
+                value={targetRoomId}
+                onChange={(e) => {
+                  setTargetRoomId(e.target.value);
+                  setJoinError(null);
+                }}
+                placeholder="输入 Room ID 直连..."
+                aria-label="房间 ID 或房间代码"
+                leftSlot={<Hash className="w-3.5 h-3.5" />}
+                className="font-mono"
+              />
+              <Button type="submit" variant="secondary" size="md" className="shrink-0">
+                <span>直连</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </form>
+          </div>
         </div>
 
         {joinError && (
-          <div
-            role="alert"
-            className="flex items-center gap-2 text-caption text-crimson-400"
-          >
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <div role="alert" className="flex items-center gap-2 text-label-sm text-vermilion-ink">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{joinError}</span>
           </div>
         )}
-      </div>
+      </Panel>
 
-      {/* 活跃房间列表（双席位对峙槽卡） */}
-      <section className="space-y-4 pgr-enter pgr-delay-1">
-        <HudRule code={`ACTIVE CHANNELS // ${String(visibleRooms.length).padStart(2, '0')}`} />
-
+      {/* 双列宽敞陶瓷对战卡片 */}
+      <section className="space-y-4">
         {visibleRooms.length === 0 ? (
-          <div className="border border-dashed border-line-strong bg-ink-900/70 pgr-diagonal-hatch py-14 px-6 flex flex-col items-center text-center">
-            <div className="h-14 w-14 border border-line bg-ink-950 flex items-center justify-center text-fg-muted mb-4">
-              <svg
-                aria-hidden="true"
-                width="28"
-                height="28"
-                viewBox="0 0 28 28"
-                fill="none"
-                className="text-steel-300"
-              >
-                <circle cx="14" cy="14" r="10" stroke="currentColor" strokeOpacity="0.35" strokeDasharray="3 3" />
-                <circle cx="14" cy="14" r="5" stroke="currentColor" strokeOpacity="0.65" />
-                <path d="M14 2V6M14 22V26M2 14H6M22 14H26" stroke="currentColor" strokeOpacity="0.7" />
-              </svg>
+          <div className="rounded-panel border border-dashed border-hairline-strong bg-surface/80 bg-vitrine-grid py-14 px-6 flex flex-col items-center text-center shadow-xs">
+            <div className="h-14 w-14 rounded-full border border-hairline-primary bg-surface flex items-center justify-center text-cobalt-ink mb-4 shadow-ceramic">
+              <Users className="w-6 h-6" />
             </div>
-            <h3 className="text-title-sm font-semibold text-fg mb-1.5">
-              {rooms.length === 0 ? '当前暂无活跃的作战房间' : '当前筛选条件下无匹配房间'}
+            <h3 className="text-title-sm font-bold text-fg mb-1.5">
+              {rooms.length === 0 ? '当前暂无活跃的对战房间' : '当前筛选条件下无匹配房间'}
             </h3>
             <p className="text-body-sm text-fg-secondary max-w-md mb-6 leading-relaxed">
               {rooms.length === 0
-                ? '空中花园各战区暂无公开等待的对决。您可以点击下方按钮发起新推演，或在上方输入对手给出的 Room ID 定向接入。'
-                : '可切换上方「全部频道」查看全部房间，或直接新建一场对决。'}
+                ? '巴比伦尼亚演习频道暂无公开等待中的战局。点击下方按钮建立新房间，或在上方输入房号直接接入。'
+                : '可切换「全部频道」或取消「仅看无密码房」查看所有房间，也可以立即新建一场对决。'}
             </p>
-            <Button variant="secondary" size="md" onClick={handleOpenCreateModal}>
+            <Button variant="primary" size="md" onClick={handleOpenCreateModal}>
               <Plus className="w-4 h-4" />
-              <span>立即创建对决房间</span>
+              <span>立即新建对战室</span>
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {visibleRooms.map((room) => {
               const isPlaying = room.status === RoomStatus.PLAYING;
               const isMyRoom = room.players?.some((p) => p.userId === currentUserId);
@@ -350,105 +368,101 @@ export default function RoomsLobbyPage() {
               return (
                 <div
                   key={room.roomId}
-                  className="group relative border border-line bg-ink-850 p-4 flex flex-col justify-between shadow-inset-top transition-colors duration-fast ease-enter hover:bg-ink-800 hover:border-line-strong"
+                  className="group relative overflow-hidden rounded-panel border border-hairline-primary bg-surface shadow-ceramic transition-all duration-fast hover:border-hairline-strong hover:shadow-float flex flex-col justify-between"
                 >
-                  <HudBrackets color="steel" interactive />
+                  {/* 左侧 3px 状态色条 */}
                   <span
                     aria-hidden="true"
-                    className={`absolute left-0 top-0 bottom-0 w-0.5 ${
+                    className={cn(
+                      'absolute left-0 top-0 bottom-0 w-1',
                       isPlaying
                         ? isMyRoom
-                          ? 'bg-teal-400'
-                          : 'bg-crimson-500'
+                          ? 'bg-cobalt'
+                          : 'bg-vermilion'
                         : isWaiting
-                          ? 'bg-teal-400'
-                          : 'bg-gold-300'
-                    }`}
+                          ? 'bg-cobalt'
+                          : 'bg-emerald',
+                    )}
                   />
 
-                  <div className="space-y-3">
-                    {/* 顶标：房间编号 + 锁 + 语义状态 */}
+                  <div className="p-5 pl-6 space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-num tabular-nums text-caption text-fg-secondary border border-line bg-ink-950 px-2 py-0.5">
-                        ID {room.roomId}
+                      <span className="font-mono tabular-nums text-label-sm font-semibold text-fg-secondary bg-sunken border border-hairline-subtle rounded-full px-2.5 py-0.5">
+                        #{room.roomId}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         {room.hasPassword && (
-                          <Lock
-                            className="w-3.5 h-3.5 text-gold-300"
-                            aria-label="已加密房间"
-                          />
+                          <Badge variant="amber">
+                            <Lock className="w-3 h-3" />
+                            <span>加密</span>
+                          </Badge>
                         )}
                         <Badge
+                          dot
+                          pulse={isWaiting || (isPlaying && isMyRoom)}
                           variant={
                             isPlaying
                               ? isMyRoom
-                                ? 'teal'
-                                : 'crimson'
+                                ? 'cobalt'
+                                : 'vermilion'
                               : isWaiting
-                                ? 'teal'
-                                : 'gold'
+                                ? 'cobalt'
+                                : 'emerald'
                           }
                         >
                           {isWaiting
                             ? '等待加入'
                             : isPlaying
                               ? isMyRoom
-                                ? '对决中 · 可重连'
-                                : '推演中'
+                                ? '对局中 · 可重连'
+                                : '对战中'
                               : '双方就绪'}
                         </Badge>
                       </div>
                     </div>
 
-                    {/* 房间标题 */}
-                    <h3 className="text-title-sm font-semibold text-fg truncate">
+                    <h3 className="font-display text-title-sm font-bold text-fg truncate">
                       {room.title}
                     </h3>
 
-                    {/* 双席位对峙槽可视化 */}
-                    <div className="grid grid-cols-11 items-center gap-1.5 pt-1">
-                      <div className="col-span-5 border border-line bg-ink-900 px-2 py-1.5 flex items-center gap-1.5 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 rounded-full bg-teal-400 shrink-0"
-                        />
-                        <span className="text-caption text-fg truncate">
+                    {/* 双席位对峙槽 */}
+                    <div className="grid grid-cols-11 items-center gap-2">
+                      <div className="col-span-5 rounded-sm border border-hairline-subtle bg-surface-2 px-3 py-2 flex items-center gap-2 min-w-0">
+                        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cobalt shrink-0" />
+                        <span className="text-body-sm font-medium text-fg truncate">
                           {p1?.nickname || p1?.username || '房主'}
                         </span>
                       </div>
-                      <div className="col-span-1 text-center font-display text-hud text-crimson-400 font-bold">
+
+                      <div className="col-span-1 text-center font-mono text-micro font-bold text-vermilion-ink">
                         VS
                       </div>
+
                       {p2 ? (
-                        <div className="col-span-5 border border-line bg-ink-900 px-2 py-1.5 flex items-center gap-1.5 min-w-0">
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-crimson-500 shrink-0"
-                          />
-                          <span className="text-caption text-fg truncate">
+                        <div className="col-span-5 rounded-sm border border-hairline-subtle bg-surface-2 px-3 py-2 flex items-center gap-2 min-w-0">
+                          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-vermilion shrink-0" />
+                          <span className="text-body-sm font-medium text-fg truncate">
                             {p2.nickname || p2.username || '挑战者'}
                           </span>
                         </div>
                       ) : (
-                        <div className="col-span-5 border border-dashed border-line-strong pgr-diagonal-hatch px-2 py-1.5 text-center text-hud text-fg-muted truncate">
-                          空席 · 待挑战
+                        <div className="col-span-5 rounded-sm border border-dashed border-hairline-primary bg-sunken/70 px-3 py-2 text-center text-label-sm text-fg-muted truncate">
+                          等待挑战者接入
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* 底栏行动 */}
-                  <div className="mt-4 pt-3 border-t border-line flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-caption text-fg-secondary font-num tabular-nums">
+                  <div className="px-5 pl-6 py-3 border-t border-hairline-subtle bg-surface-2/60 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-label-sm text-fg-secondary font-mono tabular-nums">
                       <Users className="w-3.5 h-3.5 text-fg-muted" />
-                      <span>{room.players.length} / 2</span>
+                      <span>{room.players.length} / 2 席位</span>
                     </div>
 
                     {isPlaying ? (
                       isMyRoom ? (
                         <Button
-                          variant="teal"
+                          variant="primary"
                           size="sm"
                           onClick={() =>
                             router.push(
@@ -459,18 +473,19 @@ export default function RoomsLobbyPage() {
                           }
                         >
                           <Zap className="w-3.5 h-3.5" />
-                          <span>重连战局</span>
+                          <span>重连战场</span>
                         </Button>
                       ) : (
-                        <span className="text-caption text-fg-disabled">推演进行中</span>
+                        <span className="text-label-sm text-fg-muted">对战进行中</span>
                       )
                     ) : (
                       <Button
-                        variant={p2 ? 'secondary' : 'teal'}
+                        variant={p2 ? 'secondary' : 'primary'}
                         size="sm"
                         onClick={() => router.push(`/rooms/${room.roomId}`)}
                       >
-                        <span>{p2 ? '观战 / 进入' : '加入对决'}</span>
+                        {room.hasPassword && !p2 && <Lock className="w-3.5 h-3.5" />}
+                        <span>{p2 ? '观战 / 查看' : '加入对战室'}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Button>
                     )}
@@ -482,11 +497,11 @@ export default function RoomsLobbyPage() {
         )}
       </section>
 
-      {/* 创建房间模态框 */}
+      {/* 新建对战室弹窗 */}
       <Dialog
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="创建战术作战房间"
+        title="创建多人对战室"
         subtitle="CREATE BATTLE CHANNEL"
         size="md"
         footer={
@@ -500,17 +515,17 @@ export default function RoomsLobbyPage() {
               type="submit"
               form="create-room-form"
             >
-              <span>确认建立战局</span>
+              <span>创建并进入</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </>
         }
       >
         <form id="create-room-form" onSubmit={handleCreateRoom} className="space-y-4">
-          <div className="border border-line bg-ink-950 px-3.5 py-2.5 flex items-center justify-between">
-            <span className="text-caption text-fg-muted">预分配房间编号</span>
-            <span className="font-num tabular-nums text-title-sm font-bold text-teal-400 tracking-wider">
-              ID {previewRoomId}
+          <div className="rounded-sm border border-hairline-subtle bg-sunken px-3.5 py-2.5 flex items-center justify-between">
+            <span className="text-label-sm text-fg-secondary">分配房间编号</span>
+            <span className="font-mono tabular-nums text-title-sm font-bold text-cobalt-ink">
+              #{previewRoomId}
             </span>
           </div>
 
@@ -521,7 +536,7 @@ export default function RoomsLobbyPage() {
             maxLength={40}
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="例如：灰鸦小队·战术演练房"
+            placeholder="例如：灰鸦演习室"
           />
 
           <Input
@@ -529,7 +544,7 @@ export default function RoomsLobbyPage() {
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="留空即为公开对决房"
+            placeholder="留空即为公开房间"
             hint="密码仅以摘要形式保存在服务端，不会出现在链接中。"
           />
         </form>

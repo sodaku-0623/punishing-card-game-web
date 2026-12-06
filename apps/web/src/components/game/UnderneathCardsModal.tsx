@@ -103,9 +103,9 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                 <div
                   key={`${uCard.instanceId}-${idx}`}
                   onClick={() => onInspectCard?.(uCard)}
-                  className="relative group border border-line bg-ink-950 p-2 flex flex-col items-center gap-2 hover:border-teal-400/70 transition-colors duration-fast cursor-pointer"
+                  className="relative group rounded-panel border border-hairline-primary bg-surface-2 p-2 flex flex-col items-center gap-2 hover:border-cobalt-border hover:bg-surface shadow-ceramic transition-colors duration-fast cursor-pointer"
                 >
-                  <div className="relative w-full aspect-card rounded-card overflow-hidden bg-ink-900">
+                  <div className="relative w-full aspect-card rounded-card overflow-hidden bg-sunken">
                     {def?.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -120,7 +120,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                         {uCard.cardNumber}
                       </div>
                     )}
-                    <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-ink-950/90 border border-line text-hud font-sans text-teal-400">
+                    <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded-xs bg-elevated/95 border border-cobalt-border text-hud font-sans text-cobalt-ink shadow-ceramic">
                       {formatCardType(def?.cardType, def?.isInstant)}
                     </div>
                   </div>
@@ -145,7 +145,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onActivateAbility?.(uCard, opt.abilityIndex);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full px-2 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Zap className="w-3 h-3 fill-current shrink-0" />
                           <span className="truncate">{opt.label}</span>
@@ -160,7 +160,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onUseInstant(uCard.instanceId);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                         >
                           <Zap className="w-3 h-3 fill-current shrink-0" />
                           <span>发动非战术【瞬时】</span>
@@ -175,7 +175,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onNonHandPlay(uCard, nonHandAction);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                         >
                           <Play className="w-3 h-3 shrink-0" />
                           <span className="truncate">{nonHandAction.label}</span>

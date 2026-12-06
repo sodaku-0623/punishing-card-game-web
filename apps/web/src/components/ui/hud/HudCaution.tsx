@@ -7,39 +7,28 @@ export interface HudCautionProps {
   className?: string;
 }
 
-/**
- * 倒三角 + CAUTION 警示标识 (docs/design/design-spec.md 5.9)
- */
 export function HudCaution({
-  label = 'CAUTION',
+  label = 'NOTICE',
   accent = 'muted',
   className,
 }: HudCautionProps) {
   const colorClass =
     accent === 'crimson'
-      ? 'text-crimson-400'
+      ? 'text-vermilion-ink'
       : accent === 'gold'
-        ? 'text-gold-300'
+        ? 'text-amber-ink'
         : 'text-fg-muted';
 
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex items-center gap-1.5 font-display text-hud uppercase select-none pointer-events-none',
+        'inline-flex items-center gap-1.5 font-mono text-eyebrow uppercase select-none pointer-events-none',
         colorClass,
         className,
       )}
     >
-      <svg
-        width="8"
-        height="7"
-        viewBox="0 0 8 7"
-        fill="currentColor"
-        className="shrink-0"
-      >
-        <path d="M0 0H8L4 7L0 0Z" />
-      </svg>
+      <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" />
       <span>{label}</span>
     </span>
   );

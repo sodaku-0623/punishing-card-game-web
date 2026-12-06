@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { CardInstance } from '@zhanshuang/shared';
 import { CardView } from './CardView';
-import { HudBrackets } from '@/components/ui';
 import { Shield, Zap, Swords, Layers, Crosshair, Users, Cpu } from 'lucide-react';
 import { sfx } from '@/lib/audio';
 import { findCardByNumberOrId } from '@/lib/cards-data';
@@ -164,12 +163,6 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
     onDragIntentChange?.(null);
   };
 
-  const bracketColor: 'crimson' | 'teal' | 'steel' = isLegalAttackTarget
-    ? 'crimson'
-    : isPlayTargetable || isEquipTargetable || isSelected || isDragOver
-    ? 'teal'
-    : 'steel';
-
   const equipCount = roleCard
     ? (roleCard.attachedEquipmentId ? 1 : 0) + (roleCard.extraAttachedEquipmentIds?.length ?? 0)
     : 0;
@@ -239,7 +232,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
       data-has-ability={hasAbility ? 'true' : undefined}
       className={`relative ${
         customClassName || 'w-full h-full'
-      } border flex flex-col items-center justify-center transition-all duration-fast ease-enter select-none group card-interactive ${
+      } rounded-panel border flex flex-col items-center justify-center transition-all duration-fast ease-enter select-none group card-interactive ${
         isAttacking
           ? attackDirection === 'DOWN'
             ? 'animate-attack-down z-50'
@@ -249,23 +242,22 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           : ''
       } ${
         isDragOver
-          ? 'drag-valid-slot'
+          ? 'drag-valid-slot border-cobalt bg-cobalt-soft'
           : isLegalAttackTarget
-          ? 'border-crimson-500 bg-crimson-500/15 shadow-glow-crimson ring-1 ring-crimson-400 cursor-crosshair'
+          ? 'border-vermilion bg-vermilion-soft shadow-float ring-2 ring-vermilion/40 cursor-crosshair'
           : isEquipTargetable
-          ? 'border-gold-300 bg-gold-300/15 ring-1 ring-gold-300 cursor-pointer'
+          ? 'border-amber-border bg-amber-soft ring-1 ring-amber/40 shadow-ceramic cursor-pointer'
           : isPlayTargetable
-          ? 'border-teal-400/80 bg-teal-400/10 shadow-glow-teal cursor-pointer'
+          ? 'border-cobalt bg-cobalt-soft ring-1 ring-cobalt/35 shadow-ceramic cursor-pointer'
           : isSelected
-          ? 'border-teal-400 bg-teal-400/10 cursor-pointer'
+          ? 'border-cobalt bg-cobalt-soft/60 ring-2 ring-cobalt/35 shadow-float cursor-pointer'
           : canAttack
-          ? 'border-crimson-500/60 bg-ink-900/40 hover:border-crimson-400'
-          : 'border-line bg-ink-900/35 hover:border-line-strong hover:bg-ink-900/55'
+          ? 'border-vermilion-border bg-surface hover:border-vermilion shadow-ceramic'
+          : roleCard
+          ? 'border-hairline-primary bg-surface hover:border-hairline-strong shadow-ceramic'
+          : 'border-hairline-primary bg-board-zone/85 shadow-inset-well hover:border-hairline-strong hover:bg-surface'
       }`}
     >
-      {/* 四角准星角标 */}
-      <HudBrackets size="sm" color={bracketColor} interactive={!!roleCard || isPlayTargetable || isEquipTargetable} />
-
       {/* 战场卡位实体 (角色 / 辅助机 / 单独占位装备) */}
       {roleCard ? (
         <div
@@ -298,12 +290,12 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           {(!roleCard.isReady || isAttacking || roleCard.isFrozen) && (
             <div className="absolute top-1 left-1 z-30 flex flex-col gap-0.5 pointer-events-none select-none">
               {(!roleCard.isReady || isAttacking) && (
-                <div className="px-1.5 py-0.5 bg-ink-950/95 text-gold-300 text-hud font-sans font-semibold border border-gold-300/60 tracking-wider">
+                <div className="px-1.5 py-0.5 rounded-full bg-elevated/95 text-amber-ink text-hud font-sans font-semibold border border-amber-border shadow-ceramic tracking-wider">
                   横置
                 </div>
               )}
               {roleCard.isFrozen && (
-                <div className="px-1.5 py-0.5 bg-ink-950/95 text-teal-400 text-hud font-sans font-semibold border border-teal-400/70 tracking-wider">
+                <div className="px-1.5 py-0.5 rounded-full bg-elevated/95 text-frost text-hud font-sans font-semibold border border-frost/60 shadow-ceramic tracking-wider">
                   冰冻
                 </div>
               )}
@@ -320,7 +312,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                 onOpenUnderneath?.(roleCard);
               }}
               aria-label={`查看下方 ${roleCard.underneathCardIds.length} 张牌`}
-              className="absolute top-1 right-1 bg-ink-950/90 hover:bg-ink-800 border border-steel-300/60 hover:border-teal-400 text-steel-300 hover:text-teal-400 text-hud px-1.5 py-px flex items-center gap-0.5 z-30 font-num tabular-nums cursor-pointer transition-colors"
+              className="absolute top-1 right-1 rounded-full bg-elevated/95 hover:bg-cobalt-soft border border-hairline-strong hover:border-cobalt-border text-fg-secondary hover:text-cobalt-ink text-hud px-1.5 py-px flex items-center gap-0.5 z-30 font-num tabular-nums shadow-ceramic cursor-pointer transition-colors"
               title={`点击查看下方 ${roleCard.underneathCardIds.length} 张牌`}
             >
               <Layers className="w-2.5 h-2.5" />
@@ -338,7 +330,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
             <div className="absolute -bottom-1.5 inset-x-0.5 z-20 flex items-center justify-center gap-0.5 flex-wrap pointer-events-none">
               {roleStats && !isTransformed && (
                 <div
-                  className="bg-ink-950/95 border border-line-strong px-1.5 py-px flex items-center gap-1 text-hud font-num tabular-nums font-bold whitespace-nowrap"
+                  className="rounded-full bg-elevated/95 border border-hairline-strong shadow-ceramic px-1.5 py-px flex items-center gap-1 text-hud font-num tabular-nums font-bold whitespace-nowrap"
                   title={
                     roleStats.ppBonus !== 0 || roleStats.dpBonus !== 0
                       ? `PP ${roleStats.pp} (${formatBonus(roleStats.ppBonus)}) / DP ${roleStats.dp}`
@@ -348,9 +340,9 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                   <span
                     className={
                       roleStats.ppBonus > 0
-                        ? 'text-teal-400'
+                        ? 'text-emerald-ink'
                         : roleStats.ppBonus < 0
-                          ? 'text-crimson-400'
+                          ? 'text-vermilion-ink'
                           : 'text-fg'
                     }
                   >
@@ -360,7 +352,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                   <span className="text-fg-disabled">/</span>
                   <span
                     className={
-                      roleStats.dpBonus < 0 ? 'text-crimson-400' : 'text-gold-300'
+                      roleStats.dpBonus < 0 ? 'text-vermilion-ink' : 'text-amber-ink'
                     }
                   >
                     {roleStats.dp}
@@ -368,32 +360,32 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                 </div>
               )}
               {roleCard.partnerCardId && (
-                <div className="bg-ink-950/95 border border-teal-400/70 text-teal-400 text-hud px-1.5 py-px font-sans font-semibold whitespace-nowrap">
+                <div className="rounded-full bg-elevated/95 border border-cobalt-border text-cobalt-ink text-hud px-1.5 py-px font-sans font-semibold shadow-ceramic whitespace-nowrap">
                   协战
                 </div>
               )}
               {slotCardKind === 'ROLE' && isTransformed && transformedStats && (
-                <div className="bg-ink-950/95 border border-teal-400/80 text-teal-400 text-hud px-1.5 py-px flex items-center gap-1 font-sans font-semibold whitespace-nowrap">
+                <div className="rounded-full bg-elevated/95 border border-cobalt-border text-cobalt-ink text-hud px-1.5 py-px flex items-center gap-1 font-sans font-semibold shadow-ceramic whitespace-nowrap">
                   <span>变身角色</span>
-                  <span className="font-num tabular-nums text-gold-300">
+                  <span className="font-num tabular-nums text-amber-ink">
                     {transformedStats.pp}/{transformedStats.dp}
                   </span>
                 </div>
               )}
               {slotCardKind === 'ASSIST' && (
-                <div className="bg-ink-950/95 border border-teal-400/80 text-teal-400 text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-semibold whitespace-nowrap">
+                <div className="rounded-full bg-elevated/95 border border-cobalt-border text-cobalt-ink text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-semibold shadow-ceramic whitespace-nowrap">
                   <Cpu className="w-2.5 h-2.5" />
                   <span>{isTransformed ? '变身辅助机' : '辅助机'}</span>
                 </div>
               )}
               {slotCardKind === 'STANDALONE_EQUIPMENT' && (
-                <div className="bg-ink-950/95 border border-gold-300/80 text-gold-300 text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-semibold whitespace-nowrap">
+                <div className="rounded-full bg-elevated/95 border border-amber-border text-amber-ink text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-semibold shadow-ceramic whitespace-nowrap">
                   <Shield className="w-2.5 h-2.5" />
                   <span>独立装备</span>
                 </div>
               )}
               {equipCount > 0 && (
-                <div className="bg-ink-950 border border-gold-300/70 text-gold-300 text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-medium whitespace-nowrap">
+                <div className="rounded-full bg-elevated/95 border border-amber-border text-amber-ink text-hud px-1.5 py-px flex items-center gap-0.5 font-sans font-medium shadow-ceramic whitespace-nowrap">
                   <Shield className="w-2.5 h-2.5" />
                   <span>{equipCount > 1 ? `装备×${equipCount}` : '装备'}</span>
                 </div>
@@ -404,14 +396,14 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           {/* 拖拽/目标引导提示条 */}
           {dropHint && dropHint.kind !== 'NONE' && dropHint.label && (
             <div
-              className={`absolute inset-x-1 top-1/2 -translate-y-1/2 z-30 px-1.5 py-0.5 border text-center text-hud font-sans font-semibold pointer-events-none ${
+              className={`absolute inset-x-1 top-1/2 -translate-y-1/2 z-30 px-1.5 py-0.5 rounded-sm border text-center text-hud font-sans font-semibold shadow-ceramic pointer-events-none ${
                 dropHint.tone === 'crimson'
-                  ? 'bg-ink-950/95 border-crimson-500 text-crimson-400'
+                  ? 'bg-elevated/95 border-vermilion text-vermilion-ink'
                   : dropHint.tone === 'gold'
-                    ? 'bg-ink-950/95 border-gold-300 text-gold-300'
+                    ? 'bg-elevated/95 border-amber-border text-amber-ink'
                     : dropHint.tone === 'teal'
-                      ? 'bg-ink-950/95 border-teal-400 text-teal-400'
-                      : 'bg-ink-950/95 border-line text-fg-muted'
+                      ? 'bg-elevated/95 border-cobalt text-cobalt-ink'
+                      : 'bg-elevated/95 border-hairline-primary text-fg-muted'
               }`}
             >
               {dropHint.label}
@@ -420,7 +412,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
 
           {unblockableReason && (
             <div
-              className="absolute bottom-5 inset-x-1 z-30 px-1 py-px bg-ink-950/95 border border-crimson-500/60 text-crimson-400 text-hud text-center truncate pointer-events-none"
+              className="absolute bottom-5 inset-x-1 z-30 px-1 py-px rounded-xs bg-elevated/95 border border-vermilion-border text-vermilion-ink text-hud text-center truncate shadow-ceramic pointer-events-none"
               title={unblockableReason}
             >
               {unblockableReason}
@@ -430,8 +422,8 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
           {/* 敌方角色：可攻击目标瞄准准星 */}
           {isOpponent && isLegalAttackTarget && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
-              <div className="relative p-2 border border-crimson-500/80 bg-ink-950/50">
-                <Crosshair className="w-6 h-6 text-crimson-400" />
+              <div className="relative p-2 rounded-full border border-vermilion bg-elevated/85 shadow-float">
+                <Crosshair className="w-6 h-6 text-vermilion" />
               </div>
             </div>
           )}
@@ -448,7 +440,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                   <button
                     type="button"
                     onClick={handleActivateButtonClick}
-                    className="px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 text-hud font-sans font-semibold active:scale-95 flex items-center gap-1 border border-fg/20 cursor-pointer transition-all duration-fast whitespace-nowrap"
+                    className="px-2.5 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber text-hud font-sans font-semibold shadow-float active:scale-95 flex items-center gap-1 border border-amber-border cursor-pointer transition-all duration-fast whitespace-nowrap"
                     title={
                       activateOptions && activateOptions.length >= 2
                         ? '点击选择要发动的【起】动能力'
@@ -467,7 +459,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                     <div
                       role="menu"
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-56 bg-ink-950/95 border border-gold-300/70 p-1 shadow-overlay z-50 flex flex-col gap-0.5"
+                      className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-56 rounded-panel bg-elevated border border-amber-border p-1 shadow-float z-50 flex flex-col gap-0.5"
                     >
                       {activateOptions.map((opt) => (
                         <button
@@ -482,9 +474,9 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                             setShowAbilityPicker(false);
                             onActivateAbility?.(roleCard.instanceId, opt.abilityIndex);
                           }}
-                          className="w-full px-2 py-1.5 text-left text-hud border border-transparent hover:border-gold-300/50 hover:bg-gold-300/15 text-fg-secondary hover:text-fg flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full px-2 py-1.5 rounded-xs text-left text-hud border border-transparent hover:border-amber-border hover:bg-amber-soft text-fg-secondary hover:text-fg flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <Zap className="w-3 h-3 text-gold-300 shrink-0" />
+                          <Zap className="w-3 h-3 text-amber-ink shrink-0" />
                           <span className="truncate">
                             {opt.grantedByEquipmentId && !opt.label.includes('[装备]')
                               ? `[装备] ${opt.label}`
@@ -505,7 +497,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                     sfx.playClick();
                     onEquipStartClick?.(roleCard.instanceId);
                   }}
-                  className="px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 text-hud font-sans font-semibold active:scale-95 flex items-center gap-1 border border-fg/20 cursor-pointer transition-all duration-fast whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber text-hud font-sans font-semibold shadow-float active:scale-95 flex items-center gap-1 border border-amber-border cursor-pointer transition-all duration-fast whitespace-nowrap"
                   title="点击选择或拖拽至我方角色完成装备 (6.4.1.b.4)"
                 >
                   <Shield className="w-3 h-3" />
@@ -521,7 +513,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                     sfx.playClick();
                     onPerformAssistClick?.(roleCard.instanceId);
                   }}
-                  className="px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 text-hud font-sans font-semibold shadow-glow-teal active:scale-95 flex items-center gap-1 border border-fg/30 cursor-pointer transition-all duration-fast whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent text-hud font-sans font-semibold shadow-float active:scale-95 flex items-center gap-1 border border-cobalt cursor-pointer transition-all duration-fast whitespace-nowrap"
                   title="自由时点发动【协战】获得协战搭档 (8.13)"
                 >
                   <Users className="w-3 h-3" />
@@ -542,7 +534,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                     sfx.playAttack();
                     onAttackClick?.(roleCard.instanceId);
                   }}
-                  className="pgr-sweep px-2 py-1 clip-corner-sm bg-crimson-500 hover:bg-crimson-400 text-fg text-hud font-sans font-semibold shadow-glow-crimson active:scale-95 flex items-center gap-1 border border-fg/30 cursor-pointer transition-all duration-fast whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-sm bg-vermilion hover:bg-vermilion/90 text-fg-on-accent text-hud font-sans font-semibold shadow-float active:scale-95 flex items-center gap-1 border border-vermilion cursor-pointer transition-all duration-fast whitespace-nowrap"
                   title={
                     canAttackPlayer === false
                       ? '【突进】本回合仅可攻击对方角色 (点击选择或拖拽至敌方角色)'
@@ -562,7 +554,7 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
                     sfx.playClick();
                     onBlockClick?.(roleCard.instanceId);
                   }}
-                  className="px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 text-hud font-sans font-semibold shadow-glow-teal active:scale-95 flex items-center gap-1 border border-fg/30 cursor-pointer transition-all duration-fast whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent text-hud font-sans font-semibold shadow-float active:scale-95 flex items-center gap-1 border border-cobalt cursor-pointer transition-all duration-fast whitespace-nowrap"
                   title="宣告该角色进行阻挡 (7.3.1.c)"
                 >
                   <Shield className="w-3 h-3 fill-current" />
@@ -574,19 +566,19 @@ export const BattlefieldSlotView: React.FC<BattlefieldSlotViewProps> = React.mem
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center text-fg-disabled select-none pointer-events-none">
-          <span className="text-hud font-display tracking-widest uppercase">
+          <span className="text-micro font-display tracking-widest uppercase">
             {isOpponent ? 'HOSTILE' : 'SECTOR'}
           </span>
-          <span className="text-caption font-num tabular-nums font-medium text-fg-muted mt-0.5">
+          <span className="mt-1 w-7 h-7 rounded-full border border-hairline-primary bg-surface/60 flex items-center justify-center text-caption font-num tabular-nums font-medium text-fg-muted">
             0{slotIndex + 1}
           </span>
           {dropHint && dropHint.kind !== 'NONE' && dropHint.label ? (
-            <span className="text-hud font-sans font-medium text-teal-400 mt-1 px-1.5 py-px border border-teal-400/50 bg-teal-400/15 text-center">
+            <span className="text-hud font-sans font-medium text-cobalt-ink mt-1.5 px-2 py-px rounded-full border border-cobalt-border bg-cobalt-soft text-center">
               {dropHint.label}
             </span>
           ) : (
             isPlayTargetable && (
-              <span className="text-hud font-sans font-medium text-teal-400 mt-1 px-1.5 py-px border border-teal-400/40 bg-teal-400/10">
+              <span className="text-hud font-sans font-medium text-cobalt-ink mt-1.5 px-2 py-px rounded-full border border-cobalt-border bg-cobalt-soft">
                 可部署
               </span>
             )

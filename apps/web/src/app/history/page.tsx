@@ -18,7 +18,6 @@ import {
   Button,
   HudRule,
   Input,
-  Panel,
   SectionHeader,
   Select,
   Tabs,
@@ -164,7 +163,7 @@ export default function HistoryPage() {
               <span>刷新记录</span>
             </Button>
             <Link href="/rooms">
-              <Button variant="primary" size="md">
+              <Button variant="cobalt" size="md">
                 <Swords className="w-4 h-4" />
                 <span>进入对战大厅</span>
               </Button>
@@ -173,42 +172,42 @@ export default function HistoryPage() {
         }
       />
 
-      {/* 战局档案 KPI 摘要栏 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pgr-enter">
-        <Panel accent="none" className="py-3">
-          <div className="text-hud font-display uppercase text-fg-muted">TOTAL MATCHES</div>
-          <div className="text-stat font-num font-bold text-fg tabular-nums mt-1">
+      {/* 战局档案一体式瓷白 KPI 摘要条 */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 rounded-panel border border-hairline-primary bg-surface shadow-ceramic divide-y lg:divide-y-0 lg:divide-x divide-hairline-subtle overflow-hidden pgr-enter">
+        <div className="px-5 py-4 flex flex-col">
+          <span className="text-micro font-display uppercase tracking-widest text-fg-muted">TOTAL MATCHES</span>
+          <span className="text-stat font-num font-bold text-fg tabular-nums mt-1">
             {kpi.total}
-          </div>
-          <div className="text-caption text-fg-muted mt-0.5">总归档战局</div>
-        </Panel>
-        <Panel accent="gold" className="py-3">
-          <div className="text-hud font-display uppercase text-fg-muted">DECIDED</div>
-          <div className="text-stat font-num font-bold text-gold-300 tabular-nums mt-1">
+          </span>
+          <span className="text-caption text-fg-muted mt-0.5">总归档战局</span>
+        </div>
+        <div className="px-5 py-4 flex flex-col">
+          <span className="text-micro font-display uppercase tracking-widest text-amber-ink">DECIDED</span>
+          <span className="text-stat font-num font-bold text-amber-ink tabular-nums mt-1">
             {kpi.decided}
-          </div>
-          <div className="text-caption text-fg-muted mt-0.5">已分胜负</div>
-        </Panel>
-        <Panel accent="teal" className="py-3">
-          <div className="text-hud font-display uppercase text-fg-muted">AVG DURATION</div>
-          <div className="text-title font-num font-bold text-teal-400 tabular-nums mt-1">
+          </span>
+          <span className="text-caption text-fg-muted mt-0.5">已分胜负</span>
+        </div>
+        <div className="px-5 py-4 flex flex-col">
+          <span className="text-micro font-display uppercase tracking-widest text-cobalt-ink">AVG DURATION</span>
+          <span className="text-title font-num font-bold text-cobalt-ink tabular-nums mt-1">
             {kpi.avgMinutes}
-          </div>
-          <div className="text-caption text-fg-muted mt-0.5">平均对局时长</div>
-        </Panel>
-        <Panel accent="crimson" className="py-3">
-          <div className="text-hud font-display uppercase text-fg-muted">DRAWS</div>
-          <div className="text-stat font-num font-bold text-fg-secondary tabular-nums mt-1">
+          </span>
+          <span className="text-caption text-fg-muted mt-0.5">平均对局时长</span>
+        </div>
+        <div className="px-5 py-4 flex flex-col">
+          <span className="text-micro font-display uppercase tracking-widest text-vermilion-ink">DRAWS</span>
+          <span className="text-stat font-num font-bold text-fg-secondary tabular-nums mt-1">
             {kpi.draws}
-          </div>
-          <div className="text-caption text-fg-muted mt-0.5">平局归档</div>
-        </Panel>
+          </span>
+          <span className="text-caption text-fg-muted mt-0.5">平局归档</span>
+        </div>
       </div>
 
       {/* 筛选、搜索与排序 */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pgr-enter">
         <Tabs
-          variant="pill"
+          variant="segmented"
           items={STATUS_TABS}
           value={statusFilter}
           onChange={(id) => setStatusFilter(id as StatusFilter)}
@@ -249,8 +248,8 @@ export default function HistoryPage() {
       <HudRule code="ARCHIVED BATTLE LOGS" />
 
       {fetchError ? (
-        <div className="border border-crimson-500/50 bg-crimson-500/10 py-12 px-6 flex flex-col items-center text-center">
-          <AlertTriangle className="w-8 h-8 text-crimson-400 mb-3" />
+        <div className="rounded-panel border border-vermilion-border bg-vermilion-soft py-12 px-6 flex flex-col items-center text-center shadow-ceramic">
+          <AlertTriangle className="w-8 h-8 text-vermilion-ink mb-3" />
           <h2 className="text-title-sm font-semibold text-fg mb-1">读取战局记录失败</h2>
           <p className="text-body-sm text-fg-secondary max-w-md mb-5">{fetchError}</p>
           <Button variant="secondary" size="md" onClick={fetchHistory}>
@@ -259,8 +258,8 @@ export default function HistoryPage() {
           </Button>
         </div>
       ) : filteredList.length === 0 ? (
-        <div className="border border-dashed border-line-strong bg-ink-900/60 py-16 px-6 flex flex-col items-center text-center">
-          <div className="h-12 w-12 border border-line bg-ink-850 flex items-center justify-center text-fg-muted mb-4">
+        <div className="rounded-panel border border-dashed border-hairline-strong bg-surface/80 py-16 px-6 flex flex-col items-center text-center shadow-ceramic">
+          <div className="h-12 w-12 rounded-panel border border-hairline-primary bg-surface-2 flex items-center justify-center text-fg-muted mb-4">
             <Swords className="w-6 h-6" />
           </div>
           <h2 className="text-title-sm font-semibold text-fg mb-1.5">
@@ -270,35 +269,33 @@ export default function HistoryPage() {
             尚未检索到已结算或进行中的对战数据。前往大厅开启一场实战对决即可自动归档。
           </p>
           <Link href="/rooms">
-            <Button variant="secondary" size="md">
+            <Button variant="cobalt" size="md">
               前往大厅作战
             </Button>
           </Link>
         </div>
       ) : (
-        <div className="border border-line divide-y divide-line pgr-enter pgr-delay-1">
-          {filteredList.map((game, idx) => (
+        <div className="flex flex-col gap-3 pgr-enter pgr-delay-1">
+          {filteredList.map((game) => (
             <div
               key={game.id}
-              className={`group relative px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors duration-fast ease-enter hover:bg-ink-700 ${
-                idx % 2 === 1 ? 'bg-ink-800/70' : 'bg-ink-850'
-              }`}
+              className="group relative rounded-panel border border-hairline-primary bg-surface hover:bg-surface-2 hover:border-cobalt-border shadow-ceramic px-5 py-4 pl-6 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-fast overflow-hidden"
             >
-              {/* 左侧语义状态条 */}
+              {/* 左侧 4px 语义状态条 */}
               <span
                 aria-hidden="true"
-                className={`absolute left-0 top-0 bottom-0 w-0.5 ${
+                className={`absolute left-0 top-0 bottom-0 w-1 ${
                   game.isDraw
-                    ? 'bg-line-strong'
+                    ? 'bg-hairline-strong'
                     : game.winnerUserId
-                      ? 'bg-gold-300'
-                      : 'bg-teal-400'
+                      ? 'bg-amber'
+                      : 'bg-cobalt'
                 }`}
               />
 
               <div className="space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-caption">
-                  <span className="font-num tabular-nums px-2 py-0.5 border border-line bg-ink-900 text-fg font-semibold">
+                  <span className="font-num tabular-nums px-2 py-0.5 rounded-xs border border-hairline-primary bg-sunken text-fg font-semibold">
                     {game.id}
                   </span>
                   <span className="text-fg-muted">
@@ -314,12 +311,12 @@ export default function HistoryPage() {
                   {game.isDraw ? (
                     <Badge variant="neutral">平局 DRAW</Badge>
                   ) : game.winnerUserId ? (
-                    <Badge variant="gold">
+                    <Badge variant="amber">
                       <Trophy className="w-3 h-3" />
                       <span>胜者：{game.winnerUserId}</span>
                     </Badge>
                   ) : (
-                    <Badge variant="teal">推演进行中</Badge>
+                    <Badge variant="cobalt">推演进行中</Badge>
                   )}
 
                   {game.finishReason && (
@@ -340,9 +337,9 @@ export default function HistoryPage() {
 
               <div className="shrink-0 self-end md:self-center">
                 <Link href={`/replay/${encodeURIComponent(game.id)}`}>
-                  <Button variant="secondary" size="md">
+                  <Button variant="cobalt" size="md">
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>观战全景回放</span>
+                    <span>进入复盘工作室</span>
                   </Button>
                 </Link>
               </div>

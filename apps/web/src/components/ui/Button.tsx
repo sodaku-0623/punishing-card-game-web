@@ -3,8 +3,17 @@
 import React from 'react';
 import { cn } from '@/lib/cn';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'teal' | 'ghost' | 'danger' | 'icon';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonVariant =
+  | 'primary'
+  | 'cobalt'
+  | 'ink'
+  | 'secondary'
+  | 'teal'
+  | 'ghost'
+  | 'danger'
+  | 'danger-subtle'
+  | 'icon';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -14,33 +23,41 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-crimson-500 text-fg clip-corner-sm pgr-sweep shadow-inset-top hover:bg-crimson-hover active:bg-crimson-700 active:scale-95 disabled:bg-ink-600 disabled:text-fg-disabled disabled:hover:bg-ink-600 disabled:active:scale-100',
+    'bg-cobalt text-fg-on-accent border border-transparent shadow-ceramic hover:bg-cobalt-hover disabled:bg-sunken disabled:text-fg-disabled disabled:border-hairline-subtle disabled:shadow-none',
+  cobalt:
+    'bg-cobalt text-fg-on-accent border border-transparent shadow-ceramic hover:bg-cobalt-hover disabled:bg-sunken disabled:text-fg-disabled disabled:border-hairline-subtle disabled:shadow-none',
+  ink:
+    'bg-fg text-fg-inverse border border-transparent shadow-ceramic hover:bg-fg/90 disabled:bg-sunken disabled:text-fg-disabled disabled:shadow-none',
   secondary:
-    'bg-ink-850/60 border border-line-strong text-fg pgr-sweep shadow-inset-top hover:bg-ink-800 hover:border-fg/50 active:bg-ink-700 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+    'bg-surface text-fg border border-hairline-primary shadow-ceramic hover:bg-surface-2 hover:border-hairline-strong disabled:bg-sunken disabled:text-fg-disabled disabled:border-hairline-subtle disabled:shadow-none',
   teal:
-    'bg-teal-900/60 border border-line-teal text-teal-400 pgr-sweep shadow-inset-top hover:bg-teal-400/15 hover:border-teal-400 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+    'bg-cobalt-soft text-cobalt-ink border border-cobalt-border shadow-xs hover:bg-cobalt hover:text-fg-on-accent hover:border-cobalt disabled:bg-sunken disabled:text-fg-disabled disabled:border-hairline-subtle',
   ghost:
-    'bg-transparent text-fg-secondary hover:text-fg hover:bg-ink-800/70 active:bg-ink-700 disabled:text-fg-disabled disabled:hover:bg-transparent',
+    'bg-transparent text-fg-secondary border border-transparent hover:bg-sunken hover:text-fg disabled:text-fg-disabled disabled:hover:bg-transparent',
   danger:
-    'bg-transparent border border-line-crimson text-crimson-400 hover:bg-crimson-900/60 hover:border-crimson-400 active:bg-crimson-700/50 active:scale-95 disabled:bg-ink-600 disabled:border-line disabled:text-fg-disabled',
+    'bg-vermilion text-fg-on-accent border border-transparent shadow-ceramic hover:bg-vermilion-hover disabled:bg-sunken disabled:text-fg-disabled disabled:shadow-none',
+  'danger-subtle':
+    'bg-vermilion-soft text-vermilion-ink border border-vermilion-border hover:bg-vermilion hover:text-fg-on-accent hover:border-vermilion disabled:bg-sunken disabled:text-fg-disabled disabled:border-hairline-subtle',
   icon:
-    'bg-ink-850/60 border border-line text-fg-secondary hover:text-fg hover:border-line-strong hover:bg-ink-800 active:bg-ink-700 disabled:bg-ink-600 disabled:text-fg-disabled',
+    'bg-surface text-fg-secondary border border-hairline-primary shadow-xs hover:text-fg hover:border-hairline-strong hover:bg-surface-2 disabled:bg-sunken disabled:text-fg-disabled',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-caption gap-1.5',
+  xs: 'h-7 px-2.5 text-label-sm gap-1',
+  sm: 'h-8 px-3 text-label-sm gap-1.5',
   md: 'h-9 px-4 text-body-sm gap-2',
-  lg: 'h-11 px-6 text-body gap-2',
+  lg: 'h-11 px-5 text-body-md gap-2',
 };
 
 const ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-7 w-7 p-0',
-  md: 'h-8 w-8 p-0',
-  lg: 'h-10 w-10 p-0',
+  xs: 'h-7 w-7 p-0',
+  sm: 'h-8 w-8 p-0',
+  md: 'h-9 w-9 p-0',
+  lg: 'h-11 w-11 p-0',
 };
 
 /**
- * 战双战术按钮 (docs/design/design-spec.md 5.1)
+ * 巴比伦尼亚白瓷协议 V2.0 按钮组件
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(
@@ -64,8 +81,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         className={cn(
-          'inline-flex items-center justify-center font-medium whitespace-nowrap rounded-none select-none',
-          'transition-all duration-fast ease-enter cursor-pointer disabled:cursor-not-allowed',
+          'inline-flex items-center justify-center rounded-sm font-medium whitespace-nowrap select-none',
+          'transition-all duration-fast ease-enter cursor-pointer active:translate-y-px disabled:cursor-not-allowed disabled:active:translate-y-0',
           VARIANT_CLASSES[variant],
           variant === 'icon' ? ICON_SIZE_CLASSES[size] : SIZE_CLASSES[size],
           className,
@@ -75,7 +92,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {loading && (
           <span
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 border border-current border-t-transparent rounded-full animate-spin"
+            className="h-3.5 w-3.5 shrink-0 border-2 border-current border-t-transparent rounded-full animate-spin"
           />
         )}
         {children}

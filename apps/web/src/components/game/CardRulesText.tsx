@@ -13,18 +13,18 @@ const TOKEN_PATTERN =
 
 function getTimingTagClass(tag: string): string {
   if (tag === '【出】' || tag === '【升变】' || tag === '【协战】') {
-    return 'bg-teal-400/15 text-teal-400 border-teal-400/45';
+    return 'bg-cobalt-soft text-cobalt-ink border-cobalt-border';
   }
   if (tag === '【起】' || tag === '【瞬时】' || tag === '【协战代价】' || tag === '【协战费用】') {
-    return 'bg-gold-300/15 text-gold-300 border-gold-300/45';
+    return 'bg-amber-soft text-amber-ink border-amber-border';
   }
   if (tag === '【自】' || tag === '【充能自】') {
-    return 'bg-crimson-500/15 text-crimson-400 border-crimson-500/45';
+    return 'bg-vermilion-soft text-vermilion-ink border-vermilion-border';
   }
   if (tag === '【永】') {
-    return 'bg-success/15 text-success border-success/45';
+    return 'bg-emerald-soft text-emerald-ink border-emerald-border';
   }
-  return 'bg-ink-850 text-teal-400 border-line-strong';
+  return 'bg-surface-2 text-cobalt-ink border-hairline-strong';
 }
 
 /**
@@ -51,7 +51,7 @@ export const CardRulesText: React.FC<CardRulesTextProps> = React.memo(
                   return (
                     <span
                       key={segIdx}
-                      className={`inline-flex items-center px-1 py-px mr-1 text-hud font-sans font-semibold border align-baseline ${getTimingTagClass(
+                      className={`inline-flex items-center px-1.5 py-px mr-1 rounded-xs text-hud font-sans font-semibold border align-baseline ${getTimingTagClass(
                         seg
                       )}`}
                     >
@@ -63,7 +63,7 @@ export const CardRulesText: React.FC<CardRulesTextProps> = React.memo(
                   return (
                     <span
                       key={segIdx}
-                      className="inline-flex items-center px-1 py-px mx-0.5 text-hud font-sans bg-ink-850 text-steel-300 border border-line align-baseline"
+                      className="inline-flex items-center px-1.5 py-px mx-0.5 rounded-xs text-hud font-sans bg-surface-2 text-fg-secondary border border-hairline-primary align-baseline"
                     >
                       {seg}
                     </span>

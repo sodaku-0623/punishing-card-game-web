@@ -26,7 +26,6 @@ import {
   Panel,
   SectionHeader,
   Dialog,
-  HudBrackets,
 } from '@/components/ui';
 
 interface AdminStats {
@@ -143,7 +142,7 @@ export default function AdminDashboardPage() {
   if (authLoading) {
     return (
       <AppShell className="flex flex-col items-center justify-center py-24 text-center">
-        <Cpu className="w-8 h-8 text-crimson-500 animate-spin mb-4" />
+        <Cpu className="w-8 h-8 text-cobalt-ink animate-spin mb-4" />
         <p className="text-body-sm text-fg-secondary">正在验证总控安全授权凭证...</p>
       </AppShell>
     );
@@ -152,9 +151,8 @@ export default function AdminDashboardPage() {
   if (!isLoggedIn || !isAdmin) {
     return (
       <AppShell className="flex items-center justify-center py-16">
-        <div className="max-w-md w-full border border-crimson-500/60 bg-ink-900 p-8 text-center relative">
-          <HudBrackets color="crimson" />
-          <div className="h-14 w-14 mx-auto mb-5 border border-crimson-500/60 bg-crimson-700/20 flex items-center justify-center text-crimson-400">
+        <div className="max-w-md w-full rounded-panel border border-vermilion-border bg-surface p-8 text-center shadow-ceramic">
+          <div className="h-14 w-14 mx-auto mb-5 rounded-panel border border-vermilion-border bg-vermilion-soft flex items-center justify-center text-vermilion-ink">
             <ShieldAlert className="w-7 h-7" />
           </div>
           <h1 className="text-title font-bold text-fg mb-2">安全防护阻断：需要管理员权限</h1>
@@ -195,7 +193,7 @@ export default function AdminDashboardPage() {
             </Button>
             <Link href="/admin/monitor">
               <Button variant="secondary" size="md">
-                <Activity className="w-4 h-4 text-teal-400" />
+                <Activity className="w-4 h-4 text-cobalt-ink" />
                 <span>性能看板</span>
               </Button>
             </Link>
@@ -211,85 +209,81 @@ export default function AdminDashboardPage() {
 
       {/* 关键指标卡片 */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pgr-enter">
-        <div className="relative border border-line bg-ink-850 p-5 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
+        <div className="rounded-panel border border-hairline-primary bg-surface p-5 flex flex-col justify-between shadow-ceramic">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <span className="font-display text-hud uppercase text-fg-muted">
+              <span className="font-mono text-eyebrow uppercase text-fg-muted">
                 CARD ARCHIVE
               </span>
-              <div className="font-num tabular-nums text-display font-bold text-fg mt-1">
+              <div className="font-mono tabular-nums text-display-md font-bold text-fg mt-1">
                 {stats.totalCards}
               </div>
             </div>
-            <Database className="w-5 h-5 text-teal-400" />
+            <Database className="w-5 h-5 text-cobalt-ink" />
           </div>
-          <div className="flex items-center justify-between pt-3 border-t border-line text-caption">
-            <span className="inline-flex items-center gap-1 text-success font-num">
+          <div className="flex items-center justify-between pt-3 border-t border-hairline-subtle text-label-sm">
+            <span className="inline-flex items-center gap-1 text-emerald-ink font-mono">
               <CheckCircle2 className="w-3.5 h-3.5" />
               已实装 {stats.activeCards}
             </span>
-            <span className="text-fg-muted font-num">下架 {stats.inactiveCards}</span>
+            <span className="text-fg-muted font-mono">下架 {stats.inactiveCards}</span>
           </div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-5 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
+        <div className="rounded-panel border border-hairline-primary bg-surface p-5 flex flex-col justify-between shadow-ceramic">
           <div className="flex items-start justify-between mb-4">
             <div className="min-w-0">
-              <span className="font-display text-hud uppercase text-fg-muted">
+              <span className="font-mono text-eyebrow uppercase text-fg-muted">
                 RULES ENGINE
               </span>
-              <div className="text-body font-semibold text-fg mt-2 truncate">
+              <div className="text-body-md font-semibold text-fg mt-2 truncate">
                 {stats.rulesEngineVersion}
               </div>
             </div>
-            <Terminal className="w-5 h-5 text-gold-300 shrink-0" />
+            <Terminal className="w-5 h-5 text-amber-ink shrink-0" />
           </div>
-          <div className="flex items-center justify-between pt-3 border-t border-line text-caption">
+          <div className="flex items-center justify-between pt-3 border-t border-hairline-subtle text-label-sm">
             <span className="text-fg-secondary">HFSM 状态机权威仲裁</span>
-            <span className="text-success font-num">0 越权</span>
+            <span className="text-emerald-ink font-mono">0 越权</span>
           </div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-5 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
+        <div className="rounded-panel border border-hairline-primary bg-surface p-5 flex flex-col justify-between shadow-ceramic">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <span className="font-display text-hud uppercase text-fg-muted">
+              <span className="font-mono text-eyebrow uppercase text-fg-muted">
                 ACTIVE ROOMS
               </span>
-              <div className="font-num tabular-nums text-display font-bold text-fg mt-1">
+              <div className="font-mono tabular-nums text-display-md font-bold text-fg mt-1">
                 {stats.activeRooms}
               </div>
             </div>
-            <Swords className="w-5 h-5 text-crimson-400" />
+            <Swords className="w-5 h-5 text-vermilion-ink" />
           </div>
-          <div className="flex items-center justify-between pt-3 border-t border-line text-caption">
-            <span className="text-fg-muted font-num">进行中对局 {stats.activeGames}</span>
-            <Link href="/rooms" className="text-teal-400 hover:underline inline-flex items-center gap-0.5">
+          <div className="flex items-center justify-between pt-3 border-t border-hairline-subtle text-label-sm">
+            <span className="text-fg-muted font-mono">进行中对局 {stats.activeGames}</span>
+            <Link href="/rooms" className="text-cobalt-ink hover:underline inline-flex items-center gap-0.5">
               大厅 <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
         </div>
 
-        <div className="relative border border-line bg-ink-850 p-5 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
+        <div className="rounded-panel border border-hairline-primary bg-surface p-5 flex flex-col justify-between shadow-ceramic">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <span className="font-display text-hud uppercase text-fg-muted">
+              <span className="font-mono text-eyebrow uppercase text-fg-muted">
                 SERVER LOAD
               </span>
-              <div className="font-num tabular-nums text-display font-bold text-success mt-1">
+              <div className="font-mono tabular-nums text-display-md font-bold text-emerald-ink mt-1">
                 {stats.memoryRssMb}
-                <span className="text-caption font-normal text-fg-muted ml-1">MB</span>
+                <span className="text-label-sm font-normal text-fg-muted ml-1">MB</span>
               </div>
             </div>
-            <Activity className="w-5 h-5 text-success" />
+            <Activity className="w-5 h-5 text-emerald-ink" />
           </div>
-          <div className="flex items-center justify-between pt-3 border-t border-line text-caption">
+          <div className="flex items-center justify-between pt-3 border-t border-hairline-subtle text-label-sm">
             <span className="text-fg-muted">运行时长</span>
-            <span className="font-num text-fg-secondary">{formatUptime(stats.uptimeSeconds)}</span>
+            <span className="font-mono text-fg-secondary">{formatUptime(stats.uptimeSeconds)}</span>
           </div>
         </div>
       </section>
@@ -300,7 +294,6 @@ export default function AdminDashboardPage() {
           className="lg:col-span-2"
           title="卡牌数据中心与扩展维护"
           subtitle="CARD OPERATIONS"
-          brackets
         >
           <p className="text-body-sm text-fg-secondary leading-relaxed mb-5">
             支持对《战双帕弥什 卡牌对战》全量卡表进行在线查看、属性编辑、效果文勘误（Errata）以及批量导入备份。每次卡牌变更将自动生成独立快照版本链（CardVersion）。
@@ -309,31 +302,31 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Link
               href="/admin/cards"
-              className="group p-5 border border-line bg-ink-900 hover:bg-ink-800 hover:border-line-strong transition-colors flex flex-col items-center text-center pgr-sweep"
+              className="group p-5 rounded-panel border border-hairline-primary bg-surface-2 hover:bg-surface hover:border-cobalt-border transition-colors flex flex-col items-center text-center shadow-xs"
             >
-              <BookOpen className="w-6 h-6 text-teal-400 mb-2.5" />
+              <BookOpen className="w-6 h-6 text-cobalt-ink mb-2.5" />
               <span className="text-body-sm font-semibold text-fg">卡牌全表运维</span>
-              <span className="text-caption text-fg-muted mt-1">搜索、编辑与勘误</span>
+              <span className="text-label-sm text-fg-muted mt-1">搜索、编辑与勘误</span>
             </Link>
 
             <button
               type="button"
               onClick={() => setBatchModalOpen(true)}
-              className="group p-5 border border-line bg-ink-900 hover:bg-ink-800 hover:border-line-strong transition-colors flex flex-col items-center text-center pgr-sweep cursor-pointer"
+              className="group p-5 rounded-panel border border-hairline-primary bg-surface-2 hover:bg-surface hover:border-emerald-border transition-colors flex flex-col items-center text-center shadow-xs cursor-pointer"
             >
-              <Upload className="w-6 h-6 text-success mb-2.5" />
+              <Upload className="w-6 h-6 text-emerald-ink mb-2.5" />
               <span className="text-body-sm font-semibold text-fg">批量导入新卡包</span>
-              <span className="text-caption text-fg-muted mt-1">导入 JSON 扩展卡表</span>
+              <span className="text-label-sm text-fg-muted mt-1">导入 JSON 扩展卡表</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportJson}
-              className="group p-5 border border-line bg-ink-900 hover:bg-ink-800 hover:border-line-strong transition-colors flex flex-col items-center text-center pgr-sweep cursor-pointer"
+              className="group p-5 rounded-panel border border-hairline-primary bg-surface-2 hover:bg-surface hover:border-amber-border transition-colors flex flex-col items-center text-center shadow-xs cursor-pointer"
             >
-              <Download className="w-6 h-6 text-gold-300 mb-2.5" />
+              <Download className="w-6 h-6 text-amber-ink mb-2.5" />
               <span className="text-body-sm font-semibold text-fg">导出全量卡表</span>
-              <span className="text-caption text-fg-muted mt-1">下载当前数据库备份</span>
+              <span className="text-label-sm text-fg-muted mt-1">下载当前数据库备份</span>
             </button>
           </div>
         </Panel>
@@ -351,11 +344,11 @@ export default function AdminDashboardPage() {
             ].map((item) => (
               <div
                 key={item.name}
-                className="p-3 border border-line bg-ink-900 flex items-center justify-between gap-2"
+                className="p-3 rounded-sm border border-hairline-subtle bg-surface-2 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <div className="text-body-sm font-semibold text-fg truncate">{item.name}</div>
-                  <div className="text-caption text-fg-muted truncate">{item.desc}</div>
+                  <div className="text-label-sm text-fg-muted truncate">{item.desc}</div>
                 </div>
                 <Badge variant="success">50 张合规</Badge>
               </div>
@@ -407,14 +400,14 @@ export default function AdminDashboardPage() {
             onChange={(e) => setBatchJsonInput(e.target.value)}
             aria-label="批量卡牌 JSON 数据"
             placeholder={`[\n  {\n    "cardNumber": "EX01-001",\n    "name": "测试新卡牌",\n    "cardType": "ROLE",\n    "attribute": "PHYSICAL",\n    "cost": 3,\n    "basePP": 3500,\n    "baseDP": 1,\n    "traits": ["测试"],\n    "rulesText": "【出】：抽1张牌。"\n  }\n]`}
-            className="w-full h-64 bg-ink-800 border border-line p-3 text-caption font-num text-fg placeholder:text-fg-disabled focus:outline-none focus:border-teal-400 rounded-none"
+            className="w-full h-64 rounded-sm bg-sunken border border-hairline-primary p-3 text-label-sm font-mono text-fg placeholder:text-fg-disabled shadow-inset-well focus:outline-none focus:border-cobalt"
           />
           {importStatus && (
             <div
-              className={`p-3 border text-caption ${
+              className={`p-3 rounded-sm border text-label-sm ${
                 importStatus.startsWith('成功')
-                  ? 'border-success/50 bg-success/10 text-success'
-                  : 'border-crimson-500/60 bg-crimson-700/20 text-crimson-400'
+                  ? 'border-emerald-border bg-emerald-soft text-emerald-ink'
+                  : 'border-vermilion-border bg-vermilion-soft text-vermilion-ink'
               }`}
             >
               {importStatus}

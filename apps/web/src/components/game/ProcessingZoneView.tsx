@@ -5,7 +5,6 @@ import { CardInstance, PublicGameState } from '@zhanshuang/shared';
 import { findCardByNumberOrId, formatCardType } from '@/lib/cards-data';
 import { Layers, Zap } from 'lucide-react';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
-import { HudBrackets } from '@/components/ui';
 
 interface ProcessingZoneViewProps {
   gameState: PublicGameState;
@@ -53,16 +52,16 @@ export function ProcessingZoneView({
           }}
           onMouseEnter={() => onCardHover?.(card)}
           onMouseLeave={() => onCardHover?.(null)}
-          className={`flex flex-col items-center gap-1 p-1 border transition-colors duration-fast cursor-pointer shrink-0 ${
+          className={`flex flex-col items-center gap-1 p-1 rounded-sm border transition-colors duration-fast cursor-pointer shrink-0 ${
             isAirborneCard
-              ? 'border-gold-300/70 bg-gold-300/10 hover:border-gold-300 w-16'
-              : 'border-teal-400/70 bg-teal-400/10 hover:border-teal-400 w-full'
+              ? 'border-amber-border bg-amber-soft hover:border-amber w-16'
+              : 'border-cobalt-border bg-cobalt-soft hover:border-cobalt w-full'
           }`}
           title={isAirborneCard ? '浮空模式中（下回合开始时回到战场）' : '点击检视生效中的卡牌效果'}
         >
           <div
-            className={`relative w-12 sm:w-14 aspect-card rounded-card overflow-hidden border bg-ink-950 ${
-              isAirborneCard ? 'border-gold-300/60' : 'border-teal-400/50'
+            className={`relative w-12 sm:w-14 aspect-card rounded-card overflow-hidden border bg-surface ${
+              isAirborneCard ? 'border-amber-border' : 'border-cobalt-border'
             }`}
           >
             {def?.imageUrl ? (
@@ -79,8 +78,8 @@ export function ProcessingZoneView({
               </div>
             )}
             <div
-              className={`absolute bottom-0 inset-x-0 bg-ink-950/90 text-hud text-center font-sans py-px ${
-                isAirborneCard ? 'text-gold-300 font-semibold' : 'text-teal-400'
+              className={`absolute bottom-0 inset-x-0 bg-elevated/95 border-t border-hairline-primary text-hud text-center font-sans py-px ${
+                isAirborneCard ? 'text-amber-ink font-semibold' : 'text-cobalt-ink font-semibold'
               }`}
             >
               {isAirborneCard ? '浮空' : '生效中'}
@@ -98,7 +97,7 @@ export function ProcessingZoneView({
                 e.stopPropagation();
                 onResolveClick?.();
               }}
-              className="w-full py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 text-hud font-semibold font-sans flex items-center justify-center gap-0.5 cursor-pointer transition-colors"
+              className="w-full py-0.5 rounded-xs bg-cobalt hover:bg-cobalt-hover text-fg-on-accent text-hud font-semibold font-sans flex items-center justify-center gap-0.5 cursor-pointer transition-colors"
             >
               <Zap className="w-2.5 h-2.5 fill-current" />
               <span>处理决策</span>
@@ -118,15 +117,15 @@ export function ProcessingZoneView({
         }}
         onMouseEnter={() => onCardHover?.(card)}
         onMouseLeave={() => onCardHover?.(null)}
-        className={`relative flex items-center gap-3 p-2.5 border transition-colors duration-fast cursor-pointer shrink-0 ${
+        className={`relative flex items-center gap-3 p-2.5 rounded-panel border transition-colors duration-fast cursor-pointer shrink-0 ${
           isAirborneCard
-            ? 'border-gold-300/70 bg-gold-300/10 hover:border-gold-300'
-            : 'border-teal-400/70 bg-teal-400/10 hover:border-teal-400'
+            ? 'border-amber-border bg-amber-soft hover:border-amber'
+            : 'border-cobalt-border bg-cobalt-soft hover:border-cobalt'
         }`}
       >
         <div
-          className={`relative w-12 h-16 rounded-card overflow-hidden border flex-shrink-0 bg-ink-950 ${
-            isAirborneCard ? 'border-gold-300/60' : 'border-teal-400/50'
+          className={`relative w-12 h-16 rounded-card overflow-hidden border flex-shrink-0 bg-surface ${
+            isAirborneCard ? 'border-amber-border' : 'border-cobalt-border'
           }`}
         >
           {def?.imageUrl ? (
@@ -143,8 +142,8 @@ export function ProcessingZoneView({
             </div>
           )}
           <div
-            className={`absolute bottom-0 inset-x-0 bg-ink-950/90 text-hud text-center font-sans ${
-              isAirborneCard ? 'text-gold-300 font-semibold' : 'text-teal-400'
+            className={`absolute bottom-0 inset-x-0 bg-elevated/95 border-t border-hairline-primary text-hud text-center font-sans ${
+              isAirborneCard ? 'text-amber-ink font-semibold' : 'text-cobalt-ink font-semibold'
             }`}
           >
             {isAirborneCard ? '浮空' : '生效中'}
@@ -157,10 +156,10 @@ export function ProcessingZoneView({
               {def?.name || card.cardNumber}
             </span>
             <span
-              className={`text-hud px-1 py-px border font-sans shrink-0 ${
+              className={`text-hud px-1.5 py-px rounded-full border font-sans shrink-0 ${
                 isAirborneCard
-                  ? 'bg-gold-300/15 border-gold-300/50 text-gold-300'
-                  : 'bg-teal-400/15 border-teal-400/40 text-teal-400'
+                  ? 'bg-elevated border-amber-border text-amber-ink'
+                  : 'bg-elevated border-cobalt-border text-cobalt-ink'
               }`}
             >
               {isAirborneCard ? '浮空' : formatCardType(def?.cardType, def?.isInstant)}
@@ -177,7 +176,7 @@ export function ProcessingZoneView({
                 e.stopPropagation();
                 onResolveClick?.();
               }}
-              className="mt-1.5 px-2.5 py-0.5 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 text-hud font-semibold font-sans flex items-center gap-1 cursor-pointer transition-colors"
+              className="mt-1.5 px-2.5 py-0.5 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent text-hud font-semibold font-sans flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Zap className="w-3 h-3 fill-current" />
               <span>处理决策</span>
@@ -191,17 +190,15 @@ export function ProcessingZoneView({
   if (compact) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center p-2 border border-dashed bg-ink-900/80 hover:bg-ink-900/95 transition-colors duration-fast w-full h-full max-h-96 flex-shrink-0 select-none group ${
-          hasAnyCard ? 'border-teal-400/70' : 'border-line-strong'
+        className={`relative flex flex-col items-center justify-center p-2 rounded-panel border border-dashed bg-surface/90 hover:bg-surface shadow-ceramic transition-colors duration-fast w-full h-full max-h-96 flex-shrink-0 select-none group ${
+          hasAnyCard ? 'border-cobalt-border' : 'border-hairline-strong'
         }`}
       >
-        <HudBrackets size="sm" color={hasAnyCard ? 'teal' : 'steel'} />
-
         <div className="text-hud tracking-wider text-fg-muted font-sans flex items-center gap-1 mb-1.5 select-none">
-          <Zap className="w-3 h-3 text-teal-400" />
+          <Zap className="w-3 h-3 text-cobalt-ink" />
           <span>{isMyZone ? '己方处理' : '敌方处理'}</span>
           {airborneCards.length > 0 && (
-            <span className="font-num text-gold-300">({airborneCards.length})</span>
+            <span className="font-num text-amber-ink">({airborneCards.length})</span>
           )}
         </div>
 
@@ -222,15 +219,13 @@ export function ProcessingZoneView({
 
   return (
     <div
-      className={`relative flex flex-col items-center justify-center p-3 border border-dashed bg-ink-900/75 hover:bg-ink-900/90 transition-colors duration-fast min-h-36 sm:min-h-40 w-full ${
-        hasAnyCard ? 'border-teal-400/70' : 'border-line-strong'
+      className={`relative flex flex-col items-center justify-center p-3 rounded-panel border border-dashed bg-surface/90 hover:bg-surface shadow-ceramic transition-colors duration-fast min-h-36 sm:min-h-40 w-full ${
+        hasAnyCard ? 'border-cobalt-border' : 'border-hairline-strong'
       }`}
     >
-      <HudBrackets size="sm" color={hasAnyCard ? 'teal' : 'steel'} />
-
       <div className="text-caption tracking-wider text-fg-secondary font-sans flex items-center gap-1.5 mb-2 select-none">
         <span>处理区</span>
-        <span className="text-hud text-fg-muted font-display uppercase tracking-widest">
+        <span className="text-micro text-fg-muted font-display uppercase tracking-widest">
           PROCESSING
         </span>
       </div>
