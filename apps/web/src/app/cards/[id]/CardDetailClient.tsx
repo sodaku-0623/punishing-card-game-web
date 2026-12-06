@@ -22,6 +22,14 @@ import {
 } from '@/lib/card-image';
 import { copyText } from '@/lib/clipboard';
 import {
+  buildCardDetailUrl,
+  clearPendingCardsBrowserReturn,
+  isCardsRoutePath,
+  normalizeCardsReturnQuery,
+  readCardsBrowserReturnSnapshot,
+  serializeCardsBrowserState,
+} from '@/lib/cards-browser-state';
+import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
@@ -47,6 +55,40 @@ export default function CardDetailPage() {
   const searchParams = useSearchParams();
   const variantParam = searchParams.get('variant');
   const cardId = useRouteId();
+
+  const fromParamQuery = useMemo(
+    () => normalizeCardsReturnQuery(searchParams.get('from')),
+    [searchParams],
+  );
+  const [fallbackReturnQuery, setFallbackReturnQuery] = useState('');
+
+  useEffect(() => {
+    if (fromParamQuery) {
+      setFallbackReturnQuery('');
+      return;
+    }
+    const snapshot = readCardsBrowserReturnSnapshot();
+    if (snapshot?.pendingDetailReturn) {
+      setFallbackReturnQuery(serializeCardsBrowserState(snapshot.state).toString());
+    } else {
+      setFallbackReturnQuery('');
+    }
+  }, [fromParamQuery]);
+
+  // 若离开 /cards 体系路由（如点击「前往构筑」或导航到其他模块），清除遗留的图鉴返回快照
+  useEffect(() => {
+    return () => {
+      if (typeof window === 'undefined') return;
+      window.setTimeout(() => {
+        if (!isCardsRoutePath(window.location.pathname)) {
+          clearPendingCardsBrowserReturn();
+        }
+      }, 0);
+    };
+  }, []);
+
+  const effectiveReturnQuery = fromParamQuery || fallbackReturnQuery;
+  const backHref = effectiveReturnQuery ? `/cards?${effectiveReturnQuery}` : '/cards';
 
   const card = useMemo(() => findCardByNumberOrId(cardId), [cardId]);
   const variants = useMemo(() => (card ? getCardVariants(card.cardNumber) : []), [card]);
@@ -91,7 +133,7 @@ export default function CardDetailPage() {
           无法在空中花园数据库中找到编号或标识为{' '}
           <code className="font-num text-teal-400">{cardId}</code> 的卡牌资料。
         </p>
-        <Link href="/cards">
+        <Link href={backHref}>
           <Button variant="secondary" size="md">
             <ArrowLeft className="w-4 h-4" />
             <span>返回卡牌图鉴总览</span>
@@ -202,7 +244,7 @@ export default function CardDetailPage() {
       <header className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pgr-enter">
         <div className="flex flex-wrap items-center gap-2 text-caption text-fg-muted">
           <Link
-            href="/cards"
+            href={backHref}
             className="inline-flex items-center gap-1 hover:text-fg transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -215,7 +257,11 @@ export default function CardDetailPage() {
 
         <div className="flex items-center gap-2">
           {prevCard && (
-            <Link href={`/cards/${prevCard.cardNumber}`}>
+            <Link
+              href={buildCardDetailUrl(prevCard.cardNumber, {
+                returnQuery: effectiveReturnQuery,
+              })}
+            >
               <Button variant="secondary" size="sm" className="font-num">
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>{prevCard.cardNumber}</span>
@@ -223,7 +269,11 @@ export default function CardDetailPage() {
             </Link>
           )}
           {nextCard && (
-            <Link href={`/cards/${nextCard.cardNumber}`}>
+            <Link
+              href={buildCardDetailUrl(nextCard.cardNumber, {
+                returnQuery: effectiveReturnQuery,
+              })}
+            >
               <Button variant="secondary" size="sm" className="font-num">
                 <span>{nextCard.cardNumber}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -422,7 +472,9 @@ export default function CardDetailPage() {
                 {relatedCards.map((rc) => (
                   <Link
                     key={rc.id}
-                    href={`/cards/${rc.cardNumber}`}
+                    href={buildCardDetailUrl(rc.cardNumber, {
+                      returnQuery: effectiveReturnQuery,
+                    })}
                     className="group p-2 border border-line bg-ink-850 hover:border-line-strong hover:bg-ink-800 transition-colors flex items-center gap-2.5"
                   >
                     <div className="w-10 h-14 rounded-card overflow-hidden bg-ink-950 shrink-0 border border-line">

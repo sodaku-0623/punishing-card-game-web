@@ -128,6 +128,7 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     fs.mkdirSync(path.join(assetsDir, 'cards'), { recursive: true });
     fs.writeFileSync(path.join(assetsDir, 'index.html'), '<html>HOME_PAGE</html>');
     fs.writeFileSync(path.join(assetsDir, 'rooms.html'), '<html>LOBBY_PAGE</html>');
+    fs.writeFileSync(path.join(assetsDir, 'cards.html'), '<html>CARDS_ARCHIVE_PAGE</html>');
     fs.writeFileSync(path.join(assetsDir, 'rooms', 'lobby.html'), '<html>ROOM_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.html'), '<html>GAME_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.txt'), 'GAME_RSC_PAYLOAD');
@@ -193,6 +194,11 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     expect((await text('/game/game~123456~1700000000000.txt?_rsc=abc')).body).toBe('GAME_RSC_PAYLOAD');
     expect((await text('/cards/ST01-001')).body).toContain('CARD_PLACEHOLDER');
     expect((await text('/cards/ST01-001.txt?_rsc=abc')).body).toBe('CARD_RSC_PAYLOAD');
+    // 带查询参数的图鉴列表页与携带 variant / from 的卡牌详情页应正常直出或改写到占位页面
+    expect((await text('/cards?q=%E9%9C%B2%E8%A5%BF%E4%BA%9A&page=2')).body).toContain('CARDS_ARCHIVE_PAGE');
+    expect(
+      (await text('/cards/ST01-001?variant=ST01-001&from=q%3D%E9%9C%B2%E8%A5%BF%E4%BA%9A%26page%3D2')).body,
+    ).toContain('CARD_PLACEHOLDER');
     // 静态卡图/样式文件扩展名不得被动态路由改写为 HTML 占位页；缺失的 /cards 图片按 CDN 302 兜底
     const imgRes = await fetch(`${http}/cards/BP01-SR_BP01-001SR.png`, { redirect: 'manual' });
     expect(imgRes.status).toBe(302);

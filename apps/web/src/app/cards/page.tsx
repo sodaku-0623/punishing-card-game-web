@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   ALL_CARD_VARIANT_ENTRIES,
   formatCardType,
@@ -10,6 +11,25 @@ import {
 import { CardType, ElementAttribute } from '@zhanshuang/shared';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import {
+  PACKAGE_OPTIONS,
+  RARITY_OPTIONS,
+  VARIANT_OPTIONS,
+  KIND_OPTIONS,
+  ATTR_OPTIONS,
+  COST_OPTIONS,
+  DEFAULT_CARDS_BROWSER_STATE,
+  CardsBrowserState,
+  CardsSortBy,
+  CardsPageSize,
+  areCardsBrowserStatesEqual,
+  buildCardDetailUrl,
+  consumePendingCardsBrowserReturn,
+  hasCardsBrowserQuery,
+  parseCardsBrowserState,
+  saveCardsBrowserReturnSnapshot,
+  serializeCardsBrowserState,
+} from '@/lib/cards-browser-state';
 import {
   Search,
   SlidersHorizontal,
@@ -36,53 +56,6 @@ import {
   HudBrackets,
   HudCounter,
 } from '@/components/ui';
-
-const PACKAGE_OPTIONS = [
-  { id: 'ALL', label: '全部卡包' },
-  { id: 'BP01-命运交锋', label: 'BP01-命运交锋' },
-  { id: 'BP02-星海时溯', label: 'BP02-星海时溯' },
-  { id: 'BP03-誓焰破晓', label: 'BP03-誓焰破晓' },
-  { id: 'BP04-终焉月冕', label: 'BP04-终焉月冕' },
-  { id: 'PR-推广卡', label: 'PR-推广卡' },
-  { id: 'ST01-灰鸦小队预组', label: 'ST01-灰鸦小队预组' },
-  { id: 'ST02-升格者小队预组', label: 'ST02-升格者小队预组' },
-  { id: 'ST03-三头犬小队预组', label: 'ST03-三头犬小队预组' },
-  { id: 'ST04-突击鹰小队预组', label: 'ST04-突击鹰小队预组' },
-  { id: 'ST05-比安卡·晖暮预组', label: 'ST05-比安卡·晖暮预组' },
-  { id: 'ST06-亚里沙·回音预组', label: 'ST06-亚里沙·回音预组' },
-];
-
-const RARITY_OPTIONS = ['ALL', 'C', 'R', 'SR', 'PR', 'ST', 'U'];
-const VARIANT_OPTIONS = ['ALL', 'C★', 'R★', 'R★★', 'SR★', 'SR★★', 'SR★★★'];
-
-const KIND_OPTIONS = [
-  { id: 'ALL', label: '全部种类' },
-  { id: '角色牌', label: '角色牌' },
-  { id: '升变角色牌', label: '升变角色牌' },
-  { id: '战术牌', label: '战术牌' },
-  { id: '普通战术牌', label: '普通战术牌' },
-  { id: '瞬时战术牌', label: '瞬时战术牌' },
-  { id: '道具牌', label: '道具牌' },
-  { id: '装备牌', label: '装备牌' },
-  { id: '辅助机牌', label: '辅助机牌' },
-  { id: '普通', label: '普通' },
-  { id: '装备', label: '装备' },
-  { id: '辅助机', label: '辅助机' },
-  { id: '协战', label: '协战' },
-];
-
-const ATTR_OPTIONS = [
-  { id: 'ALL', label: '全部' },
-  { id: '火', label: '火' },
-  { id: '冰', label: '冰' },
-  { id: '雷', label: '雷' },
-  { id: '暗', label: '暗' },
-  { id: '物理', label: '物理' },
-  { id: '空', label: '空' },
-  { id: '无', label: '无' },
-];
-
-const COST_OPTIONS = ['ALL', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 
 function PaginationBar({
   currentPage,
@@ -225,21 +198,58 @@ function PaginationBar({
   );
 }
 
-export default function CardsBrowserPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPackage, setSelectedPackage] = useState<string>('ALL');
-  const [selectedRarity, setSelectedRarity] = useState<string>('ALL');
-  const [selectedVariant, setSelectedVariant] = useState<string>('ALL');
-  const [selectedKind, setSelectedKind] = useState<string>('ALL');
-  const [selectedAttr, setSelectedAttr] = useState<string>('ALL');
-  const [selectedCost, setSelectedCost] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<
-    'NUMBER_ASC' | 'NUMBER_DESC' | 'COST_ASC' | 'COST_DESC' | 'PP_DESC' | 'DP_DESC'
-  >('NUMBER_ASC');
-  const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
-  const [filtersOpen, setFiltersOpen] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(48);
+function CardsBrowserContent() {
+  const searchParams = useSearchParams();
+  const [state, setState] = useState<CardsBrowserState>(() =>
+    parseCardsBrowserState(searchParams),
+  );
+
+  const lastPushedBySelfRef = useRef<string | null>(null);
+  const hasConsumedReturnRef = useRef(false);
+  const pendingScrollYRef = useRef<number | null>(null);
+  const pendingRestoreStateRef = useRef<CardsBrowserState | null>(null);
+
+  const {
+    searchQuery,
+    selectedPackage,
+    selectedRarity,
+    selectedVariant,
+    selectedKind,
+    selectedAttr,
+    selectedCost,
+    sortBy,
+    viewMode,
+    filtersOpen,
+    currentPage,
+    pageSize,
+  } = state;
+
+  const updateFilter = (patch: Partial<CardsBrowserState>) => {
+    setState((prev) => ({
+      ...prev,
+      ...patch,
+      currentPage: 1,
+    }));
+  };
+
+  // 首次挂载时消费详情页返回快照（StrictMode 下通过 ref 保证只消费一次）
+  useEffect(() => {
+    if (hasConsumedReturnRef.current) return;
+    hasConsumedReturnRef.current = true;
+
+    const snapshot = consumePendingCardsBrowserReturn();
+    if (!snapshot) return;
+
+    if (!hasCardsBrowserQuery(searchParams)) {
+      pendingRestoreStateRef.current = snapshot.state;
+      pendingScrollYRef.current = snapshot.scrollY;
+      setState(snapshot.state);
+    } else if (areCardsBrowserStatesEqual(parseCardsBrowserState(searchParams), snapshot.state)) {
+      pendingScrollYRef.current = snapshot.scrollY;
+    }
+    // 仅在首次挂载时检查并消费返回快照
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const filteredCards = useMemo(() => {
     return ALL_CARD_VARIANT_ENTRIES.filter((card) => {
@@ -365,49 +375,120 @@ export default function CardsBrowserPage() {
     (searchQuery.trim() ? 1 : 0);
 
   const resetFilters = () => {
-    setSearchQuery('');
-    setSelectedPackage('ALL');
-    setSelectedRarity('ALL');
-    setSelectedVariant('ALL');
-    setSelectedKind('ALL');
-    setSelectedAttr('ALL');
-    setSelectedCost('ALL');
-    setSortBy('NUMBER_ASC');
-    setCurrentPage(1);
+    setState((prev) => ({
+      ...prev,
+      searchQuery: DEFAULT_CARDS_BROWSER_STATE.searchQuery,
+      selectedPackage: DEFAULT_CARDS_BROWSER_STATE.selectedPackage,
+      selectedRarity: DEFAULT_CARDS_BROWSER_STATE.selectedRarity,
+      selectedVariant: DEFAULT_CARDS_BROWSER_STATE.selectedVariant,
+      selectedKind: DEFAULT_CARDS_BROWSER_STATE.selectedKind,
+      selectedAttr: DEFAULT_CARDS_BROWSER_STATE.selectedAttr,
+      selectedCost: DEFAULT_CARDS_BROWSER_STATE.selectedCost,
+      sortBy: DEFAULT_CARDS_BROWSER_STATE.sortBy,
+      currentPage: 1,
+    }));
   };
 
   const totalCards = filteredCards.length;
   const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(totalCards / pageSize));
+  const effectivePage = Math.min(Math.max(1, currentPage), totalPages);
 
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
-      setCurrentPage(totalPages);
+      setState((prev) =>
+        prev.currentPage > totalPages ? { ...prev, currentPage: totalPages } : prev,
+      );
     }
   }, [currentPage, totalPages]);
 
+  const currentQuery = useMemo(
+    () => serializeCardsBrowserState(state).toString(),
+    [state],
+  );
+
+  // State → URL：使用 replaceState 原地更新查询参数，不产生 RSC 网络请求也不干扰浏览器后退栈
+  // 注意第一参数传 null，以便 Next.js App Router 补丁正常同步 useSearchParams
   useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    searchQuery,
-    selectedPackage,
-    selectedRarity,
-    selectedVariant,
-    selectedKind,
-    selectedAttr,
-    selectedCost,
-    sortBy,
-  ]);
+    if (typeof window === 'undefined') return;
+    const currentWindowQuery = new URLSearchParams(window.location.search).toString();
+    if (currentQuery === currentWindowQuery) return;
+    lastPushedBySelfRef.current = currentQuery;
+    const nextUrl = currentQuery ? `/cards?${currentQuery}` : '/cards';
+    window.history.replaceState(null, '', nextUrl);
+  }, [currentQuery]);
+
+  // 外部导航（如浏览器前进/后退或顶栏重新进入 /cards）→ State
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const spQuery = searchParams.toString();
+    const windowQuery = new URLSearchParams(window.location.search).toString();
+    if (spQuery !== windowQuery) {
+      return;
+    }
+    if (lastPushedBySelfRef.current !== null && lastPushedBySelfRef.current === spQuery) {
+      lastPushedBySelfRef.current = null;
+      return;
+    }
+    lastPushedBySelfRef.current = null;
+    const parsed = parseCardsBrowserState(searchParams);
+    setState((prev) => (areCardsBrowserStatesEqual(prev, parsed) ? prev : parsed));
+  }, [searchParams]);
+
+  // 在目标列表渲染完成后恢复离开前的滚动位置（双层 rAF 确保列表高度已稳定且兼容 StrictMode）
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const targetScrollY = pendingScrollYRef.current;
+    if (targetScrollY === null) return;
+    if (
+      pendingRestoreStateRef.current &&
+      !areCardsBrowserStatesEqual(state, pendingRestoreStateRef.current)
+    ) {
+      return;
+    }
+
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        pendingScrollYRef.current = null;
+        pendingRestoreStateRef.current = null;
+        if (targetScrollY > 0) {
+          window.scrollTo({ top: targetScrollY, behavior: 'auto' });
+        }
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [state]);
 
   const displayedCards = useMemo(() => {
     if (pageSize === 0) return filteredCards;
-    const start = (currentPage - 1) * pageSize;
+    const start = (effectivePage - 1) * pageSize;
     return filteredCards.slice(start, start + pageSize);
-  }, [filteredCards, currentPage, pageSize]);
+  }, [filteredCards, effectivePage, pageSize]);
 
   const handlePageChange = (targetPage: number) => {
     const page = Math.max(1, Math.min(targetPage, totalPages));
-    setCurrentPage(page);
+    setState((prev) => ({ ...prev, currentPage: page }));
     window.scrollTo({ top: 280, behavior: 'smooth' });
+  };
+
+  const handlePageSizeChange = (size: number) => {
+    setState((prev) => ({ ...prev, pageSize: size as CardsPageSize }));
+  };
+
+  const handleCardDetailClick = () => {
+    const snapshotState =
+      effectivePage !== state.currentPage
+        ? { ...state, currentPage: effectivePage }
+        : state;
+    saveCardsBrowserReturnSnapshot(
+      snapshotState,
+      typeof window !== 'undefined' ? window.scrollY : 0,
+    );
   };
 
   const chipClass = (active: boolean) =>
@@ -449,7 +530,7 @@ export default function CardsBrowserPage() {
           <div className="flex-1">
             <Input
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateFilter({ searchQuery: e.target.value })}
               placeholder="搜索卡号 (ST01-001)、角色名 (露西亚/露娜)、规则关键词 (升变/速攻)..."
               aria-label="搜索卡牌"
               leftSlot={<Search className="w-4 h-4" />}
@@ -458,7 +539,7 @@ export default function CardsBrowserPage() {
                   <button
                     type="button"
                     aria-label="清空搜索"
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => updateFilter({ searchQuery: '' })}
                     className="text-fg-muted hover:text-fg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -483,7 +564,7 @@ export default function CardsBrowserPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setFiltersOpen((v) => !v)}
+              onClick={() => setState((prev) => ({ ...prev, filtersOpen: !prev.filtersOpen }))}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>{filtersOpen ? '收起筛选' : '展开筛选'}</span>
@@ -494,7 +575,7 @@ export default function CardsBrowserPage() {
               <select
                 value={sortBy}
                 aria-label="排序方式"
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                onChange={(e) => updateFilter({ sortBy: e.target.value as CardsSortBy })}
                 className="bg-transparent text-caption text-fg focus:outline-none cursor-pointer"
               >
                 <option value="NUMBER_ASC" className="bg-ink-900">卡号升序</option>
@@ -509,7 +590,7 @@ export default function CardsBrowserPage() {
             <div className="inline-flex border border-line bg-ink-900">
               <button
                 type="button"
-                onClick={() => setViewMode('GRID')}
+                onClick={() => setState((prev) => ({ ...prev, viewMode: 'GRID' }))}
                 aria-label="网格图鉴视图"
                 title="网格图鉴"
                 className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
@@ -522,7 +603,7 @@ export default function CardsBrowserPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('TABLE')}
+                onClick={() => setState((prev) => ({ ...prev, viewMode: 'TABLE' }))}
                 aria-label="紧凑表格视图"
                 title="紧凑表格"
                 className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
@@ -548,7 +629,7 @@ export default function CardsBrowserPage() {
                   <button
                     key={pkg.id}
                     type="button"
-                    onClick={() => setSelectedPackage(pkg.id)}
+                    onClick={() => updateFilter({ selectedPackage: pkg.id })}
                     className={chipClass(selectedPackage === pkg.id)}
                   >
                     {pkg.label}
@@ -566,7 +647,7 @@ export default function CardsBrowserPage() {
                   <button
                     key={k.id}
                     type="button"
-                    onClick={() => setSelectedKind(k.id)}
+                    onClick={() => updateFilter({ selectedKind: k.id })}
                     className={chipClass(selectedKind === k.id)}
                   >
                     {k.label}
@@ -585,7 +666,7 @@ export default function CardsBrowserPage() {
                     <button
                       key={r}
                       type="button"
-                      onClick={() => setSelectedRarity(r)}
+                      onClick={() => updateFilter({ selectedRarity: r })}
                       className={`${chipClass(selectedRarity === r)} font-num`}
                     >
                       {r === 'ALL' ? '全部' : r}
@@ -604,7 +685,7 @@ export default function CardsBrowserPage() {
                     <button
                       key={v}
                       type="button"
-                      onClick={() => setSelectedVariant(v)}
+                      onClick={() => updateFilter({ selectedVariant: v })}
                       className={`${chipClass(selectedVariant === v)} font-num`}
                     >
                       {v === 'ALL' ? '全部' : v}
@@ -622,7 +703,7 @@ export default function CardsBrowserPage() {
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => setSelectedAttr(a.id)}
+                      onClick={() => updateFilter({ selectedAttr: a.id })}
                       className={chipClass(selectedAttr === a.id)}
                     >
                       {a.label}
@@ -640,7 +721,7 @@ export default function CardsBrowserPage() {
                     <button
                       key={c}
                       type="button"
-                      onClick={() => setSelectedCost(c)}
+                      onClick={() => updateFilter({ selectedCost: c })}
                       className={`${chipClass(selectedCost === c)} font-num min-w-7 text-center`}
                     >
                       {c === 'ALL' ? '全部' : c}
@@ -654,12 +735,12 @@ export default function CardsBrowserPage() {
       </div>
 
       <PaginationBar
-        currentPage={currentPage}
+        currentPage={effectivePage}
         totalPages={totalPages}
         totalCards={totalCards}
         pageSize={pageSize}
         onPageChange={handlePageChange}
-        onPageSizeChange={setPageSize}
+        onPageSizeChange={handlePageSizeChange}
       />
 
       {filteredCards.length === 0 ? (
@@ -681,7 +762,11 @@ export default function CardsBrowserPage() {
             return (
               <Link
                 key={card.id}
-                href={`/cards/${card.cardNumber}?variant=${encodeURIComponent(card.variantKey)}`}
+                href={buildCardDetailUrl(card.cardNumber, {
+                  variantKey: card.variantKey,
+                  returnQuery: currentQuery,
+                })}
+                onClick={handleCardDetailClick}
                 className="group relative flex flex-col border border-line bg-ink-850 transition-all duration-fast ease-enter hover:-translate-y-1 hover:border-line-strong"
               >
                 <HudBrackets color="steel" size="sm" interactive />
@@ -776,6 +861,10 @@ export default function CardsBrowserPage() {
             <tbody className="divide-y divide-line">
               {displayedCards.map((card, idx) => {
                 const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
+                const detailHref = buildCardDetailUrl(card.cardNumber, {
+                  variantKey: card.variantKey,
+                  returnQuery: currentQuery,
+                });
                 return (
                   <tr
                     key={card.id}
@@ -819,7 +908,8 @@ export default function CardsBrowserPage() {
                     </td>
                     <td className="py-2 px-3 font-medium text-fg whitespace-nowrap">
                       <Link
-                        href={`/cards/${card.cardNumber}?variant=${encodeURIComponent(card.variantKey)}`}
+                        href={detailHref}
+                        onClick={handleCardDetailClick}
                         className="hover:text-teal-400 transition-colors"
                       >
                         {card.name}
@@ -854,9 +944,7 @@ export default function CardsBrowserPage() {
                       {card.rulesText}
                     </td>
                     <td className="py-2 px-3 text-center whitespace-nowrap">
-                      <Link
-                        href={`/cards/${card.cardNumber}?variant=${encodeURIComponent(card.variantKey)}`}
-                      >
+                      <Link href={detailHref} onClick={handleCardDetailClick}>
                         <Button variant="ghost" size="sm">
                           <span>详情</span>
                           <ExternalLink className="w-3 h-3" />
@@ -872,12 +960,12 @@ export default function CardsBrowserPage() {
       )}
 
       <PaginationBar
-        currentPage={currentPage}
+        currentPage={effectivePage}
         totalPages={totalPages}
         totalCards={totalCards}
         pageSize={pageSize}
         onPageChange={handlePageChange}
-        onPageSizeChange={setPageSize}
+        onPageSizeChange={handlePageSizeChange}
       />
 
       <button
@@ -890,5 +978,23 @@ export default function CardsBrowserPage() {
         <ArrowUp className="w-4 h-4" />
       </button>
     </AppShell>
+  );
+}
+
+function CardsBrowserFallback() {
+  return (
+    <AppShell wide className="space-y-6">
+      <div className="border border-line bg-ink-850 p-6 text-body-sm text-fg-muted">
+        正在检索卡牌图鉴数据库...
+      </div>
+    </AppShell>
+  );
+}
+
+export default function CardsBrowserPage() {
+  return (
+    <Suspense fallback={<CardsBrowserFallback />}>
+      <CardsBrowserContent />
+    </Suspense>
   );
 }
