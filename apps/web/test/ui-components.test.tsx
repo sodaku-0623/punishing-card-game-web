@@ -33,6 +33,9 @@ import {
 import { PendingChoiceModal } from '@/components/game/PendingChoiceModal';
 import { TurnFlowView } from '@/components/game/TurnFlowView';
 import { CardDetailPanel } from '@/components/game/CardDetailPanel';
+import { CostZoneView } from '@/components/game/CostZoneView';
+import { CostZoneModal } from '@/components/game/CostZoneModal';
+import { CardHoverTooltip } from '@/components/game/CardHoverTooltip';
 import {
   canRoleAttackOnEnterTurn,
   formatCardModifiers,
@@ -433,5 +436,123 @@ describe('PGR UI Design System Components', () => {
     const modalHtml = renderToString(<RuleGuideModal isOpen={true} onClose={() => {}} />);
     expect(modalHtml).toContain('role="dialog"');
     expect(modalHtml).toContain('战双帕弥什 卡牌对战 · 官方作战指南');
+  });
+
+  it('renders stacked CostZoneView, horizontal bottom-to-top CostZoneModal with peel delays, and CardHoverTooltip for cost cards', () => {
+    const costCards: CardInstance[] = [
+      {
+        instanceId: 'cost-1',
+        cardId: 'c-st01-004',
+        cardNumber: 'ST01-004',
+        ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1',
+        zone: 'COST',
+        underneathCardIds: [],
+        isFaceUp: true,
+        isReady: false,
+        turnEnteredZone: 1,
+      },
+      {
+        instanceId: 'cost-2',
+        cardId: 'c-st01-002',
+        cardNumber: 'ST01-002',
+        ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1',
+        zone: 'COST',
+        underneathCardIds: [],
+        isFaceUp: false,
+        isReady: true,
+        turnEnteredZone: 1,
+      },
+      {
+        instanceId: 'cost-3',
+        cardId: 'c-st01-001',
+        cardNumber: 'ST01-001',
+        ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1',
+        zone: 'COST',
+        underneathCardIds: [],
+        isFaceUp: true,
+        isReady: true,
+        turnEnteredZone: 2,
+      },
+    ];
+
+    const stackedHtml = renderToString(
+      <CostZoneView
+        cards={costCards}
+        availableCount={1}
+        totalCount={3}
+        hiddenCount={1}
+        compact={true}
+        stacked={true}
+        onOpenModal={() => {}}
+      />
+    ).replace(/<!-- -->/g, '');
+    expect(stackedHtml).toContain('费用区');
+    expect(stackedHtml).toContain('1/3');
+    expect(stackedHtml).toContain('data-cost-stack-card="true"');
+    expect(stackedHtml).toContain('data-cost-stack-index="0"');
+    expect(stackedHtml).toContain('data-cost-stack-index="2"');
+    expect(stackedHtml).toContain('data-cost-stack-top="true"');
+    expect(stackedHtml).toContain('最上方费用牌 露西亚·红莲，点击展开费用区');
+    expect(stackedHtml).toContain('已用');
+    expect(stackedHtml).toContain('暗');
+
+    const fanModalHtml = renderToString(
+      <CostZoneModal
+        isOpen={true}
+        onClose={() => {}}
+        cards={costCards}
+        availableCount={1}
+        totalCount={3}
+        hiddenCount={1}
+      />
+    ).replace(/<!-- -->/g, '');
+    expect(fanModalHtml).toContain('data-cost-fan-stage="true"');
+    expect(fanModalHtml).toContain('cost-pile-card-unfold');
+    expect(fanModalHtml).toContain('从下往上顺序 · 从左往右展开');
+    expect(fanModalHtml).toContain('#1');
+    expect(fanModalHtml).toContain('底层');
+    expect(fanModalHtml).toContain('#3');
+    expect(fanModalHtml).toContain('顶层');
+    expect(fanModalHtml.indexOf('data-cost-fan-index="0"')).toBeLessThan(
+      fanModalHtml.indexOf('data-cost-fan-index="2"')
+    );
+    // 顶部卡牌 (index=2) animation-delay 最小 (0ms)，底部卡牌 (index=0) animation-delay 更大 (110ms)
+    expect(fanModalHtml).toContain('--cost-fan-from-x:-312px');
+    expect(fanModalHtml).toContain('animation-delay:0ms');
+    expect(fanModalHtml).toContain('animation-delay:110ms');
+
+    const openHoverHtml = renderToString(
+      <CardHoverTooltip card={costCards[2]!} delayMs={0} initialPosition={{ x: 180, y: 640 }} />
+    );
+    expect(openHoverHtml).toContain('露西亚·红莲');
+    expect(openHoverHtml).toContain('可用明费 · READY');
+
+    const ownDarkHoverHtml = renderToString(
+      <CardHoverTooltip card={costCards[1]!} delayMs={0} initialPosition={{ x: 180, y: 640 }} />
+    );
+    expect(ownDarkHoverHtml).toContain('暗费 · 仅己方可见');
+
+    const oppHiddenHoverHtml = renderToString(
+      <CardHoverTooltip
+        card={{
+          instanceId: 'hidden-cost:p2:0',
+          cardId: 'HIDDEN_COST',
+          cardNumber: 'HIDDEN_COST',
+          ownerPlayerId: 'p2',
+          controllerPlayerId: 'p2',
+          zone: 'COST',
+          underneathCardIds: [],
+          isFaceUp: false,
+          isReady: true,
+          turnEnteredZone: 1,
+        }}
+        delayMs={0}
+        initialPosition={{ x: 180, y: 120 }}
+      />
+    );
+    expect(oppHiddenHoverHtml).toContain('暗费卡牌（背面竖直）');
   });
 });

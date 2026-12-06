@@ -11,6 +11,8 @@ import { CardRulesText } from './CardRulesText';
 interface CardHoverTooltipProps {
   card: CardInstance | null;
   suppressed?: boolean;
+  initialPosition?: Point | null;
+  delayMs?: number;
 }
 
 type Point = { x: number; y: number };
@@ -19,8 +21,18 @@ type Point = { x: number; y: number };
  * 仅在有卡牌悬停时监听鼠标位置，并以 requestAnimationFrame 节流。
  * (位置状态收敛在浮窗组件内部，避免整张对局桌面随鼠标移动反复重渲染)
  */
-function useCursorPosition(active: boolean): Point | null {
-  const [position, setPosition] = useState<Point | null>(null);
+function useCursorPosition(active: boolean, initialPosition?: Point | null): Point | null {
+  const [position, setPosition] = useState<Point | null>(initialPosition ?? null);
+
+  useEffect(() => {
+    if (!active) {
+      setPosition(null);
+      return;
+    }
+    if (initialPosition) {
+      setPosition(initialPosition);
+    }
+  }, [active, initialPosition]);
 
   useEffect(() => {
     if (!active) return;
@@ -84,6 +96,8 @@ function computeTooltipStyle(position: Point | null): React.CSSProperties {
 export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
   card,
   suppressed = false,
+  initialPosition = null,
+  delayMs = 150,
 }) => {
   const [delayedCard, setDelayedCard] = useState<CardInstance | null>(null);
 
@@ -92,15 +106,40 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
       setDelayedCard(null);
       return;
     }
+    if (delayMs <= 0) {
+      setDelayedCard(card);
+      return;
+    }
     const timer = setTimeout(() => {
       setDelayedCard(card);
-    }, 150);
+    }, delayMs);
     return () => clearTimeout(timer);
-  }, [card, suppressed]);
+  }, [card, suppressed, delayMs]);
 
-  const activeCard = suppressed ? null : delayedCard;
-  const position = useCursorPosition(Boolean(activeCard));
+  const activeCard = suppressed ? null : delayMs <= 0 ? card : delayedCard;
+  const position = useCursorPosition(Boolean(activeCard), initialPosition);
   if (!activeCard) return null;
+
+  const tooltipStyle = computeTooltipStyle(position);
+
+  if (activeCard.cardNumber === 'HIDDEN_COST') {
+    return (
+      <div
+        className="fixed z-50 pointer-events-none select-none w-72 rounded-panel border border-airborne/60 bg-elevated/95 backdrop-blur-md shadow-float p-3.5 text-caption animate-in fade-in duration-fast space-y-1.5"
+        style={tooltipStyle}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-hairline-subtle pb-1.5">
+          <span className="font-sans font-bold text-fg">暗费卡牌（背面竖直）</span>
+          <span className="px-1.5 py-px rounded-xs bg-sunken border border-airborne/50 text-airborne text-hud font-semibold">
+            暗费 · HIDDEN
+          </span>
+        </div>
+        <p className="text-hud text-fg-secondary leading-relaxed">
+          对方费用区未公开的暗费卡牌（规则 3.6.3.b.2）。可支付 1 点通用费用。
+        </p>
+      </div>
+    );
+  }
 
   const cardDef = findCardByNumberOrId(activeCard.cardNumber || activeCard.cardId);
   const fullImgSrc = getCardFullImageUrl(activeCard.imageUrl, activeCard.cardNumber);
@@ -113,8 +152,16 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
   const attrMeta = cardDef?.attribute
     ? getAttributeDisplay(cardDef.attribute, cardDef.attributeName)
     : null;
-
-  const tooltipStyle = computeTooltipStyle(position);
+  const costBadgeLabel =
+    activeCard.zone === 'COST'
+      ? !activeCard.isFaceUp
+        ? '暗费 · 仅己方可见'
+        : activeCard.isReady
+        ? '可用明费 · READY'
+        : '已横置明费 · REST'
+      : activeCard.isReady
+      ? '竖直 · READY'
+      : '横置 · REST';
 
   return (
     <div
@@ -258,8 +305,16 @@ export const CardHoverTooltip: React.FC<CardHoverTooltipProps> = ({
       <div className="flex items-center justify-between text-hud text-fg-muted pt-0.5 border-t border-hairline-primary">
         <span className="truncate max-w-44">{cardDef?.flavorText || '战双帕弥什 TCG'}</span>
         {activeCard.isReady !== undefined && (
-          <span className={`font-medium shrink-0 ${activeCard.isReady ? 'text-emerald-ink' : 'text-amber-ink'}`}>
-            {activeCard.isReady ? '竖直 · READY' : '横置 · REST'}
+          <span
+            className={`font-medium shrink-0 ${
+              activeCard.zone === 'COST' && !activeCard.isFaceUp
+                ? 'text-airborne'
+                : activeCard.isReady
+                ? 'text-emerald-ink'
+                : 'text-amber-ink'
+            }`}
+          >
+            {costBadgeLabel}
           </span>
         )}
       </div>

@@ -136,6 +136,11 @@ export default function GameTabletopPage() {
 
   // 当前鼠标悬停的卡牌
   const [hoveredCard, setHoveredCard] = useState<CardInstance | null>(null);
+  // 费用区堆叠卡牌悬停状态（即使右侧 HUD 打开也在指针旁立即展示浮窗）
+  const [hoveredCostCard, setHoveredCostCard] = useState<{
+    card: CardInstance;
+    point: { x: number; y: number };
+  } | null>(null);
   // 当前固定选中的卡牌
   const [inspectedCard, setInspectedCard] = useState<CardInstance | null>(null);
   // 是否打开长按/放大查看大图弹窗
@@ -201,6 +206,7 @@ export default function GameTabletopPage() {
   const resetLocalUiState = useCallback(() => {
     setSelectedBattlefieldCardId(null);
     setHoveredCard(null);
+    setHoveredCostCard(null);
     setInspectedCard(null);
     setIsDetailModalOpen(false);
     setGraveyardOwner(null);
@@ -663,8 +669,23 @@ export default function GameTabletopPage() {
     };
   }, []);
 
+  const handleHoverCostCard = useCallback(
+    (card: CardInstance | null, point?: { x: number; y: number }) => {
+      if (!card) {
+        setHoveredCostCard(null);
+        return;
+      }
+      setHoveredCostCard({
+        card,
+        point: point ?? { x: 240, y: 600 },
+      });
+    },
+    []
+  );
+
   const openCostModal = useCallback((isOpponent: boolean) => {
     sfx.playClick();
+    setHoveredCostCard(null);
     setCostModalState({ isOpen: true, isOpponent });
   }, []);
 
@@ -1974,17 +1995,19 @@ export default function GameTabletopPage() {
         </div>
       )}
 
-      {/* 鼠标悬停卡牌实时详情浮窗（桌面端战术侧栏展开时不重复遮挡） */}
+      {/* 鼠标悬停卡牌实时详情浮窗（费用区堆叠牌悬停即使桌面端 HUD 展开也即时展现） */}
       <CardHoverTooltip
-        card={hoveredCard}
-        suppressed={isHudOpen && isDesktopViewport}
+        card={hoveredCostCard?.card ?? hoveredCard}
+        initialPosition={hoveredCostCard?.point ?? null}
+        delayMs={hoveredCostCard ? 40 : 150}
+        suppressed={!hoveredCostCard && isHudOpen && isDesktopViewport}
       />
 
       {/* 主对战桌面区域 (100dvh 零滚动布局) */}
       <div className="flex-1 flex flex-col justify-between p-1.5 lg:p-2 overflow-hidden h-dvh min-w-0 relative">
         {/* ================= 顶部紧凑指挥条 (44px) ================= */}
         <header className="min-h-11 py-1.5 flex items-center justify-between gap-2 px-3 rounded-panel bg-glass/95 border border-hairline-primary backdrop-blur-md shadow-ceramic z-20 flex-shrink-0 text-caption">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1994,7 +2017,7 @@ export default function GameTabletopPage() {
                   handleExitGame(false);
                 }
               }}
-              className="py-1 px-2.5 rounded-sm bg-surface hover:bg-vermilion-soft text-fg-secondary hover:text-vermilion-ink transition-colors border border-hairline-primary hover:border-vermilion-border flex items-center gap-1 cursor-pointer shrink-0"
+              className="py-1 px-2.5 rounded-sm bg-surface hover:bg-vermilion-soft text-fg-secondary hover:text-vermilion-ink transition-colors border border-hairline-primary hover:border-vermilion-border flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               title="投降或返回大厅"
               aria-label="投降或返回大厅"
             >
@@ -2002,9 +2025,9 @@ export default function GameTabletopPage() {
               <span className="hidden sm:inline">退出/投降</span>
             </button>
 
-            <div className="flex items-center gap-1.5 font-num tabular-nums shrink-0">
-              <span className="text-fg-muted font-sans hidden sm:inline">房间</span>
-              <span className="text-fg font-semibold">{gameId.slice(0, 8)}</span>
+            <div className="flex items-center gap-1 font-num tabular-nums shrink-0 whitespace-nowrap">
+              <span className="text-fg-muted font-sans hidden 2xl:inline">房间</span>
+              <span className="text-fg font-semibold">{gameId.slice(0, 6)}</span>
               <span className="text-hairline-strong">/</span>
               <span className="text-fg-muted font-sans">T</span>
               <span className="text-cobalt-ink font-bold">{gameState.turnNumber}</span>
@@ -2012,13 +2035,15 @@ export default function GameTabletopPage() {
           </div>
 
           {/* 中央阶段面包屑与优先权提示 */}
-          <div className="flex items-center gap-2 justify-center min-w-0">
-            <TurnFlowView
-              currentPhase={gameState.phase}
-              isMyTurn={isMyTurn}
-              orientation="horizontal"
-              pendingTriggers={gameState.pendingTriggers}
-            />
+          <div className="flex items-center gap-2 justify-center min-w-0 overflow-hidden">
+            <div className={isHudOpen ? 'hidden 2xl:flex items-center shrink-0' : 'flex items-center shrink-0'}>
+              <TurnFlowView
+                currentPhase={gameState.phase}
+                isMyTurn={isMyTurn}
+                orientation="horizontal"
+                pendingTriggers={gameState.pendingTriggers}
+              />
+            </div>
             {(() => {
               const phaseLabel = timing?.hasInstantPriority
                 ? timing.timingWindowKind === 'END_PHASE'
@@ -2087,9 +2112,14 @@ export default function GameTabletopPage() {
               }`}
             >
               <Coins className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">
-                手选费用{selectedCostCardIds.length > 0 ? `(${selectedCostCardIds.length})` : ''}
+              <span className={isHudOpen ? 'hidden 2xl:inline' : 'hidden lg:inline'}>
+                手选费用
               </span>
+              {selectedCostCardIds.length > 0 && (
+                <span className="font-num tabular-nums font-semibold">
+                  ({selectedCostCardIds.length})
+                </span>
+              )}
             </button>
 
             <button
@@ -2100,7 +2130,7 @@ export default function GameTabletopPage() {
               aria-label="打开官方规则手册"
             >
               <BookOpen className="w-3.5 h-3.5 text-amber-ink" />
-              <span className="hidden sm:inline text-amber-ink font-semibold">规则手册 [H]</span>
+              <span className="hidden sm:inline text-amber-ink font-semibold">规则手册<span className="hidden 2xl:inline"> [H]</span></span>
             </button>
 
             <button
@@ -2111,7 +2141,7 @@ export default function GameTabletopPage() {
               aria-label="报告规则问题"
             >
               <Bug className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">报告问题</span>
+              <span className="hidden 2xl:inline">报告问题</span>
             </button>
 
             <button
@@ -2323,18 +2353,19 @@ export default function GameTabletopPage() {
 
         {/* ================= 底部 3 栏己方战术控制台 ================= */}
         <div className="flex-shrink-0 pt-1.5 px-2 pb-1.5 rounded-panel bg-glass/95 backdrop-blur-md border border-hairline-primary shadow-float max-w-shell-wide mx-auto w-full flex flex-col md:flex-row items-stretch gap-2">
-          {/* 左栏：我方侵蚀与费用区 */}
-          <div className="flex md:flex-col justify-between gap-1.5 md:w-56 shrink-0">
+          {/* 左栏：我方侵蚀与高显眼度费用堆叠区 */}
+          <div className="flex md:flex-col gap-1.5 md:w-56 xl:w-60 shrink-0">
             <div className="flex-1 md:flex-none">
               <ErosionBar current={myPlayerState.erosionCount} playerName="我方" compact={true} />
             </div>
-            <div className="flex-1 md:flex-none">
+            <div className="flex-1 flex flex-col min-h-0">
               <CostZoneView
                 cards={myCostCards}
                 availableCount={myPlayerState.availableOpenCostCount}
                 totalCount={myPlayerState.totalCostCount}
                 hiddenCount={myPlayerState.hiddenCostCount}
                 compact={true}
+                stacked={true}
                 manualCostSelection={manualCostSelection}
                 selectedCostCardIds={selectedCostCardIds}
                 isChargeDropTarget={
@@ -2344,6 +2375,9 @@ export default function GameTabletopPage() {
                 }
                 onDropCardToCostZone={handleChargeCostFromHand}
                 onOpenModal={handleOpenMyCostModal}
+                onCardClick={setInspectedCard}
+                onCardLongPress={handleInspectAndOpenModal}
+                onHoverCard={handleHoverCostCard}
               />
             </div>
           </div>
