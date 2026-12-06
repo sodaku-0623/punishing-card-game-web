@@ -125,11 +125,14 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     const assetsDir = path.join(persistDir, 'assets');
     fs.mkdirSync(path.join(assetsDir, 'rooms'), { recursive: true });
     fs.mkdirSync(path.join(assetsDir, 'game'), { recursive: true });
+    fs.mkdirSync(path.join(assetsDir, 'cards'), { recursive: true });
     fs.writeFileSync(path.join(assetsDir, 'index.html'), '<html>HOME_PAGE</html>');
     fs.writeFileSync(path.join(assetsDir, 'rooms.html'), '<html>LOBBY_PAGE</html>');
     fs.writeFileSync(path.join(assetsDir, 'rooms', 'lobby.html'), '<html>ROOM_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.html'), '<html>GAME_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.txt'), 'GAME_RSC_PAYLOAD');
+    fs.writeFileSync(path.join(assetsDir, 'cards', 'BP01-001.html'), '<html>CARD_PLACEHOLDER</html>');
+    fs.writeFileSync(path.join(assetsDir, 'cards', 'BP01-001.txt'), 'CARD_RSC_PAYLOAD');
     fs.writeFileSync(path.join(assetsDir, '404.html'), '<html>NOT_FOUND_PAGE</html>');
     // 关闭 watch / liveReload / inspector，避免 Windows 文件监听器在 workerd/libuv 下触发 src\win\fs-event.c 崩溃
     worker = await unstable_startWorker({
@@ -188,6 +191,18 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     expect((await text(`/game/${encodeURIComponent('game~123456~1700000000000')}`)).body).toContain('GAME_PLACEHOLDER');
     // 客户端跳转时 Next.js 请求的 RSC 数据也要改写到占位页面对应的 .txt
     expect((await text('/game/game~123456~1700000000000.txt?_rsc=abc')).body).toBe('GAME_RSC_PAYLOAD');
+    expect((await text('/cards/ST01-001')).body).toContain('CARD_PLACEHOLDER');
+    expect((await text('/cards/ST01-001.txt?_rsc=abc')).body).toBe('CARD_RSC_PAYLOAD');
+    // 静态卡图/样式文件扩展名不得被动态路由改写为 HTML 占位页；缺失的 /cards 图片按 CDN 302 兜底
+    const imgRes = await fetch(`${http}/cards/BP01-SR_BP01-001SR.png`, { redirect: 'manual' });
+    expect(imgRes.status).toBe(302);
+    expect(imgRes.headers.get('location')).toBe('https://card.ikemiyasouta.site/cards/BP01-SR_BP01-001SR.png');
+    const thumbRes = await fetch(`${http}/cards/thumbs/BP01-SR_BP01-001SR%E2%98%85.jpg`, { redirect: 'manual' });
+    expect(thumbRes.status).toBe(302);
+    expect(thumbRes.headers.get('location')).toBe(
+      'https://card.ikemiyasouta.site/cards/thumbs/BP01-SR_BP01-001SR%E2%98%85.jpg'
+    );
+    expect((await text('/cards/not-a-page.css')).status).toBe(404);
     expect((await api('/api/rooms')).body.success).toBe(true);
     const missing = await text('/definitely-not-a-page');
     expect(missing.status).toBe(404);

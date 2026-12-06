@@ -18,6 +18,7 @@ import {
   getCardThumbnailUrl,
   getCardFullImageUrl,
   handleThumbnailError,
+  handleFullImageError,
 } from '@/lib/card-image';
 import { copyText } from '@/lib/clipboard';
 import {
@@ -241,12 +242,11 @@ export default function CardDetailPage() {
 
             <div className="relative aspect-[7/10] w-full overflow-hidden rounded-card border border-line-strong bg-ink-950">
               <img
+                key={activeImage}
                 src={activeImage}
                 alt={card.name}
                 className="w-full h-full object-cover transition-transform duration-slow ease-enter group-hover:scale-[1.02]"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = `/cards/${card.cardNumber}.png`;
-                }}
+                onError={(e) => handleFullImageError(e, card.cardNumber)}
               />
 
               <button
@@ -466,9 +466,11 @@ export default function CardDetailPage() {
       >
         <div className="flex flex-col items-center">
           <img
+            key={activeImage}
             src={activeImage}
             alt={card.name}
             className="max-h-[75vh] w-auto object-contain rounded-card border border-line-strong"
+            onError={(e) => handleFullImageError(e, card.cardNumber)}
           />
         </div>
       </Dialog>

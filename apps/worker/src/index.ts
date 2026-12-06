@@ -22,19 +22,38 @@ const DYNAMIC_ROUTE_PLACEHOLDERS: Record<string, string> = {
 };
 // 匹配页面 (/rooms/123) 与客户端跳转时请求的 RSC 数据 (/rooms/123.txt)
 const DYNAMIC_ROUTE_PATTERN = /^\/(cards|decks|game|replay|rooms)\/([^/]+?)(\.txt)?\/?$/;
+// 静态资源后缀不应被动态路由改写为 HTML 占位页（避免 /cards/BP01-001.png 返回 200 text/html）
+const STATIC_ASSET_EXTENSION_PATTERN =
+  /\.(?:png|jpe?g|webp|gif|svg|ico|avif|css|js|mjs|json|map|woff2?|ttf|otf|wasm|xml|pdf|html)$/i;
+const CARD_IMAGE_PATH_PATTERN = /^\/cards\/(?:thumbs\/)?[^/]+\.(?:png|jpe?g|webp|gif)$/i;
 
-/** 返回前端页面：动态路由改写到占位页面，其余请求交给静态资源 (不存在时返回 404 页面) */
-function serveFrontend(request: Request, env: Env, url: URL): Promise<Response> | Response {
+/** 返回前端页面：动态路由改写到占位页面，其余请求交给静态资源 (不存在时按配置回退或返回 404 页面) */
+async function serveFrontend(request: Request, env: Env, url: URL): Promise<Response> {
   if (!env.ASSETS) {
     return new Response('Not Found', { status: 404 });
   }
+  const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
   const match = url.pathname.match(DYNAMIC_ROUTE_PATTERN);
-  if (match && (request.method === 'GET' || request.method === 'HEAD')) {
+  if (match && isReadMethod && !STATIC_ASSET_EXTENSION_PATTERN.test(match[2]!)) {
     const target = new URL(`/${match[1]}/${DYNAMIC_ROUTE_PLACEHOLDERS[match[1]!]}${match[3] ?? ''}`, url);
     target.search = url.search;
     return env.ASSETS.fetch(new Request(target, request));
   }
-  return env.ASSETS.fetch(request);
+
+  const assetResponse = await env.ASSETS.fetch(request);
+  if (assetResponse.status === 404 && isReadMethod && CARD_IMAGE_PATH_PATTERN.test(url.pathname)) {
+    const cardCdn = env.NEXT_PUBLIC_CARD_CDN?.trim().replace(/\/+$/, '');
+    if (cardCdn) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: new URL(url.pathname, `${cardCdn}/`).toString(),
+          'Cache-Control': 'public, max-age=300',
+        },
+      });
+    }
+  }
+  return assetResponse;
 }
 const ROOM_ID_PATTERN = /^[A-Za-z0-9_\-]{1,64}$/;
 
