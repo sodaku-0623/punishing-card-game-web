@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { CardInstance, CardType, ElementAttribute, SignalOrbColor } from '@zhanshuang/shared';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
 import { CardData, findCardByNumberOrId, getCardVariants, getCardSeries, CardVariant } from '@/lib/cards-data';
-import { getCardFullImageUrl } from '@/lib/card-image';
+import { getCardFullImageUrl, handleFullImageError } from '@/lib/card-image';
 import {
   formatBonus,
   formatCardModifiers,
@@ -241,12 +241,11 @@ export const CardDetailModal: React.FC<CardDetailModalProps> = ({
             {cardImgSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                key={cardImgSrc}
                 src={cardImgSrc}
                 alt={resolvedCard.name}
                 className="w-full h-full object-fill block"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = `/cards/${resolvedCard.cardNumber}.png`;
-                }}
+                onError={(e) => handleFullImageError(e, resolvedCard.cardNumber)}
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center text-teal-400 font-num">

@@ -35,6 +35,10 @@ binding = "DB"
 database_name = "zhanshuang_tcg"
 database_id = "136e6810-ce7d-4fe9-8965-c288c9de0755"
 
+# R2 卡图 CDN 默认公开域名（供 Cloudflare Workers 自动构建与旧路径兜底跳转读取；可通过环境变量 NEXT_PUBLIC_CARD_CDN 覆盖）
+[vars]
+NEXT_PUBLIC_CARD_CDN = "https://card.ikemiyasouta.site"
+
 # ==========================================
 # Worker Previews 预览环境专属绑定 (PR 分支独立 DO 与 D1 存储)
 # ==========================================

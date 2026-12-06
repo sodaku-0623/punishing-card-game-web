@@ -11,13 +11,15 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveCfCardCdn } from './lib/cf-card-cdn.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(repoRoot, 'apps/web');
 const outDir = path.join(webDir, 'out');
 const staticDir = path.join(repoRoot, 'apps/worker/static');
+const wranglerTomlPath = path.join(repoRoot, 'apps/worker/wrangler.toml');
 const KEEP_FILES = new Set(['.gitkeep', '.assetsignore']);
-const cardCdn = (process.env.NEXT_PUBLIC_CARD_CDN || '').trim();
+const { cardCdn, source: cardCdnSource } = resolveCfCardCdn({ wranglerTomlPath });
 
 // 构造干净的构建环境变量：绝不继承或泄露本地 NEXT_PUBLIC_SERVER_URL 等自建配置，
 // 确保 Cloudflare Worker 静态资源始终同域访问 API 与 WebSocket
@@ -64,7 +66,7 @@ function copyDir(src, rel = '') {
 }
 copyDir(outDir);
 
-console.log(`\n✅ 已生成 apps/worker/static：${copied} 个文件${cardCdn ? `，跳过 ${skippedImages} 张卡图 (由 ${cardCdn} 提供)` : ''}`);
+console.log(`\n✅ 已生成 apps/worker/static：${copied} 个文件${cardCdn ? `，跳过 ${skippedImages} 张卡图 (由 ${cardCdn} 提供，来源：${cardCdnSource})` : ''}`);
 if (!cardCdn) {
   console.warn('⚠️  未设置 NEXT_PUBLIC_CARD_CDN，约 3GB 卡图会随 Worker 一起上传，建议先将卡图上传到 R2。');
 }

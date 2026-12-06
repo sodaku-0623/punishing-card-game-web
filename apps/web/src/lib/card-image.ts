@@ -4,6 +4,28 @@
 
 const CARD_CDN = (process.env.NEXT_PUBLIC_CARD_CDN || '').replace(/\/$/, '');
 
+function safeDecodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * 统一的图片错误降级赋值：确保每个图片元素只触发一次 fallback，防止目标同样不可用时无限请求循环。
+ */
+function applyImageFallbackOnce(img: HTMLImageElement, targetUrl: string): void {
+  if (!targetUrl || img.dataset.fallbackTried) return;
+  const isAlreadyTarget =
+    img.src === targetUrl || (targetUrl.startsWith('/') && img.src.endsWith(targetUrl));
+  if (isAlreadyTarget) {
+    return;
+  }
+  img.dataset.fallbackTried = 'true';
+  img.src = targetUrl;
+}
+
 /**
  * 将相对路径转换为携带 CDN 域名前缀与 URL 安全编码的完整地址
  */
@@ -17,7 +39,7 @@ export function formatCardCdnUrl(relativePath: string): string {
   // 对非 ASCII 特殊符号（如 '★' 等字符）进行安全 URL 编码，避免 R2 / CDN 路径解析异常
   const encodedPath = cleanPath
     .split('/')
-    .map((seg) => (seg ? encodeURIComponent(decodeURIComponent(seg)) : ''))
+    .map((seg) => (seg ? encodeURIComponent(safeDecodeSegment(seg)) : ''))
     .join('/');
 
   return CARD_CDN ? `${CARD_CDN}${encodedPath}` : encodedPath;
@@ -66,15 +88,23 @@ export function getCardFullImageUrl(imageUrl?: string | null, fallbackNumber?: s
 /**
  * 缩略图加载失败时的通用降级处理器 (优雅回退到原图)
  */
-export function handleThumbnailError(e: React.SyntheticEvent<HTMLImageElement, Event>, fullImageUrl?: string) {
-  const img = e.currentTarget;
-  if (!fullImageUrl) return;
+export function handleThumbnailError(
+  e: React.SyntheticEvent<HTMLImageElement, Event>,
+  fullImageUrl?: string,
+  fallbackNumber?: string,
+) {
+  const resolvedFullUrl = getCardFullImageUrl(fullImageUrl, fallbackNumber);
+  applyImageFallbackOnce(e.currentTarget, resolvedFullUrl);
+}
 
-  const resolvedFullUrl = getCardFullImageUrl(fullImageUrl);
-
-  // 若当前 src 尚未尝试加载原图，则降级为原图
-  if (!img.src.includes(resolvedFullUrl) && !img.dataset.fallbackTried) {
-    img.dataset.fallbackTried = 'true';
-    img.src = resolvedFullUrl;
-  }
+/**
+ * 高清大图（如异画版本）加载失败时的降级处理器（遵循 CARD_CDN 前缀并仅回退一次到基础卡号原图）
+ */
+export function handleFullImageError(
+  e: React.SyntheticEvent<HTMLImageElement, Event>,
+  fallbackCardNumber?: string,
+) {
+  if (!fallbackCardNumber) return;
+  const resolvedFallbackUrl = getCardFullImageUrl(undefined, fallbackCardNumber);
+  applyImageFallbackOnce(e.currentTarget, resolvedFallbackUrl);
 }

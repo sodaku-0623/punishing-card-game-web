@@ -229,7 +229,7 @@ npm run deploy -w @zhanshuang/worker
 
 说明：
 - 前端与 API 同域，**不需要**设置 `NEXT_PUBLIC_SERVER_URL`；构建脚本会自动设置 `NEXT_PUBLIC_WS_TRANSPORT=native`。
-- `NEXT_PUBLIC_*` 在构建时写入前端代码，修改后必须重新执行 `build:cf-static` 并发布。
+- `NEXT_PUBLIC_*` 在构建时写入前端代码，修改后必须重新执行 `build:cf-static` 并发布；未显式传入 `NEXT_PUBLIC_CARD_CDN` 时，`scripts/build-cf-static.mjs` 会自动回退读取 `apps/worker/wrangler.toml` 中 `[vars]` 的 `NEXT_PUBLIC_CARD_CDN`（Cloudflare 控制台自动构建同样适用；若分叉自建并更换了 R2 域名，请同步更新该配置）。
 - 动态路由只生成一个占位页面 (`/rooms/lobby`、`/game/room`、`/cards/BP01-001`、`/decks/default`、`/replay/demo`)，其余 ID 由 Worker 改写到占位页面 (`apps/worker/src/index.ts` 的 `DYNAMIC_ROUTE_PLACEHOLDERS`)，页面再从地址栏读取真实 ID (`apps/web/src/lib/route-id.tsx`)。修改占位 ID 时两边必须同步。
 
 ### 3. 绑定自定义域名（国内访问的关键步骤）
