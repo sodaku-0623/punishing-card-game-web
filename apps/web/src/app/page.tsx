@@ -68,6 +68,9 @@ function Skyline() {
 
 function FeaturedCards() {
   const [index, setIndex] = useState(0);
+  // 静态页面先保留卡位，等浏览器接管并绑定图片回退处理后再请求跨域卡图。
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const shift = (delta: number) => setIndex(prev => (prev + delta + spotlight.length) % spotlight.length);
   const current = spotlight[index]!;
   return (
@@ -75,7 +78,7 @@ function FeaturedCards() {
       <div className="orbit-spread">
         {[-1, 1, 0].map(offset => {
           const item = spotlight[(index + offset + spotlight.length) % spotlight.length]!;
-          const picture = <img alt={item.name} src={getCardThumbnailUrl(item.image, item.number)}
+          const picture = ready && <img alt={item.name} referrerPolicy="no-referrer" src={getCardThumbnailUrl(item.image, item.number)}
             width={360} height={504} draggable={false} onError={e => handleThumbnailError(e, item.image, item.number)} />;
           return offset === 0 ?
             <Link key={item.number} href={'/cards/' + item.number} className="orbit-face" aria-label={'查看' + item.name}>{picture}</Link> :
