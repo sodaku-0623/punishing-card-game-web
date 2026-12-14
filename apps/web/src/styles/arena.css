@@ -1,0 +1,389 @@
+/* 对战页以可用视口为基准分配空间，左右辅助区不侵占手牌。 */
+.orbit-duel {
+  --arena-gutter: clamp(8px, .8vw, 16px);
+  --rail-width: clamp(240px, 18vw, 292px);
+  --arena-radius: 14px;
+  padding: var(--arena-gutter);
+  gap: var(--arena-gutter);
+  background-image: radial-gradient(ellipse at 42% 20%, rgb(var(--accent-cobalt) / .085), transparent 70%);
+}
+.orbit-workspace, .orbit-table { gap: var(--arena-gutter); }
+.orbit-command {
+  flex: none;
+  gap: var(--arena-gutter);
+  padding: 6px 10px;
+  min-width: 0;
+  z-index: 20;
+}
+.orbit-toolbar { gap: 3px; }
+.orbit-duel .orbit-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+  background: transparent;
+  color: rgb(var(--ink-secondary));
+  border-radius: 10px;
+  white-space: nowrap;
+  transition: color .16s, background .16s;
+}
+.orbit-tool > svg { width: 16px; height: 16px; }
+.orbit-duel .orbit-tool:hover, .orbit-duel .orbit-tool[aria-pressed=true] {
+  color: rgb(var(--accent-cobalt-ink));
+  background-color: rgb(var(--accent-cobalt-soft));
+}
+.orbit-duel .orbit-exit:hover {
+  background: rgb(var(--accent-vermilion-soft));
+  color: rgb(var(--accent-vermilion-ink));
+}
+.orbit-turn { padding-inline-start: 12px; border-left: 1px solid rgb(var(--border-subtle)); }
+.orbit-turn-owner { white-space: nowrap; }
+.orbit-phases { gap: 6px; }
+.orbit-phase { padding: 4px 8px; gap: 6px; }
+.orbit-step {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.orbit-phase[aria-current] {
+  font-weight: 700;
+  background: rgb(var(--accent-cobalt) / .1);
+  border-radius: 999px;
+}
+.orbit-phase[aria-current] .orbit-step {
+  background: rgb(var(--accent-cobalt));
+  color: rgb(var(--ink-on-accent));
+  border-color: transparent;
+}
+.orbit-phase-banner {
+  top: clamp(40px, 7dvh, 78px);
+  animation: orbit-announce .95s ease both;
+}
+@keyframes orbit-announce {
+  0%, 100% { opacity: 0; transform: translateY(-6px); }
+  17%, 76% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-phase-banner { animation: none; }
+}
+.orbit-inspector > aside {
+  width: min(90vw, 320px);
+  background-image: linear-gradient(160deg, rgb(var(--accent-cobalt) / .06), transparent 30%);
+}
+@media (min-width: 1280px) {
+  .orbit-inspector > aside { width: clamp(282px, 21vw, 328px); }
+}
+.orbit-instructions {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--arena-radius);
+  line-height: 1.6;
+  background: rgb(var(--accent-cobalt) / .065);
+}
+.orbit-duel .orbit-hud-tabs { display: flex; flex-wrap: nowrap; }
+.orbit-duel .orbit-hud-tabs > button { flex: 1; justify-content: center; padding-inline: 4px; }
+.orbit-primary { flex-shrink: 0; }
+.orbit-primary > button { min-height: 66px; }
+.orbit-primary > button:disabled { background: rgb(var(--bg-surface) / .75); }
+.orbit-table-rival, .orbit-table-own { container-type: inline-size; }
+.orbit-orbs .orbit-orb-track { justify-content: safe center; scrollbar-width: thin; }
+.orbit-orbs .orbit-orb-actions { max-width: 38%; overflow-x: auto; scrollbar-width: thin; }
+.orbit-orb-actions > button { flex-shrink: 0; white-space: nowrap; }
+.orbit-orbs .orbit-orb-totals > span { padding-inline: 4px; }
+@container (width < 685px) {
+  .orbit-orbs .orbit-orb-totals > span > span:first-child { display: none; }
+  .orbit-orbs .orbit-orb-totals > span { padding-inline: 2px; border: 0; background: none; }
+  .orbit-orbs .orbit-orb-totals { gap: 2px; }
+}
+@container (width < 540px) {
+  .orbit-orbs .orbit-orb-totals { display: none; }
+  .orbit-orbs > div:first-child svg { display: none; }
+}
+.orbit-table {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.orbit-rail {
+  flex: 0 0 var(--rail-width);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--arena-gutter);
+}
+.orbit-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  flex-shrink: 0;
+  background-image: linear-gradient(137deg, rgb(var(--team-tint) / .085), transparent 55%);
+}
+.orbit-rival { --team-tint: var(--accent-vermilion); }
+.orbit-self { --team-tint: var(--accent-cobalt); margin-top: auto; }
+.orbit-rival-erosion[role=button] { margin: -6px; padding: 6px; }
+.orbit-pilot-mark { width: 28px; height: 28px; background: rgb(var(--team-tint) / .13); }
+.orbit-hand-count { min-height: 28px; }
+.orbit-hidden-card {
+  width: 14px;
+  height: 20px;
+  margin-inline-start: -3px;
+  border: 1px solid rgb(var(--bg-surface));
+  border-radius: 3px;
+  transform: skew(-9deg);
+  background: linear-gradient(135deg, rgb(var(--accent-vermilion) / .76), rgb(var(--accent-cobalt) / .68));
+}
+.orbit-own-cost { height: clamp(138px, 22dvh, 212px); }
+.orbit-latest { padding: 8px 12px; overflow: hidden; }
+.orbit-duel .orbit-payment .orbit-tool { background: rgb(var(--bg-sunken)); }
+.orbit-duel .orbit-payment .orbit-tool[aria-pressed=true] { background: rgb(var(--accent-emerald-soft)); color: rgb(var(--accent-emerald-ink)); }
+
+/* 对称五列两排，卡位宽高同时受行宽和半场高度约束。 */
+.orbit-field.ygo-battlefield-mat {
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8fr) minmax(0, 1fr);
+  gap: var(--arena-gutter);
+  padding: var(--arena-gutter);
+  background:
+    radial-gradient(ellipse at 48% -30%, rgb(var(--accent-vermilion) / .09), transparent 60%),
+    radial-gradient(ellipse at 34% 130%, rgb(var(--accent-cobalt) / .18), transparent 65%),
+    radial-gradient(circle, rgb(var(--border-strong) / .33) 1px, transparent 1px) 0 0 / 22px 22px,
+    rgb(var(--bg-board-zone));
+}
+.orbit-field-arc {
+  color: rgb(var(--accent-cobalt) / .17);
+  z-index: -1;
+  border-radius: inherit;
+}
+.orbit-lanes, .orbit-zone-column {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  grid-template-rows: minmax(0, 1fr) var(--middle) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--arena-gutter);
+  --middle: 38px;
+}
+.orbit-zone-column > :last-child { grid-row: 3; }
+.orbit-lane {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+.orbit-slot-box {
+  width: min(17.3cqw, 66cqh, 176px);
+  aspect-ratio: 63 / 88;
+  flex: none;
+}
+.orbit-slot-box [data-empty] {
+  border: 1px dashed rgb(var(--border-strong));
+  box-shadow: none;
+  background: rgb(var(--bg-surface) / .44);
+}
+.orbit-slot-box [data-empty][data-targetable] {
+  background: rgb(var(--accent-emerald-soft));
+  color: rgb(var(--accent-emerald-ink));
+  box-shadow: 0 0 0 2px rgb(var(--accent-emerald) / .18);
+  border: 1px solid rgb(var(--accent-emerald));
+}
+.orbit-position { display: grid; justify-items: center; gap: 6px; }
+.orbit-position-glyph {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--border-strong) / .65);
+  position: relative;
+}
+.orbit-position-glyph::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 -12px 0 -1px currentColor;
+}
+.orbit-empty-mark { padding: 2px; }
+[data-empty][data-targetable] .orbit-empty-mark { color: inherit; }
+.orbit-slot-box [data-invalid] .orbit-drop-label { color: rgb(var(--ink-secondary)); }
+.orbit-slot-box [data-invalid] .orbit-position-glyph,
+.orbit-slot-box [data-targetable] .orbit-position-glyph { display: none; }
+.orbit-actions {
+  bottom: 15%;
+  max-width: 114%;
+  background: rgb(var(--bg-surface) / .8);
+  border-radius: 9px;
+  padding: 2px;
+}
+.orbit-actions button:not([role=menuitem]) { min-height: 26px; padding: 3px 6px; }
+.orbit-actions:has(> :nth-child(2)) button:not([role=menuitem]) > span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.orbit-slot-box:has(.orbit-ability-list) { position: relative; z-index: 45; }
+.orbit-ability-list { max-height: 32dvh; overflow-y: auto; }
+.orbit-lane > :first-child .orbit-ability-list { left: 0; transform: none; }
+.orbit-lane > :last-child .orbit-ability-list { left: auto; right: 0; transform: none; }
+@container (height < 120px) or (width < 455px) {
+  .orbit-slot-box .orbit-actions button:not([role=menuitem]) > span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .orbit-slot-box .orbit-actions { bottom: 25%; gap: 2px; padding: 0; }
+  .orbit-slot-box .orbit-actions button:not([role=menuitem]) { padding: 3px; min-height: 21px; }
+  .orbit-position-glyph { display: none; }
+  .orbit-slot-box .orbit-stats > div { padding-inline: 2px; font-size: .625rem; }
+  .orbit-drop-label { font-size: .625rem; }
+}
+.orbit-frontline {
+  padding-inline: 10px;
+  box-shadow: 0 4px 16px rgb(var(--bg-scrim) / .06);
+}
+.orbit-frontline [role=status] { min-width: 0; }
+.orbit-lane-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 28px;
+  padding-inline: 9px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.orbit-instants { max-width: 72%; scrollbar-width: thin; }
+.orbit-process-lane {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  min-width: 0;
+}
+.orbit-process-lane > div {
+  background-color: rgb(var(--bg-surface) / .55);
+  padding-inline: 4px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.orbit-process-lane > div > div { flex-shrink: 0; }
+.orbit-process-lane > div > div:last-child { justify-content: safe center; }
+.orbit-pile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  container-type: size;
+}
+.orbit-pile {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 0;
+  border-radius: var(--arena-radius);
+  border: 1px solid rgb(var(--border-primary));
+  background-color: rgb(var(--bg-surface) / .85);
+}
+.orbit-pile:last-child { border-style: dashed; }
+.orbit-pile:last-child:hover { background-color: rgb(var(--accent-cobalt-soft)); border-color: rgb(var(--accent-cobalt)); }
+.orbit-pile-label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.orbit-pile-label > svg { width: 14px; height: 14px; }
+.orbit-pile strong { font-size: 1.5em; line-height: 1; }
+.orbit-grave-top { width: min(60cqw, 19cqh); aspect-ratio: 63 / 88; }
+@container (height < 180px) { .orbit-grave-top { display: none; } }
+@container (width < 62px) { .orbit-pile-label > svg { display: none; } }
+@container (height < 100px) {
+  .orbit-pile-group .orbit-pile { flex-direction: row; gap: 3px; }
+  .orbit-pile-label > svg { display: block; }
+  .orbit-pile-label { font-size: 0; gap: 0; }
+  .orbit-pile strong { font-size: 1.15em; }
+}
+@media (max-width: 948px) {
+  .orbit-phase { padding-inline: 4px; }
+  .orbit-phase .orbit-step { display: none; }
+}
+@media (max-width: 740px) {
+  .orbit-phases .orbit-phase:not([aria-current]) { display: none; }
+  .orbit-turn-owner { display: none; }
+}
+@media (max-height: 760px), (max-width: 1023px) {
+  .orbit-duel { --arena-gutter: 6px; }
+  .orbit-player { gap: 8px; padding: 9px; }
+  .orbit-command { padding: 4px 6px; }
+  .orbit-rail { --rail-width: 218px; }
+  .orbit-lanes, .orbit-zone-column { --middle: 32px; }
+  .orbit-frontline { padding-inline: 6px; }
+  .orbit-lane-action { height: 26px; }
+  .orbit-orbs { height: 38px; padding-inline: 8px; }
+  .orbit-primary > button { min-height: 54px; padding: 8px; }
+  .orbit-primary-key { display: none; }
+}
+@media (max-height: 620px) {
+  .orbit-latest { display: none; }
+  .orbit-player { gap: 5px; padding: 8px; }
+  .orbit-own-cost { height: 124px; }
+  .orbit-primary-hint { display: none; }
+  .orbit-primary > button { min-height: 42px; }
+}
+@media (max-height: 540px), (max-width: 849px) {
+  .orbit-duel { --arena-gutter: 4px; --arena-radius: 8px; }
+  .orbit-rail { --rail-width: clamp(156px, 23vw, 205px); }
+  .orbit-player { gap: 5px; padding: 6px; }
+  .orbit-own-cost { height: auto; }
+  .orbit-command { padding: 2px 4px; }
+  .orbit-duel .orbit-tool { height: 28px; min-width: 28px; padding-inline: 5px; }
+  .orbit-toolbar { gap: 0; }
+  .orbit-turn { padding-inline-start: 5px; }
+  .orbit-turn-owner { display: none; }
+  .orbit-erosion { gap: 4px; }
+  .orbit-pilot-mark, .orbit-hand-count > div, .orbit-payment > span { display: none; }
+  .orbit-hand-count { min-height: unset; }
+  .orbit-payment .orbit-tool { width: 100%; }
+  .orbit-lanes, .orbit-zone-column { --middle: 28px; }
+  .orbit-lane-action { height: 24px; }
+  .orbit-primary-hint, .orbit-primary-key { display: none; }
+  .orbit-primary > button { min-height: 38px; justify-content: center; padding: 5px; }
+  .orbit-orbs { height: 30px; padding-inline: 4px; }
+  .orbit-orb-track button { width: 22px; height: 22px; }
+  .orbit-orbs .orbit-orb-track { padding-block: 3px; }
+  .orbit-orb-track button > span:not(:first-child) { bottom: -2px; }
+  .orbit-orb-actions > button { padding-inline: 4px; }
+  .orbit-process-lane > div { justify-content: safe center; padding: 2px; }
+  .orbit-process-lane > div > div:first-child { margin: 0; }
+  .orbit-process-lane > div > div:first-child svg { display: none; }
+  .orbit-process-lane > div > div:last-child { padding-block: 2px; }
+  .orbit-process-lane > div > div:last-child > svg { display: none; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .orbit-workspace { flex-direction: column; }
+  .orbit-rail {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .orbit-self { margin: 0; }
+  .orbit-latest { display: none; }
+  .orbit-rail > :last-child { grid-column: 1 / -1; }
+  .orbit-process-lane > div > div:first-child { letter-spacing: 0; }
+  .orbit-command { overflow-x: auto; }
+  .orbit-turn > span { display: none; }
+}

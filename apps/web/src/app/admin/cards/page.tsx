@@ -1,781 +1,305 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  ALL_OFFICIAL_CARDS,
-  CardData,
-  formatCardType,
-  getAttributeDisplay,
-} from '@/lib/cards-data';
 import { CardType, ElementAttribute, SignalOrbType } from '@zhanshuang/shared';
-import {
-  Search,
-  PlusCircle,
-  Edit,
-  History,
-  Check,
-  AlertTriangle,
-  Save,
-  ShieldAlert,
-  Cpu,
-  ArrowLeft,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Pencil, Plus, RefreshCw, Search } from 'lucide-react';
+import { type CardData, formatCardType, getAttributeDisplay } from '@/lib/cards-data';
 import { useAuth } from '@/lib/auth-context';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
-import {
-  AppShell,
-  Button,
-  Badge,
-  Input,
-  SectionHeader,
-  Dialog,
-  HudBrackets,
-} from '@/components/ui';
+import { Button, Dialog, Input } from '@/components/ui';
+import { AdminShell, edgeDeployment } from '../AdminShell';
 
 interface CardVersionItem {
   id: string;
   versionNumber: number;
-  snapshotData: any;
+  snapshotData?: Partial<CardData> & { errataReason?: string };
   createdAt: string;
 }
 
-export default function AdminCardsPage() {
-  const { user, isAdmin, isLoggedIn, isLoading: authLoading, authFetch } = useAuth();
+const pageSize = 24;
+const control = 'min-w-0 rounded-md border border-hairline-primary bg-surface px-3 py-2 text-body-sm text-fg focus:border-cobalt';
+const orderedTypes = Object.values(CardType);
+const attributes = Object.values(ElementAttribute);
+const orbColors = {
+  [SignalOrbType.RED]: '红',
+  [SignalOrbType.BLUE]: '蓝',
+  [SignalOrbType.YELLOW]: '黄',
+};
 
-  const [cards, setCards] = useState<CardData[]>(ALL_OFFICIAL_CARDS);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<string>('ALL');
-  const [filterAttr, setFilterAttr] = useState<string>('ALL');
+function Editor({ card, onClose, onSaved }: {
+  card: CardData | null;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const { authFetch } = useAuth();
+  const [type, setType] = useState(card?.cardType ?? CardType.ROLE);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const close = useCallback(() => { if (!saving) onClose(); }, [onClose, saving]);
 
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
-
-  const [selectedCard, setSelectedCard] = useState<CardData | null>(null);
-  const [versionsHistory, setVersionsHistory] = useState<CardVersionItem[]>([]);
-  const [versionsLoading, setVersionsLoading] = useState(false);
-
-  const [formData, setFormData] = useState({
-    cardNumber: '',
-    name: '',
-    cardType: CardType.ROLE,
-    attribute: ElementAttribute.PHYSICAL,
-    cost: 3,
-    basePP: 3000,
-    baseDP: 1,
-    signalOrb: '' as string,
-    isInstant: false,
-    traits: '',
-    rulesText: '',
-    flavorText: '',
-    imageUrl: '',
-    errataReason: '',
-  });
-
-  const [notification, setNotification] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
-
-  const showNotification = (type: 'success' | 'error', message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3000);
-  };
-
-  const fetchServerCards = useCallback(async () => {
-    if (!isAdmin) return;
-    try {
-      const res = await authFetch('/api/admin/cards?take=500');
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          setCards(json.data);
-        }
-      }
-    } catch {
-      // 离线保留本地数据
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving || edgeDeployment) return;
+    const values = new FormData(event.currentTarget);
+    const field = (key: string) => String(values.get(key) ?? '').trim();
+    const cardNumber = card?.cardNumber ?? field('cardNumber');
+    if (!cardNumber || !field('name') || (card && !field('errataReason'))) {
+      setError('请填写卡号、卡名及必要的勘误说明。');
+      return;
     }
-  }, [isAdmin, authFetch]);
-
-  useEffect(() => {
-    if (isAdmin) {
-      fetchServerCards();
-    }
-  }, [isAdmin, fetchServerCards]);
-
-  const filteredCards = useMemo(() => {
-    return cards.filter((card) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const match =
-          card.name.toLowerCase().includes(q) ||
-          card.cardNumber.toLowerCase().includes(q) ||
-          card.rulesText.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-      if (filterType !== 'ALL' && card.cardType !== filterType) return false;
-      if (filterAttr !== 'ALL' && card.attribute !== filterAttr) return false;
-      return true;
-    });
-  }, [cards, searchQuery, filterType, filterAttr]);
-
-  const handleOpenEdit = (card: CardData) => {
-    setSelectedCard(card);
-    setFormData({
-      cardNumber: card.cardNumber,
-      name: card.name,
-      cardType: card.cardType,
-      attribute: card.attribute,
-      cost: card.cost,
-      basePP: card.basePP ?? 0,
-      baseDP: card.baseDP ?? 0,
-      signalOrb: card.signalOrb || '',
-      isInstant: !!card.isInstant,
-      traits: card.traits.join(', '),
-      rulesText: card.rulesText,
-      flavorText: card.flavorText || '',
-      imageUrl: card.imageUrl || `/cards/${card.cardNumber}.png`,
-      errataReason: '管理员勘误调整',
-    });
-    setIsEditModalOpen(true);
-  };
-
-  const handleOpenCreate = () => {
-    setSelectedCard(null);
-    setFormData({
-      cardNumber: `EX01-${String(cards.length + 1).padStart(3, '0')}`,
-      name: '',
-      cardType: CardType.ROLE,
-      attribute: ElementAttribute.PHYSICAL,
-      cost: 3,
-      basePP: 3000,
-      baseDP: 1,
-      signalOrb: '',
-      isInstant: false,
-      traits: '结构体',
-      rulesText: '',
-      flavorText: '',
-      imageUrl: '',
-      errataReason: '',
-    });
-    setIsCreateModalOpen(true);
-  };
-
-  const handleSubmitCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const newCardPayload = {
-      cardNumber: formData.cardNumber.trim(),
-      name: formData.name.trim(),
-      cardType: formData.cardType,
-      attribute: formData.attribute,
-      cost: Number(formData.cost) || 0,
-      basePP: formData.cardType === CardType.ROLE ? Number(formData.basePP) || 0 : undefined,
-      baseDP: formData.cardType === CardType.ROLE ? Number(formData.baseDP) || 0 : undefined,
-      signalOrb: formData.signalOrb ? (formData.signalOrb as SignalOrbType) : undefined,
-      isInstant: formData.isInstant,
-      traits: formData.traits
-        .split(/[,，]/)
-        .map((t) => t.trim())
-        .filter(Boolean),
-      rulesText: formData.rulesText.trim(),
-      flavorText: formData.flavorText.trim() || undefined,
-      imageUrl: formData.imageUrl.trim() || undefined,
+    const payload = {
+      cardNumber: card ? undefined : cardNumber,
+      name: field('name'), cardType: type, attribute: field('attribute'),
+      cost: Number(field('cost')),
+      basePP: field('basePP') ? Number(field('basePP')) : null,
+      baseDP: field('baseDP') ? Number(field('baseDP')) : null,
+      isInstant: values.has('isInstant'),
+      signalOrb: field('signalOrb') || null,
+      traits: field('traits').split(/[,，]/).map((value) => value.trim()).filter(Boolean),
+      rulesText: field('rulesText'),
+      flavorText: field('flavorText') || null,
+      imageUrl: field('imageUrl') || null,
+      errataReason: card ? field('errataReason') : undefined,
     };
-
+    setError('');
+    setSaving(true);
     try {
-      const res = await authFetch('/api/admin/cards', {
-        method: 'POST',
+      const response = await authFetch(card ? `/api/admin/cards/${encodeURIComponent(cardNumber)}` : '/api/admin/cards', {
+        method: card ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newCardPayload),
+        body: JSON.stringify(payload),
       });
-
-      if (res.ok) {
-        showNotification('success', `卡牌 [${newCardPayload.cardNumber}] 成功创建入库。`);
-        setIsCreateModalOpen(false);
-        fetchServerCards();
-      } else {
-        const err = await res.json();
-        showNotification('error', `创建失败: ${err.error || '未知错误'}`);
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        setError(result.error || '保存失败，请核对输入。');
+        return;
       }
+      onSaved(`${cardNumber} ${card ? '已更新并生成版本记录。' : '已创建。'}`);
     } catch {
-      setCards((prev) => [{ id: `card-${Date.now()}`, ...newCardPayload }, ...prev]);
-      showNotification('success', `卡牌 [${newCardPayload.cardNumber}] 本地录入成功。`);
-      setIsCreateModalOpen(false);
-    }
-  };
-
-  const handleSubmitEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedCard) return;
-
-    const updatePayload = {
-      name: formData.name.trim(),
-      cardType: formData.cardType,
-      attribute: formData.attribute,
-      cost: Number(formData.cost) || 0,
-      basePP: formData.cardType === CardType.ROLE ? Number(formData.basePP) || 0 : undefined,
-      baseDP: formData.cardType === CardType.ROLE ? Number(formData.baseDP) || 0 : undefined,
-      signalOrb: formData.signalOrb ? (formData.signalOrb as SignalOrbType) : undefined,
-      isInstant: formData.isInstant,
-      traits: formData.traits
-        .split(/[,，]/)
-        .map((t) => t.trim())
-        .filter(Boolean),
-      rulesText: formData.rulesText.trim(),
-      flavorText: formData.flavorText.trim() || undefined,
-      imageUrl: formData.imageUrl.trim() || undefined,
-      errataReason: formData.errataReason.trim() || '平衡性调整与效果文勘误',
-    };
-
-    try {
-      const res = await authFetch(
-        `/api/admin/cards/${encodeURIComponent(selectedCard.cardNumber)}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatePayload),
-        },
-      );
-
-      if (res.ok) {
-        showNotification('success', `卡牌 [${selectedCard.cardNumber}] 已更新并生成新版本快照。`);
-        setIsEditModalOpen(false);
-        fetchServerCards();
-      } else {
-        const err = await res.json();
-        showNotification('error', `更新失败: ${err.error}`);
-      }
-    } catch {
-      setCards((prev) =>
-        prev.map((c) =>
-          c.cardNumber === selectedCard.cardNumber ? { ...c, ...updatePayload } : c,
-        ),
-      );
-      showNotification('success', `卡牌 [${selectedCard.cardNumber}] 本地更新完成。`);
-      setIsEditModalOpen(false);
-    }
-  };
-
-  const handleOpenHistory = async (card: CardData) => {
-    setSelectedCard(card);
-    setIsHistoryModalOpen(true);
-    setVersionsLoading(true);
-
-    try {
-      const res = await authFetch(
-        `/api/admin/cards/${encodeURIComponent(card.cardNumber)}/versions`,
-      );
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          setVersionsHistory(json.data);
-        }
-      }
-    } catch {
-      setVersionsHistory([
-        {
-          id: `v-1-${card.cardNumber}`,
-          versionNumber: 1,
-          snapshotData: card,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+      setError('没有收到保存结果，请刷新卡表后核对。');
     } finally {
-      setVersionsLoading(false);
+      setSaving(false);
     }
   };
-
-  if (authLoading) {
-    return (
-      <AppShell className="flex flex-col items-center justify-center py-24 text-center">
-        <Cpu className="w-8 h-8 text-crimson-500 animate-spin mb-4" />
-        <p className="text-body-sm text-fg-secondary">正在验证总控安全授权凭证...</p>
-      </AppShell>
-    );
-  }
-
-  if (!isLoggedIn || !isAdmin) {
-    return (
-      <AppShell className="flex items-center justify-center py-16">
-        <div className="max-w-md w-full border border-crimson-500/60 bg-ink-900 p-8 text-center relative">
-          <HudBrackets color="crimson" />
-          <div className="h-14 w-14 mx-auto mb-5 border border-crimson-500/60 bg-crimson-700/20 flex items-center justify-center text-crimson-400">
-            <ShieldAlert className="w-7 h-7" />
-          </div>
-          <h1 className="text-title font-bold text-fg mb-2">安全防护阻断：需要管理员权限</h1>
-          <p className="text-body-sm text-fg-secondary mb-6">
-            {isLoggedIn
-              ? `当前登录指挥官【${user?.nickname}】为普通作战权限，卡牌运维系统仅限管理员接入。`
-              : '卡牌全表运维与勘误系统受安全协议保护，请先使用管理员账号登录。'}
-          </p>
-          <div className="flex flex-col gap-2.5">
-            <Link href="/login?redirect=/admin/cards">
-              <Button variant="primary" size="lg" className="w-full">
-                使用管理员账号登录
-              </Button>
-            </Link>
-            <Link href="/">
-              <Button variant="secondary" size="md" className="w-full">
-                返回首页
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </AppShell>
-    );
-  }
 
   return (
-    <AppShell wide className="space-y-6">
-      <SectionHeader
-        code="ADMIN // CARD OPS"
-        pageLabel={`${filteredCards.length} / ${cards.length}`}
-        title="卡牌全表运维与勘误版本库"
-        subtitle="CARD DATABASE ADMINISTRATION & ERRATA"
-        action={
-          <>
-            <Link href="/admin">
-              <Button variant="secondary" size="md">
-                <ArrowLeft className="w-4 h-4" />
-                <span>返回总控</span>
-              </Button>
-            </Link>
-            <Button variant="primary" size="md" onClick={handleOpenCreate}>
-              <PlusCircle className="w-4 h-4" />
-              <span>新建卡牌入库</span>
-            </Button>
-          </>
-        }
-      />
-
-      {notification && (
-        <div
-          role="status"
-          className={`px-4 py-3 border text-body-sm flex items-center gap-2 animate-in fade-in duration-fast ${
-            notification.type === 'success'
-              ? 'border-success/50 bg-success/10 text-success'
-              : 'border-crimson-500/60 bg-crimson-700/20 text-crimson-400'
-          }`}
-        >
-          {notification.type === 'success' ? (
-            <Check className="w-4 h-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{notification.message}</span>
-        </div>
-      )}
-
-      {/* 搜索与过滤控制条 */}
-      <div className="border border-line bg-ink-850 p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
-        <Input
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="按卡号、名称、效果关键词实时检索..."
-          aria-label="检索卡牌"
-          leftSlot={<Search className="w-4 h-4" />}
-          containerClassName="flex-1"
-        />
-
-        <div className="flex flex-wrap items-center gap-2 text-caption">
-          <select
-            value={filterType}
-            aria-label="筛选卡牌类型"
-            onChange={(e) => setFilterType(e.target.value)}
-            className="h-9 px-3 bg-ink-800 border border-line text-body-sm text-fg focus:outline-none focus:border-teal-400"
-          >
-            <option value="ALL">全部类型</option>
-            <option value={CardType.ROLE}>角色牌</option>
-            <option value={CardType.TACTICS}>战术牌</option>
-            <option value={CardType.EQUIPMENT}>装备牌</option>
-            <option value={CardType.ASSIST}>辅助机牌</option>
+    <Dialog open onClose={close} size="lg" title={card ? `编辑 ${card.cardNumber}` : '新建卡牌'}
+      footer={<>
+        <Button variant="secondary" onClick={close} disabled={saving}>取消</Button>
+        <Button type="submit" form="admin-card-editor" variant="primary" loading={saving}>{card ? '保存新版本' : '创建卡牌'}</Button>
+      </>}>
+      <form id="admin-card-editor" onSubmit={submit} className="grid gap-4 text-body-sm text-fg-secondary sm:grid-cols-2">
+        {!card && <Input name="cardNumber" label="卡牌编号" required placeholder="例如 EX01-001" />}
+        <Input name="name" label="卡牌名称" required defaultValue={card?.name} />
+        <Input name="cost" label="费用" type="number" min="0" required defaultValue={card?.cost ?? 3} />
+        <label className="flex flex-col gap-1.5">
+          卡牌类型
+          <select name="cardType" value={type} onChange={(e) => setType(e.target.value as CardType)} className={control}>
+            {orderedTypes.map((item) => <option key={item} value={item}>{formatCardType(item)}</option>)}
           </select>
-
-          <select
-            value={filterAttr}
-            aria-label="筛选卡牌属性"
-            onChange={(e) => setFilterAttr(e.target.value)}
-            className="h-9 px-3 bg-ink-800 border border-line text-body-sm text-fg focus:outline-none focus:border-teal-400"
-          >
-            <option value="ALL">全部属性</option>
-            <option value={ElementAttribute.PHYSICAL}>物理</option>
-            <option value={ElementAttribute.DARK}>暗</option>
-            <option value={ElementAttribute.FIRE}>火</option>
-            <option value={ElementAttribute.ICE}>冰</option>
-            <option value={ElementAttribute.LIGHTNING}>雷</option>
-            <option value={ElementAttribute.VOID}>空</option>
-            <option value={ElementAttribute.NONE}>无属性</option>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          属性
+          <select name="attribute" defaultValue={card?.attribute ?? ElementAttribute.PHYSICAL} className={control}>
+            {attributes.map((item) => <option key={item} value={item}>{getAttributeDisplay(item).name}</option>)}
           </select>
-        </div>
-      </div>
+        </label>
+        {(type === CardType.ROLE || type === CardType.EQUIPMENT) &&
+          <Input name="basePP" label="基本 PP" type="number" defaultValue={card ? card.basePP : 3000} />}
+        {type === CardType.ROLE && <Input name="baseDP" label="基本 DP" type="number" min="0" defaultValue={card ? card.baseDP : 1} />}
+        <label className="flex flex-col gap-1.5">
+          信号球
+          <select name="signalOrb" defaultValue={card?.signalOrb ?? ''} className={control}>
+            <option value="">无信号球标记</option>
+            {Object.entries(orbColors).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="isInstant" defaultChecked={card?.isInstant} className="h-4 w-4 accent-cobalt" /> 瞬时
+        </label>
+        <Input label="特征（用逗号分隔）" name="traits" defaultValue={card?.traits?.join('，')} />
+        <Input label="卡图地址" name="imageUrl" defaultValue={card?.imageUrl ?? ''} />
+        <label className="flex flex-col gap-1.5 sm:col-span-2">
+          规则效果
+          <textarea rows={4} className={control} name="rulesText" defaultValue={card?.rulesText ?? ''} />
+        </label>
+        <label className="flex flex-col gap-1.5 sm:col-span-2">
+          背景描述
+          <textarea rows={2} className={control} name="flavorText" defaultValue={card?.flavorText ?? ''} />
+        </label>
+        {card && <Input containerClassName="sm:col-span-2" name="errataReason" required label="勘误说明（保存到版本记录）" />}
+        {error && <p role="alert" className="text-vermilion-ink sm:col-span-2">{error}</p>}
+      </form>
+    </Dialog>
+  );
+}
 
-      {/* 卡牌管理表格 */}
-      <div className="border border-line bg-ink-850 overflow-x-auto">
-        <table className="w-full text-left text-body-sm border-collapse">
-          <thead>
-            <tr className="border-b border-line bg-ink-900 text-caption text-fg-muted">
-              <th className="py-3 px-3">卡图</th>
-              <th className="py-3 px-3">卡号</th>
-              <th className="py-3 px-3">名称</th>
-              <th className="py-3 px-3">类型</th>
-              <th className="py-3 px-3">属性</th>
-              <th className="py-3 px-2 text-center">费用</th>
-              <th className="py-3 px-3 text-right">PP / DP</th>
-              <th className="py-3 px-3">规则效果摘要</th>
-              <th className="py-3 px-3 text-center">运维操作</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {filteredCards.map((card, idx) => {
-              const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
-              return (
-                <tr
-                  key={card.id || card.cardNumber}
-                  className={`transition-colors duration-fast hover:bg-ink-700 ${
-                    idx % 2 === 1 ? 'bg-ink-800/60' : 'bg-ink-850'
-                  }`}
-                >
-                  <td className="py-2 px-3">
-                    <div className="w-9 h-12 rounded-card overflow-hidden border border-line bg-ink-950">
-                      <img
-                        src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
-                        onError={(e) =>
-                          handleThumbnailError(
-                            e,
-                            card.imageUrl || `/cards/${card.cardNumber}.png`,
-                          )
-                        }
-                        alt={card.name}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                    </div>
-                  </td>
-                  <td className="py-2 px-3 font-num text-caption text-crimson-400 font-semibold whitespace-nowrap">
-                    {card.cardNumber}
-                  </td>
-                  <td className="py-2 px-3 font-medium text-fg whitespace-nowrap">
-                    <Link
-                      href={`/cards/${card.cardNumber}`}
-                      target="_blank"
-                      className="hover:text-teal-400 transition-colors"
-                    >
-                      {card.name}
-                    </Link>
-                  </td>
-                  <td className="py-2 px-3 text-caption text-fg-secondary whitespace-nowrap">
-                    {formatCardType(card.cardType, card.isInstant)}
-                  </td>
-                  <td className="py-2 px-3 whitespace-nowrap">
-                    <span className={`px-1.5 py-0.5 border text-caption ${attrInfo.tagColor}`}>
-                      {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
-                    </span>
-                  </td>
-                  <td className="py-2 px-2 text-center font-num tabular-nums text-gold-300 font-semibold">
-                    {card.cost}
-                  </td>
-                  <td className="py-2 px-3 text-right font-num tabular-nums whitespace-nowrap text-caption">
-                    {card.cardType === CardType.ROLE ? (
-                      <span>
-                        <strong className="text-fg">{card.basePP ?? 0}</strong>
-                        <span className="text-fg-disabled mx-1">/</span>
-                        <strong className="text-crimson-400">{card.baseDP ?? 0}</strong>
-                      </span>
-                    ) : (
-                      <span className="text-fg-disabled">—</span>
-                    )}
-                  </td>
-                  <td
-                    className="py-2 px-3 text-caption text-fg-secondary max-w-xs truncate"
-                    title={card.rulesText}
-                  >
-                    {card.rulesText}
-                  </td>
-                  <td className="py-2 px-3 text-center whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button variant="secondary" size="sm" onClick={() => handleOpenEdit(card)}>
-                        <Edit className="w-3 h-3" />
-                        <span>编辑</span>
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenHistory(card)}>
-                        <History className="w-3 h-3" />
-                        <span>版本</span>
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* 新建卡牌 Dialog */}
-      <Dialog
-        open={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        title="新建卡牌入库"
-        subtitle="NEW CARD ENTRY"
-        size="lg"
-        footer={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setIsCreateModalOpen(false)}>
-              取消
-            </Button>
-            <Button variant="primary" size="sm" type="submit" form="admin-create-card-form">
-              确认保存新卡
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="admin-create-card-form"
-          onSubmit={handleSubmitCreate}
-          className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-        >
-          <Input
-            label="卡牌编号 *"
-            required
-            value={formData.cardNumber}
-            onChange={(e) => setFormData({ ...formData, cardNumber: e.target.value })}
-            className="font-num"
-          />
-          <Input
-            label="卡牌名称 *"
-            required
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          />
-          <div>
-            <label className="block text-caption text-fg-muted mb-1.5">卡牌类型 *</label>
-            <select
-              value={formData.cardType}
-              onChange={(e) => setFormData({ ...formData, cardType: e.target.value as CardType })}
-              className="w-full h-9 px-3 bg-ink-800 border border-line text-body text-fg focus:border-teal-400 focus:outline-none"
-            >
-              <option value={CardType.ROLE}>角色牌</option>
-              <option value={CardType.TACTICS}>战术牌</option>
-              <option value={CardType.EQUIPMENT}>装备牌</option>
-              <option value={CardType.ASSIST}>辅助机牌</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-caption text-fg-muted mb-1.5">元素属性 *</label>
-            <select
-              value={formData.attribute}
-              onChange={(e) =>
-                setFormData({ ...formData, attribute: e.target.value as ElementAttribute })
-              }
-              className="w-full h-9 px-3 bg-ink-800 border border-line text-body text-fg focus:border-teal-400 focus:outline-none"
-            >
-              <option value={ElementAttribute.PHYSICAL}>物理</option>
-              <option value={ElementAttribute.DARK}>暗</option>
-              <option value={ElementAttribute.FIRE}>火</option>
-              <option value={ElementAttribute.ICE}>冰</option>
-              <option value={ElementAttribute.LIGHTNING}>雷</option>
-              <option value={ElementAttribute.VOID}>空</option>
-              <option value={ElementAttribute.NONE}>无属性</option>
-            </select>
-          </div>
-          <Input
-            label="出场费用 *"
-            type="number"
-            min="0"
-            max="10"
-            required
-            value={formData.cost}
-            onChange={(e) => setFormData({ ...formData, cost: Number(e.target.value) })}
-            className="font-num"
-          />
-          {formData.cardType === CardType.ROLE && (
-            <>
-              <Input
-                label="攻击力 (PP)"
-                type="number"
-                step="500"
-                value={formData.basePP}
-                onChange={(e) => setFormData({ ...formData, basePP: Number(e.target.value) })}
-                className="font-num"
-              />
-              <Input
-                label="伤害点数 (DP)"
-                type="number"
-                min="0"
-                max="5"
-                value={formData.baseDP}
-                onChange={(e) => setFormData({ ...formData, baseDP: Number(e.target.value) })}
-                className="font-num"
-              />
-            </>
-          )}
-          <Input
-            label="词条特征（逗号分隔）"
-            value={formData.traits}
-            onChange={(e) => setFormData({ ...formData, traits: e.target.value })}
-            placeholder="结构体, 灰鸦小队, 太刀"
-          />
-          <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">规则效果文本 *</label>
-            <textarea
-              rows={3}
-              required
-              value={formData.rulesText}
-              onChange={(e) => setFormData({ ...formData, rulesText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg focus:border-teal-400 focus:outline-none rounded-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">背景风味描述</label>
-            <textarea
-              rows={2}
-              value={formData.flavorText}
-              onChange={(e) => setFormData({ ...formData, flavorText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg-secondary focus:border-teal-400 focus:outline-none rounded-none italic"
-            />
-          </div>
-        </form>
-      </Dialog>
-
-      {/* 编辑卡牌 Dialog */}
-      <Dialog
-        open={isEditModalOpen && Boolean(selectedCard)}
-        onClose={() => setIsEditModalOpen(false)}
-        title={selectedCard ? `编辑卡牌与勘误：${selectedCard.cardNumber}` : '编辑卡牌'}
-        subtitle="CARD ERRATA & VERSIONING"
-        size="lg"
-        footer={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setIsEditModalOpen(false)}>
-              取消
-            </Button>
-            <Button variant="primary" size="sm" type="submit" form="admin-edit-card-form">
-              <Save className="w-3.5 h-3.5" />
-              <span>保存并生成版本快照</span>
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="admin-edit-card-form"
-          onSubmit={handleSubmitEdit}
-          className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-        >
-          <Input
-            label="卡牌名称"
-            required
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          />
-          <Input
-            label="出场费用"
-            type="number"
-            min="0"
-            max="10"
-            required
-            value={formData.cost}
-            onChange={(e) => setFormData({ ...formData, cost: Number(e.target.value) })}
-            className="font-num"
-          />
-          {formData.cardType === CardType.ROLE && (
-            <>
-              <Input
-                label="攻击力 (PP)"
-                type="number"
-                step="500"
-                value={formData.basePP}
-                onChange={(e) => setFormData({ ...formData, basePP: Number(e.target.value) })}
-                className="font-num"
-              />
-              <Input
-                label="伤害点数 (DP)"
-                type="number"
-                min="0"
-                max="5"
-                value={formData.baseDP}
-                onChange={(e) => setFormData({ ...formData, baseDP: Number(e.target.value) })}
-                className="font-num"
-              />
-            </>
-          )}
-          <div className="sm:col-span-2">
-            <label className="block text-caption text-fg-muted mb-1.5">规则效果文本</label>
-            <textarea
-              rows={4}
-              required
-              value={formData.rulesText}
-              onChange={(e) => setFormData({ ...formData, rulesText: e.target.value })}
-              className="w-full p-3 bg-ink-800 border border-line text-body-sm text-fg focus:border-teal-400 focus:outline-none rounded-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <Input
-              label="本次勘误 / 调整原因（将记录到版本快照） *"
-              required
-              value={formData.errataReason}
-              onChange={(e) => setFormData({ ...formData, errataReason: e.target.value })}
-            />
-          </div>
-        </form>
-      </Dialog>
-
-      {/* 版本快照历史 Dialog */}
-      <Dialog
-        open={isHistoryModalOpen && Boolean(selectedCard)}
-        onClose={() => setIsHistoryModalOpen(false)}
-        title={
-          selectedCard
-            ? `版本快照履历：${selectedCard.cardNumber} (${selectedCard.name})`
-            : '版本快照履历'
-        }
-        subtitle="CARD VERSION HISTORY"
-        size="lg"
-        footer={
-          <Button variant="secondary" size="sm" onClick={() => setIsHistoryModalOpen(false)}>
-            关闭
-          </Button>
-        }
-      >
-        {versionsLoading ? (
-          <div className="py-10 text-center text-body-sm text-fg-muted">
-            正在检索版本快照链...
-          </div>
-        ) : versionsHistory.length === 0 ? (
-          <div className="py-10 text-center text-body-sm text-fg-muted">
-            暂无历史版本快照记录（当前为初始版本）
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {versionsHistory.map((ver) => (
-              <div
-                key={ver.id || ver.versionNumber}
-                className="p-4 border border-line bg-ink-950 space-y-2 text-caption"
-              >
-                <div className="flex justify-between items-center">
-                  <Badge variant="gold" className="font-num">
-                    VERSION {ver.versionNumber}
-                  </Badge>
-                  <span className="font-num text-fg-muted">
-                    {new Date(ver.createdAt).toLocaleString()}
-                  </span>
-                </div>
-                {ver.snapshotData?.errataReason && (
-                  <div className="text-gold-300">
-                    调整理由：{ver.snapshotData.errataReason}
-                  </div>
-                )}
-                <div className="font-num text-fg-secondary bg-ink-900 p-2 border border-line">
-                  费用 {ver.snapshotData?.cost ?? selectedCard?.cost} · PP{' '}
-                  {ver.snapshotData?.basePP ?? '—'} · DP {ver.snapshotData?.baseDP ?? '—'}
-                </div>
-                <div className="text-fg-muted">
-                  效果：{ver.snapshotData?.rulesText || selectedCard?.rulesText}
-                </div>
+function HistoryDialog({ card, onClose }: { card: CardData; onClose: () => void }) {
+  const { authFetch } = useAuth();
+  const [versions, setVersions] = useState<CardVersionItem[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let canceled = false;
+    async function load() {
+      try {
+        const response = await authFetch(`/api/admin/cards/${encodeURIComponent(card.cardNumber)}/versions`);
+        const result = await response.json();
+        if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error();
+        if (!canceled) setVersions(result.data);
+      } catch {
+        if (!canceled) setError(true);
+      }
+    }
+    void load();
+    return () => { canceled = true; };
+  }, [authFetch, card.cardNumber]);
+  return (
+    <Dialog open size="lg" onClose={onClose} title={`${card.name} · 版本记录`} subtitle={card.cardNumber}>
+      {error ? <p role="alert" className="text-vermilion-ink">读取历史版本失败。</p> :
+        !versions ? <p role="status">正在读取…</p> :
+        !versions.length ? <p>暂无历史版本记录。</p> :
+        <ol className="divide-y divide-hairline-subtle">
+          {versions.map(({ id, versionNumber, snapshotData, createdAt }) => (
+            <li key={id || versionNumber} className="space-y-2 py-4 text-body-sm text-fg-secondary">
+              <div className="flex flex-wrap justify-between gap-2">
+                <strong className="text-cobalt-ink">版本 {versionNumber}</strong>
+                <time className="font-num text-caption text-fg-muted">{new Date(createdAt).toLocaleString()}</time>
               </div>
-            ))}
+              {snapshotData?.errataReason && <p className="break-words font-semibold text-fg">{snapshotData.errataReason}</p>}
+              <p className="font-num">费用 {snapshotData?.cost ?? '—'}　PP {snapshotData?.basePP ?? '—'}　DP {snapshotData?.baseDP ?? '—'}</p>
+              <p className="select-text whitespace-pre-line break-words">{snapshotData?.rulesText}</p>
+            </li>
+          ))}
+        </ol>
+      }
+    </Dialog>
+  );
+}
+
+export default function AdminCardsPage() {
+  const { authFetch, isAdmin } = useAuth();
+  const [cards, setCards] = useState<CardData[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [attribute, setAttribute] = useState('');
+  const [page, setPage] = useState(0);
+  const [editor, setEditor] = useState<{ card: CardData | null } | null>(null);
+  const [history, setHistory] = useState<CardData | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const closeEditor = useCallback(() => setEditor(null), []);
+  const closeHistory = useCallback(() => setHistory(null), []);
+
+  const refresh = useCallback(async () => {
+    if (!isAdmin) return;
+    setLoading(true);
+    setError('');
+    try {
+      const response = await authFetch('/api/admin/cards?take=1000');
+      const result = await response.json();
+      if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error();
+      setCards(result.data);
+      setTotal(result.total ?? result.data.length);
+    } catch {
+      setError('无法读取最新卡表，请刷新重试。');
+    } finally {
+      setLoading(false);
+    }
+  }, [authFetch, isAdmin]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const filtered = useMemo(() => {
+    const text = query.toLowerCase().trim();
+    return cards.filter((card) => (!type || type === card.cardType) && (!attribute || attribute === card.attribute) &&
+      (!text || [card.cardNumber, card.name, card.rulesText].some((value) => value?.toLowerCase().includes(text))));
+  }, [cards, query, type, attribute]);
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  const move = (target: number) => {
+    setPage(target);
+    list.current?.scrollIntoView({ block: 'start' });
+  };
+
+  return (
+    <AdminShell path="/admin/cards" action={<>
+      <Button variant="secondary" onClick={refresh} disabled={loading}><RefreshCw className="h-4 w-4" /> 刷新</Button>
+      {!edgeDeployment && <Button variant="primary" onClick={() => setEditor({ card: null })}><Plus className="h-4 w-4" /> 新建卡牌</Button>}
+    </>}>
+      {edgeDeployment && <p className="text-body-sm text-fg-secondary">Cloudflare 版卡表随代码部署，当前为只读模式。</p>}
+      {notice && <p role="status" className="text-body-sm text-emerald-ink">{notice}</p>}
+      {error && <p role="alert" className="text-body-sm text-vermilion-ink">{error}</p>}
+      {total > cards.length && <p className="text-body-sm text-amber-ink">受接口读取上限影响，当前可筛选前 {cards.length} 张卡。</p>}
+      <div ref={list} className="scroll-mt-24 rounded-dialog border border-hairline-primary bg-surface">
+        <div className="flex flex-col gap-3 border-b border-hairline-subtle p-4 md:flex-row md:items-center">
+          <Input aria-label="查找卡牌" containerClassName="flex-1" placeholder="按卡号、名称或效果搜索" leftSlot={<Search className="h-4 w-4" />}
+            value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
+          <div className="grid grid-cols-2 gap-2">
+            <select aria-label="筛选类型" className={control} value={type} onChange={(e) => { setType(e.target.value); setPage(0); }}>
+              <option value="">全部类型</option>
+              {orderedTypes.map((item) => <option key={item} value={item}>{formatCardType(item)}</option>)}
+            </select>
+            <select aria-label="筛选属性" className={control} value={attribute} onChange={(e) => { setAttribute(e.target.value); setPage(0); }}>
+              <option value="">全部属性</option>
+              {attributes.map((item) => <option key={item} value={item}>{getAttributeDisplay(item).name}</option>)}
+            </select>
           </div>
+          <Button variant="ghost" onClick={() => { setType(''); setAttribute(''); setQuery(''); setPage(0); }}>重置</Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-2 px-4 py-2 text-body-sm text-fg-secondary">
+          <span>{loading ? '正在读取…' : `找到 ${filtered.length} 张卡牌`}</span>
+          <span className="font-num">{current + 1} / {pages}</span>
+        </div>
+        {!loading && !error && filtered.length === 0 && <p className="py-12 text-center text-body-md text-fg-muted">没有符合条件的卡牌，请调整筛选。</p>}
+        <ul className="divide-y divide-hairline-subtle">
+          {filtered.slice(current * pageSize, (current + 1) * pageSize).map((card) => (
+            <li key={card.cardNumber} className="flex flex-wrap items-center gap-3 p-4 transition-colors hover:bg-surface-2/60">
+              <img src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)} alt={card.name} loading="lazy"
+                onError={(event) => handleThumbnailError(event, card.imageUrl, card.cardNumber)}
+                className="aspect-card w-12 shrink-0 rounded-card bg-sunken object-contain" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <Link href={`/cards/${encodeURIComponent(card.cardNumber)}`} target="_blank" rel="noopener noreferrer"
+                    className="break-words text-body-md font-semibold text-fg hover:text-cobalt-ink">{card.name}</Link>
+                  <span className="font-num text-caption text-fg-muted">{card.cardNumber}</span>
+                </div>
+                <p className="mt-1 text-body-sm text-fg-secondary">
+                  {getAttributeDisplay(card.attribute, card.attributeName).name} · {formatCardType(card.cardType, card.isInstant)} · {card.cost} 费
+                  {card.basePP != null && ` · PP ${card.basePP}`}
+                  {card.baseDP != null && ` · DP ${card.baseDP}`}
+                </p>
+                {card.rulesText && (
+                  <details className="mt-1 text-body-sm text-fg-secondary">
+                    <summary className="cursor-pointer text-cobalt-ink">查看效果</summary>
+                    <p className="mt-2 select-text whitespace-pre-line break-words">{card.rulesText}</p>
+                  </details>
+                )}
+              </div>
+              {!edgeDeployment && (
+                <div className="flex w-full justify-end gap-2 sm:w-auto">
+                  <Button variant="ghost" size="sm" onClick={() => setHistory(card)}><History className="h-4 w-4" /> 版本</Button>
+                  <Button variant="secondary" size="sm" disabled={loading || Boolean(error)} onClick={() => setEditor({ card })}>
+                    <Pencil className="h-4 w-4" /> 编辑
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {pages > 1 && (
+          <nav aria-label="卡表翻页" className="flex flex-wrap items-center justify-center gap-3 border-t border-hairline-primary p-4">
+            <Button variant="ghost" disabled={current === 0} onClick={() => move(current - 1)}><ChevronLeft className="h-4 w-4" /> 上一页</Button>
+            <span className="font-num text-body-sm text-fg-secondary">{current + 1} / {pages}</span>
+            <Button variant="ghost" disabled={current + 1 === pages} onClick={() => move(current + 1)}>下一页 <ChevronRight className="h-4 w-4" /></Button>
+          </nav>
         )}
-      </Dialog>
-    </AppShell>
+      </div>
+      {editor && <Editor card={editor.card} onClose={closeEditor}
+        onSaved={(message) => { setNotice(message); closeEditor(); void refresh(); }} />}
+      {history && <HistoryDialog card={history} onClose={closeHistory} />}
+    </AdminShell>
   );
 }

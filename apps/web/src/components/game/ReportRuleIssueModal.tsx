@@ -150,7 +150,7 @@ export const ReportRuleIssueModal: React.FC<ReportRuleIssueModalProps> = ({
             <Button variant="secondary" size="sm" onClick={onClose}>
               关闭
             </Button>
-            <Button variant="primary" size="sm" onClick={handleCopy}>
+            <Button variant="cobalt" size="sm" onClick={handleCopy}>
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? '已复制到剪贴板' : '复制诊断信息'}</span>
             </Button>
@@ -161,7 +161,7 @@ export const ReportRuleIssueModal: React.FC<ReportRuleIssueModalProps> = ({
       <div className="flex flex-col gap-3">
         <div className="space-y-1.5">
           <div className="text-caption text-fg-secondary font-semibold flex items-center gap-1.5">
-            <Bug className="w-3.5 h-3.5 text-gold-300" />
+            <Bug className="w-3.5 h-3.5 text-amber-ink" />
             <span>问题类型</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -173,10 +173,10 @@ export const ReportRuleIssueModal: React.FC<ReportRuleIssueModalProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setCategory(item)}
-                  className={`px-2.5 py-1 border text-caption transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-sm border text-caption transition-colors cursor-pointer ${
                     active
-                      ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                      : 'border-line bg-ink-950 text-fg-secondary hover:border-line-strong hover:text-fg'
+                      ? 'border-vermilion bg-vermilion-soft text-vermilion-ink font-semibold'
+                      : 'border-hairline-primary bg-surface-2 text-fg-secondary hover:border-hairline-strong hover:text-fg'
                   }`}
                 >
                   {item}
@@ -195,7 +195,7 @@ export const ReportRuleIssueModal: React.FC<ReportRuleIssueModalProps> = ({
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
             placeholder="例如：发动某卡牌【起】动能力后，预期应能选择墓地角色但列表未显示…"
-            className="w-full px-3 py-2 bg-ink-800 border border-line text-body-sm text-fg placeholder:text-fg-disabled focus:border-teal-400 focus:outline-none"
+            className="w-full px-3 py-2 rounded-sm bg-surface border border-hairline-primary text-body-sm text-fg placeholder:text-fg-disabled focus:border-cobalt focus:outline-none"
           />
         </label>
 
@@ -203,7 +203,7 @@ export const ReportRuleIssueModal: React.FC<ReportRuleIssueModalProps> = ({
           <div className="text-caption text-fg-secondary font-semibold">
             自动生成的诊断报告预览
           </div>
-          <pre className="max-h-56 overflow-y-auto p-3 bg-ink-950 border border-line text-caption font-num text-fg-secondary whitespace-pre-wrap break-all select-text">
+          <pre className="max-h-56 overflow-y-auto p-3 rounded-panel bg-sunken border border-hairline-subtle text-caption font-num text-fg-secondary whitespace-pre-wrap break-all select-text">
             {summary}
           </pre>
         </div>

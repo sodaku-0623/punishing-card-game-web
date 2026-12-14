@@ -1,0 +1,91 @@
+/* 大厅邀请卡和登录页共用的双星轨道。明暗效果均取自主题语义色。 */
+.orbit-lobby-banner {
+  background:
+    radial-gradient(ellipse at 86% 72%, rgb(var(--accent-emerald) / .19), transparent 37%),
+    radial-gradient(ellipse at 64% 25%, rgb(var(--accent-cobalt) / .16), transparent 49%),
+    linear-gradient(112deg, rgb(var(--bg-surface)) 24%, rgb(var(--accent-cobalt-soft)));
+}
+
+.orbit-lobby-fan {
+  position: absolute;
+  top: 50%;
+  right: 22%;
+  width: clamp(5rem, 9vw, 8rem);
+  aspect-ratio: 63 / 88;
+  transform: translate(50%, -42%) rotate(9deg);
+}
+.orbit-lobby-fan::before,
+.orbit-lobby-fan::after {
+  content: '';
+  position: absolute;
+  inset: 5% -151%;
+  border: 1px solid rgb(var(--accent-cobalt) / .28);
+  border-radius: 50%;
+  transform: rotate(-32deg);
+}
+.orbit-lobby-fan::after {
+  inset: 14% -170%;
+  border-style: dashed;
+  transform: rotate(-39deg);
+}
+.orbit-lobby-fan img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  object-fit: cover;
+  border-radius: 6%;
+  box-shadow: var(--shadow-card-physical);
+  transition: transform .35s ease;
+}
+.orbit-lobby-fan img:first-child { transform: translate(-55%, 12%) rotate(-24deg); }
+.orbit-lobby-fan img:nth-child(2) { transform: translate(55%, 6%) rotate(19deg); }
+.orbit-lobby-banner:focus-within img:last-child,
+.orbit-lobby-banner:hover img:last-child { transform: translateY(-5%) rotate(-3deg); }
+
+.orbit-duel-seats {
+  background:
+    radial-gradient(ellipse at 0 50%, rgb(var(--accent-cobalt) / .12), transparent 56%),
+    radial-gradient(ellipse at 100% 50%, rgb(var(--accent-emerald) / .12), transparent 46%),
+    rgb(var(--bg-surface));
+}
+
+.orbit-lobby-seal {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgb(var(--accent-cobalt) / .12), transparent 65%);
+}
+
+.orbit-login {
+  background:
+    radial-gradient(ellipse at 20% 54%, rgb(var(--accent-cobalt) / .15), transparent 42%),
+    radial-gradient(ellipse at 89% 10%, rgb(var(--accent-emerald) / .13), transparent 40%),
+    rgb(var(--bg-canvas));
+}
+.orbit-login-sky {
+  width: max(130vw, 60rem);
+  aspect-ratio: 2.2;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-22deg);
+  pointer-events: none;
+  color: rgb(var(--accent-cobalt));
+}
+
+@media (max-width: 639px) {
+  .orbit-lobby-fan {
+    right: 13%;
+    width: 4.5rem;
+    transform: translate(50%, -31%) rotate(9deg);
+  }
+  .orbit-lobby-fan::before, .orbit-lobby-fan::after { opacity: .55; }
+}
+@media (max-width: 375px) {
+  .orbit-lobby-fan { right: 6%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-lobby-fan img { transition: none; }
+  .orbit-lobby-banner:focus-within img:last-child,
+  .orbit-lobby-banner:hover img:last-child { transform: none; }
+}

@@ -1,0 +1,454 @@
+/* 回放桌面。操作栏始终在主视图下方，窄屏时附着在可视区底部。 */
+.replay-studio {
+  --rp-gap: clamp(.5rem, 1vw, 1rem);
+  --rp-outline: 1px solid rgb(var(--border-primary));
+  --rp-film: rgb(var(--bg-surface) / .87);
+  --rp-iris: rgb(var(--accent-cobalt-ink));
+  --rp-radius: 1.25rem;
+  display: grid;
+  grid-template-rows: auto minmax(29rem, 1fr) auto;
+  gap: var(--rp-gap);
+  max-width: 112rem;
+  height: 100dvh;
+  min-height: 42rem;
+  margin-inline: auto;
+  padding: var(--rp-gap);
+  background: radial-gradient(ellipse at 20% 8%, rgb(var(--accent-cobalt) / .07), transparent 58%);
+}
+.replay-studio :where(button:not([disabled])) { cursor: pointer; }
+.replay-studio button:disabled { cursor: default; }
+.replay-header, .replay-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 .5rem;
+  padding-inline: 1rem;
+}
+.replay-header { position: relative; padding-block: .25rem; }
+.replay-tools { grid-column: 3; }
+.replay-icon, .replay-play {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 100vmax;
+  color: rgb(var(--ink-secondary));
+  transition: background .15s, color .15s;
+}
+.replay-icon:disabled, .replay-play:disabled { opacity: .4; }
+.replay-icon:hover:not(:disabled), .replay-icon:focus-visible {
+  color: var(--rp-iris);
+  background: rgb(var(--accent-cobalt-soft));
+}
+.replay-play {
+  width: 2.875rem;
+  height: 2.875rem;
+  background: rgb(var(--accent-cobalt));
+  color: rgb(var(--ink-on-accent));
+  box-shadow: 0 4px 14px rgb(var(--accent-cobalt) / .22);
+}
+.replay-play:hover:not(:disabled) { background: rgb(var(--accent-cobalt-hover)); }
+.replay-angle, .replay-dock-tabs {
+  display: flex;
+  padding: .25rem;
+  border-radius: 100vmax;
+  background: rgb(var(--bg-sunken));
+}
+.replay-angle button, .replay-dock-tabs button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  padding: .5rem .75rem;
+  border-radius: inherit;
+  color: rgb(var(--ink-muted));
+  font-size: .8125rem;
+}
+.replay-angle button:hover, .replay-dock-tabs button:hover { color: var(--rp-iris); }
+.replay-angle [aria-pressed=true], .replay-dock-tabs [aria-pressed=true] {
+  box-shadow: var(--shadow-ceramic);
+  color: var(--rp-iris);
+  background: rgb(var(--bg-surface));
+  font-weight: 600;
+}
+.replay-main {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(19.5rem, 25vw, 25rem);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--rp-gap);
+}
+.replay-view, .replay-deck, .replay-dock {
+  border-radius: var(--rp-radius);
+  background: var(--rp-film);
+  box-shadow: var(--shadow-ceramic);
+  border: var(--rp-outline);
+  min-width: 0;
+}
+.replay-view {
+  overflow: auto;
+  background:
+    radial-gradient(ellipse 65% 55% at 58% 50%, transparent 69.5%, rgb(var(--accent-cobalt) / .09) 69.8%, transparent 70.1%),
+    radial-gradient(ellipse 62% 51% at 58% 50%, transparent 69.5%, rgb(var(--accent-cobalt) / .06) 69.8%, transparent 70.1%),
+    linear-gradient(162deg, rgb(var(--accent-emerald) / .08), transparent 46%, rgb(var(--accent-cobalt) / .11)),
+    rgb(var(--bg-board-zone));
+}
+.replay-arena {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  padding: var(--rp-gap);
+  gap: var(--rp-gap);
+}
+.replay-seat {
+  --rp-seat: var(--accent-cobalt);
+  --rp-seat-ink: var(--accent-cobalt-ink);
+  display: grid;
+  grid-template-columns: clamp(9rem, 13vw, 13.5rem) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  grid-template-areas: "bio lanes" "bio reserve";
+  gap: .5rem var(--rp-gap);
+  min-width: 0;
+}
+.replay-north {
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "bio reserve" "bio lanes";
+}
+.replay-seat[data-seat=P2] {
+  --rp-seat: var(--accent-emerald);
+  --rp-seat-ink: var(--accent-emerald-ink);
+}
+.replay-bio {
+  grid-area: bio;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: .75rem;
+  gap: .875rem;
+  background: rgb(var(--bg-surface) / .68);
+  border: 1px solid rgb(var(--rp-seat) / .11);
+  border-radius: 1rem;
+  min-width: 0;
+}
+.replay-seat[data-active=true] .replay-bio {
+  border-color: rgb(var(--rp-seat) / .43);
+  box-shadow: 0 8px 28px -16px rgb(var(--rp-seat) / .4);
+}
+.replay-seal, .replay-initiative {
+  display: inline-flex;
+  align-items: center;
+  color: rgb(var(--rp-seat-ink));
+  gap: .25rem;
+}
+.replay-seal {
+  width: 2.375rem;
+  height: 2.375rem;
+  flex: none;
+  justify-content: center;
+  border-radius: 100%;
+  border: 1px solid rgb(var(--rp-seat) / .2);
+  background: rgb(var(--rp-seat) / .08);
+  outline: 1px dashed rgb(var(--rp-seat) / .3);
+  outline-offset: 2px;
+}
+.replay-orbs {
+  display: flex;
+  gap: .25rem;
+  flex-wrap: wrap;
+  max-height: 4.5rem;
+  overflow: auto;
+}
+.replay-orb {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 100vmax;
+  padding: .375rem;
+  gap: .1875rem;
+  border: var(--rp-outline);
+  color: rgb(var(--ink-secondary));
+  background: rgb(var(--bg-surface));
+}
+.replay-reserve {
+  grid-area: reserve;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  overflow-x: auto;
+  min-width: 0;
+}
+.replay-zone {
+  color: rgb(var(--ink-secondary));
+  border-radius: 100vmax;
+  padding: .375rem .5rem;
+  white-space: nowrap;
+}
+.replay-zone:hover, .replay-zone[aria-pressed=true] {
+  background: rgb(var(--rp-seat) / .1);
+  color: rgb(var(--rp-seat-ink));
+}
+.replay-mini {
+  height: 2.25rem;
+  aspect-ratio: 63/88;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: .25rem;
+  border: var(--rp-outline);
+  background: var(--rp-film);
+  box-shadow: var(--shadow-ceramic);
+}
+.replay-mini:hover:not(:disabled), .replay-mini[aria-pressed=true],
+.replay-orb:hover:not(:disabled), .replay-orb[aria-pressed=true] { border-color: rgb(var(--rp-seat)); }
+
+.replay-lanes {
+  grid-area: lanes;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.replay-slot {
+  width: 100%;
+  aspect-ratio: 63/88;
+  max-width: clamp(4.5rem, calc(35dvh - 9rem), 10rem);
+  position: relative;
+  border-radius: .75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+.replay-vacant {
+  flex-direction: column;
+  gap: .25rem;
+  border: 1px dashed rgb(var(--rp-seat) / .23);
+  background: rgb(var(--bg-surface) / .36);
+  color: rgb(var(--ink-muted));
+}
+.replay-vacant svg { color: rgb(var(--rp-seat) / .38); }
+.replay-occupied {
+  border: 1px solid rgb(var(--rp-seat) / .24);
+  background: rgb(var(--bg-surface) / .88);
+  padding: .25rem .25rem 1.375rem;
+  box-shadow: var(--shadow-card-physical);
+  transition: border-color .15s, transform .15s;
+}
+.replay-occupied:hover { transform: translateY(-2px); border-color: rgb(var(--rp-seat)); }
+.replay-occupied[aria-pressed=true] { outline: 2px solid rgb(var(--rp-seat)); outline-offset: 2px; }
+.replay-face { position: absolute; inset: .25rem .25rem 1.375rem; display: flex; justify-content: center; }
+.replay-face > span { aspect-ratio: 63/88; width: auto; }
+.replay-rested > span { transform: rotate(90deg) scale(.76); }
+.replay-readout, .replay-attachments {
+  position: absolute;
+  display: flex;
+  justify-content: space-evenly;
+  gap: .125rem;
+  left: .125rem;
+  right: .125rem;
+  bottom: .25rem;
+  font-weight: 600;
+}
+.replay-attachments { top: .25rem; bottom: auto; justify-content: flex-end; flex-wrap: wrap; }
+.replay-attachments > span {
+  display: inline-flex;
+  align-items: center;
+  background: rgb(var(--bg-elevated));
+  padding: .125rem;
+  border-radius: .25rem;
+}
+.replay-readout > span + span::before { content: "DP "; }
+.replay-focus {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  background: var(--rp-film);
+  border-radius: 1rem;
+  padding: .625rem 1rem;
+  border: var(--rp-outline);
+}
+.replay-focus > div:first-child { border-right: var(--rp-outline); padding-right: 1rem; }
+.replay-dock, .replay-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.replay-dock-tabs { margin: .75rem .75rem 0; }
+.replay-dock-tabs button { padding-inline: .5rem; }
+.replay-list { flex: 1; }
+.replay-scroll { overflow: auto; min-height: 0; padding: .625rem; overscroll-behavior: contain; }
+.replay-entry {
+  display: flex;
+  text-align: left;
+  align-items: baseline;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+  width: 100%;
+  border-radius: .75rem;
+  padding: .625rem;
+  color: rgb(var(--ink-secondary));
+}
+.replay-entry:hover { background: rgb(var(--bg-surface-2)); }
+.replay-num { font-weight: 500; color: rgb(var(--ink-muted)); }
+.replay-entry[aria-current=step] { background: rgb(var(--accent-cobalt-soft)); color: var(--rp-iris); }
+.replay-entry[aria-current=step] .replay-num { color: var(--rp-iris); font-weight: 700; }
+
+/* 彩色节点与回合刻度位于同一条原生进度轨道下，整个条带可拖动、可用键盘精确定位。 */
+.replay-deck { padding-block: .375rem .75rem; }
+.replay-scrub {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 1.875rem;
+  display: flex;
+  align-items: center;
+}
+.replay-rail {
+  position: absolute;
+  inset-inline: .5rem;
+  height: .375rem;
+  border-radius: .5rem;
+  background: rgb(var(--border-primary));
+  pointer-events: none;
+}
+.replay-tick, .replay-moment { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.replay-tick { height: .75rem; width: 1px; background: rgb(var(--ink-muted) / .55); }
+.replay-moment { width: .625rem; height: .625rem; border-radius: 100%; border: 1px solid rgb(var(--bg-surface)); }
+.replay-scrub input {
+  position: relative;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+.replay-scrub input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 100%;
+  border: 2px solid rgb(var(--bg-surface));
+  background: rgb(var(--accent-cobalt));
+  box-shadow: 0 0 0 1px rgb(var(--accent-cobalt) / .25);
+}
+.replay-scrub input::-moz-range-thumb {
+  width: .75rem;
+  height: .75rem;
+  border-radius: 100%;
+  border: 2px solid rgb(var(--bg-surface));
+  background: rgb(var(--accent-cobalt));
+}
+.replay-buttons { display: flex; align-items: center; justify-content: center; gap: clamp(.125rem, .75vw, .875rem); }
+@media (max-width: 1023px) {
+  .replay-studio { min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .replay-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .replay-view { overflow: visible; }
+  .replay-dock { height: 24rem; }
+  .replay-deck {
+    background: rgb(var(--bg-glass) / .95);
+    backdrop-filter: blur(16px);
+    padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-float);
+  }
+  .replay-header, .replay-deck { padding-inline: .625rem; }
+  .replay-slot { max-width: 6.5rem; }
+}
+@media (max-width: 820px) {
+  .replay-header, .replay-deck { grid-template-columns: minmax(0, 1fr) auto; }
+  .replay-header { row-gap: .5rem; padding-inline: 0; }
+  .replay-tools { grid-column: 2; grid-row: 1; }
+  .replay-angle { grid-column: 1 / -1; }
+  .replay-buttons { grid-row: 2; grid-column: 1 / -1; gap: .125rem; margin-bottom: .375rem; }
+  .replay-buttons .replay-play { width: 2.5rem; height: 2.5rem; }
+  .replay-deck { padding-top: 0; }
+}
+@media (max-width: 680px) {
+  .replay-seat, .replay-north {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "lanes" "reserve" "bio";
+    gap: .375rem;
+  }
+  .replay-north { grid-template-areas: "bio" "reserve" "lanes"; }
+  .replay-bio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, .9fr);
+    padding: .375rem .625rem;
+    gap: .375rem .75rem;
+  }
+  .replay-orbs { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; }
+  .replay-orb { white-space: nowrap; flex: none; }
+  .replay-zone { padding: .375rem; }
+  .replay-reserve > div:last-child { min-width: 6rem; }
+  .replay-lanes { gap: .3125rem; }
+  .replay-slot { max-width: 4.75rem; border-radius: .5rem; }
+  .replay-focus { padding: .375rem .5rem; gap: .5rem; }
+  .replay-focus > div:first-child { padding-right: .5rem; }
+  .replay-readout > span + span::before { content: ""; }
+  .replay-header h1 { font-size: .75rem; }
+}
+@media (max-width: 360px) {
+  .replay-rate button { padding-inline: .25rem; }
+  .replay-progress select { max-width: 4.5rem; }
+  .replay-buttons .replay-icon { min-width: 2rem; }
+  .replay-seat .replay-readout { letter-spacing: normal; }
+}
+
+
+/* 战绩列表中，房号与开局时间定位一场比赛，技术信息默认收起。 */
+.archive-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(ellipse at 90% -45%, rgb(var(--accent-emerald) / .21), transparent 64%),
+    linear-gradient(115deg, rgb(var(--accent-cobalt) / .12), rgb(var(--accent-cobalt) / .035)),
+    rgb(var(--bg-surface));
+}
+.archive-summary {
+  position: relative;
+  display: flex;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  min-width: 16rem;
+  align-items: center;
+}
+.archive-orbits {
+  position: absolute;
+  width: 26rem;
+  left: 45%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  opacity: .16;
+  color: rgb(var(--accent-cobalt));
+  pointer-events: none;
+}
+.archive-record {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 1.25fr) 5.5rem auto;
+  gap: .5rem 1.5rem;
+  padding: 1.25rem 1.5rem;
+  transition: background .18s;
+}
+.archive-record:hover { background: rgb(var(--bg-surface-2)); }
+.archive-record summary::-webkit-details-marker { display: none; }
+.archive-record summary { list-style: none; }
+.archive-watch { grid-column: 4; }
+@media (max-width: 820px) {
+  .archive-hero { flex-direction: column; align-items: stretch; }
+  .archive-orbits { left: auto; right: -6rem; transform: translateY(-50%); }
+  .archive-record { grid-template-columns: minmax(0, 1fr) auto; padding: 1rem; gap: .75rem; }
+  .archive-watch { grid-column: 2; grid-row: 2 / 4; }
+  .archive-duration { grid-column: 2; grid-row: 1; justify-self: end; }
+  .archive-record details { grid-column: 1; }
+  .archive-record details[open] { grid-column: 1 / -1; grid-row: 4; }
+}

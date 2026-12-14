@@ -1,31 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
-import {
-  Activity,
-  ArrowLeft,
-  Cpu,
-  HardDrive,
-  Clock,
-  Radio,
-  RefreshCw,
-  Zap,
-  Users,
-  Swords,
-  AlertTriangle,
-  Network,
-  CheckCircle2,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import {
-  AppShell,
-  Button,
-  Badge,
-  Panel,
-  SectionHeader,
-  HudBrackets,
-} from '@/components/ui';
+import { Button } from '@/components/ui';
+import { AdminShell, edgeDeployment, formatUptime } from '../AdminShell';
 
 export interface SystemMetrics {
   timestamp: number;
@@ -52,323 +31,159 @@ export interface SystemMetrics {
   recentErrors: { timestamp: number; code: string; message: string; context?: string }[];
 }
 
+const intervalMs = edgeDeployment ? 15000 : 1500;
+
+function ProcessMetrics({ data }: { data: SystemMetrics }) {
+  const rows = [
+    { title: '行动总耗时', values: [data.avgActionLatencyMs, data.p95ActionLatencyMs, data.p99ActionLatencyMs] },
+    { title: '规则计算', values: [data.avgEngineResolutionMs, data.p95EngineResolutionMs, data.p99EngineResolutionMs] },
+  ];
+  const heap = data.memoryHeapTotalMb ? data.memoryHeapUsedMb / data.memoryHeapTotalMb * 100 : 0;
+  return (
+    <>
+      <section className="grid gap-5 lg:grid-cols-5">
+        <div className="min-w-0 rounded-panel border border-hairline-primary bg-surface p-4 sm:p-5 lg:col-span-3">
+          <h2 className="mb-4 text-title-sm font-semibold text-fg">响应时间 <span className="text-caption text-fg-muted">毫秒</span></h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right text-body-sm">
+              <thead className="bg-surface-2 text-fg-secondary">
+                <tr><th className="p-2 text-left">指标</th><th className="p-2">平均</th><th className="p-2">P95</th><th className="p-2">P99</th></tr>
+              </thead>
+              <tbody className="divide-y divide-hairline-subtle">
+                {rows.map(({ title, values }) => (
+                  <tr key={title}>
+                    <th scope="row" className="whitespace-nowrap px-2 py-4 text-left font-medium text-fg">{title}</th>
+                    {values.map((value, column) => (
+                      <td key={column} className="p-2 font-num text-cobalt-ink">{value}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-caption text-fg-muted">P95 表示 95% 的记录在该时间内完成，P99 对应 99%。</p>
+        </div>
+        <div className="space-y-4 rounded-panel border border-hairline-primary bg-surface p-5 lg:col-span-2">
+          <h2 className="text-title-sm font-semibold text-fg">进程与内存</h2>
+          {[
+            { title: 'CPU', value: data.cpuPercent, detail: `${data.cpuPercent}%` },
+            { title: '堆内存', value: heap, detail: `${data.memoryHeapUsedMb} / ${data.memoryHeapTotalMb} MB` },
+          ].map(({ title, value, detail }) => (
+            <div key={title}>
+              <div className="mb-2 flex justify-between gap-2 text-body-sm text-fg-secondary">
+                <span>{title}</span><span className="font-num">{detail}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-sunken" aria-hidden="true">
+                <div className="h-full rounded-full bg-emerald transition-all" style={{ width: `${Math.min(100, value)}%` }} />
+              </div>
+            </div>
+          ))}
+          <dl className="space-y-2 text-body-sm text-fg-secondary">
+            <div className="flex justify-between"><dt>常驻内存</dt><dd className="font-num">{data.memoryRssMb} MB</dd></div>
+            <div className="flex justify-between"><dt>事件循环延迟</dt><dd className="font-num">{data.eventLoopLagMs} ms</dd></div>
+            <div className="flex justify-between"><dt>运行时间</dt><dd>{formatUptime(data.uptimeSeconds)}</dd></div>
+          </dl>
+        </div>
+      </section>
+      <section className="rounded-panel border border-hairline-primary bg-surface p-5">
+        <h2 className="mb-3 text-title-sm font-semibold text-fg">最近异常</h2>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-body-sm text-fg-secondary">
+          <span>累计消息 {data.totalMessagesSent} 条</span>
+          <span>平均大小 {data.avgWebSocketMessageSizeBytes} B</span>
+          <span>重连 {data.reconnectRate} 次</span>
+          <span>异常 {data.errorRate} 次</span>
+        </div>
+        {data.recentErrors.length ? (
+          <ul className="mt-4 max-h-64 divide-y divide-hairline-subtle overflow-y-auto rounded-md bg-sunken px-3 text-body-sm">
+            {data.recentErrors.map((entry, i) => (
+              <li key={i} className="flex flex-wrap gap-x-3 gap-y-1 py-3">
+                <time className="font-num text-fg-muted">{new Date(entry.timestamp).toLocaleTimeString()}</time>
+                <strong className="break-all text-vermilion-ink">{entry.code}</strong>
+                <span className="select-text break-all text-fg-secondary">{entry.message}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-3 text-body-sm text-fg-muted">暂无异常记录。</p>}
+      </section>
+    </>
+  );
+}
+
 export default function AdminMonitorPage() {
   const { isAdmin, isLoading: authLoading, authFetch } = useAuth();
-  const [accessDenied, setAccessDenied] = useState(false);
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const inFlight = useRef(false);
 
-  const fetchMetrics = useCallback(async () => {
+  const refresh = useCallback(async () => {
+    if (authLoading || !isAdmin || inFlight.current) return;
+    inFlight.current = true;
+    setLoading(true);
     try {
-      setLoading(true);
-      const res = await authFetch('/api/admin/monitor');
-      if (res.status === 401 || res.status === 403) {
-        setAccessDenied(true);
+      const response = await authFetch('/api/admin/monitor');
+      if (response.status === 401 || response.status === 403) {
         setAutoRefresh(false);
+        setMetrics(null);
+        setError('管理权限已过期，请重新登录。');
         return;
       }
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          setMetrics(json.data as SystemMetrics);
-        }
-      }
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.data) throw new Error();
+      setMetrics(result.data);
+      setError('');
     } catch {
-      // offline
+      setError('无法获取最新数据，请稍后刷新。');
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authLoading, authFetch, isAdmin]);
 
+  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    if (authLoading) return;
-    fetchMetrics();
-    if (!autoRefresh) return;
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchMetrics();
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [autoRefresh, authLoading, fetchMetrics]);
-
-  if (!authLoading && (!isAdmin || accessDenied)) {
-    return (
-      <AppShell className="flex flex-col items-center justify-center py-24 text-center gap-4">
-        <AlertTriangle className="w-10 h-10 text-gold-300" />
-        <h1 className="text-title font-bold text-fg">运维监控仅对系统管理员开放</h1>
-        <p className="text-body-sm text-fg-secondary">请使用管理员账号登录后再访问此页面。</p>
-        <div className="flex gap-3">
-          <Link href="/login?redirect=/admin/monitor">
-            <Button variant="primary" size="md">前往登录</Button>
-          </Link>
-          <Link href="/admin">
-            <Button variant="secondary" size="md">返回控制台</Button>
-          </Link>
-        </div>
-      </AppShell>
-    );
-  }
-
-  const formatUptime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h}h ${m}m ${s}s`;
-  };
+    if (!autoRefresh || authLoading || !isAdmin) return;
+    const tick = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const timer = window.setInterval(tick, intervalMs);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [authLoading, autoRefresh, isAdmin, refresh]);
 
   return (
-    <AppShell wide className="space-y-6">
-      <SectionHeader
-        code="ADMIN // TELEMETRY"
-        title="实时并发与性能监控看板"
-        subtitle="REALTIME LATENCY · EVENT LOOP · WEBSOCKET THROUGHPUT"
-        action={
-          <>
-            <Link href="/admin">
-              <Button variant="secondary" size="md">
-                <ArrowLeft className="w-4 h-4" />
-                <span>返回总控</span>
-              </Button>
-            </Link>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setAutoRefresh((v) => !v)}
-              className={autoRefresh ? 'border-teal-400 text-teal-400' : undefined}
-            >
-              <Radio className="w-4 h-4" />
-              <span>自动刷新 (1.5s) {autoRefresh ? '开' : '关'}</span>
-            </Button>
-            <Button variant="secondary" size="md" onClick={fetchMetrics} disabled={loading}>
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>刷新</span>
-            </Button>
-          </>
-        }
-      />
-
-      {/* 顶排核心数字指标 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pgr-enter">
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
-            <span>在线连接客户端</span>
-            <Users className="w-4 h-4 text-teal-400" />
+    <AdminShell path="/admin/monitor" action={<>
+      <Button variant={autoRefresh ? 'teal' : 'secondary'} aria-pressed={autoRefresh} onClick={() => setAutoRefresh((value) => !value)}>
+        <Activity className="h-4 w-4" /> {autoRefresh ? `自动刷新 · ${intervalMs / 1000} 秒` : '自动刷新已关'}
+      </Button>
+      <Button variant="secondary" onClick={refresh} disabled={loading}><RefreshCw className="h-4 w-4" /> 刷新</Button>
+    </>}>
+      {error && <p role="alert" className="text-body-sm text-vermilion-ink">{error}</p>}
+      {metrics ? (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-title-sm font-semibold text-fg">对局活动</h2>
+            <time className="text-caption text-fg-muted">更新于 {new Date(metrics.timestamp).toLocaleTimeString()}</time>
           </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
-            {metrics?.connectedPlayers ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1.5">Sockets</span>
-          </div>
-          <div className="text-caption text-fg-muted mt-2 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-success" />
-            <span>全双工链路就绪</span>
-          </div>
-        </div>
-
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
-            <span>活跃房间 / 对局</span>
-            <Swords className="w-4 h-4 text-gold-300" />
-          </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
-            {metrics?.activeRooms ?? 0}
-            <span className="text-fg-disabled mx-1.5">/</span>
-            <span className="text-teal-400">{metrics?.activeGames ?? 0}</span>
-          </div>
-          <div className="text-caption text-fg-muted mt-2">对局会话独立隔离</div>
-        </div>
-
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
-            <span>WebSocket 吞吐率</span>
-            <Network className="w-4 h-4 text-steel-300" />
-          </div>
-          <div className="font-num tabular-nums text-display font-bold text-fg mt-2">
-            {metrics?.messagesPerSec ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1.5">msg/s</span>
-          </div>
-          <div className="text-caption text-fg-muted mt-2 flex justify-between font-num">
-            <span>均包体 {metrics?.avgWebSocketMessageSizeBytes ?? 0}B</span>
-            <span>累计 {metrics?.totalMessagesSent ?? 0}</span>
-          </div>
-        </div>
-
-        <div className="relative border border-line bg-ink-850 p-4 flex flex-col justify-between">
-          <HudBrackets color="steel" size="sm" />
-          <div className="flex justify-between items-center text-caption text-fg-muted">
-            <span>终端运行时长</span>
-            <Clock className="w-4 h-4 text-success" />
-          </div>
-          <div className="font-num tabular-nums text-title font-bold text-fg mt-3">
-            {metrics ? formatUptime(metrics.uptimeSeconds) : '0h 0m 0s'}
-          </div>
-          <div className="text-caption text-fg-muted mt-2 flex justify-between font-num">
-            <span>重连 {metrics?.reconnectRate ?? 0}</span>
-            <span className={metrics?.errorRate ? 'text-crimson-400' : 'text-success'}>
-              异常 {metrics?.errorRate ?? 0}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 延迟剖析 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pgr-enter pgr-delay-1">
-        <Panel
-          title="行动调度总延迟"
-          subtitle="ACTION END-TO-END LATENCY"
-          headerRight={<Zap className="w-4 h-4 text-gold-300" />}
-        >
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">AVG</div>
-              <div className="font-num tabular-nums text-title font-bold text-teal-400 mt-1">
-                {metrics?.avgActionLatencyMs ?? 0} ms
+          <dl className={`grid grid-cols-2 gap-3 ${edgeDeployment ? '' : 'md:grid-cols-4'}`}>
+            {[
+              ['活跃房间', metrics.activeRooms],
+              ['进行中对局', metrics.activeGames],
+              ...(edgeDeployment ? [] : [['在线连接', metrics.connectedPlayers], ['每秒消息', metrics.messagesPerSec]]),
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-panel border border-hairline-primary bg-surface p-5">
+                <dt className="text-body-sm text-fg-secondary">{label}</dt>
+                <dd className="mt-2 font-num text-display-lg text-cobalt-ink">{value}</dd>
               </div>
-            </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P95</div>
-              <div className="font-num tabular-nums text-title font-bold text-success mt-1">
-                {metrics?.p95ActionLatencyMs ?? 0} ms
-              </div>
-            </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P99</div>
-              <div className="font-num tabular-nums text-title font-bold text-gold-300 mt-1">
-                {metrics?.p99ActionLatencyMs ?? 0} ms
-              </div>
-            </div>
-          </div>
-          <p className="text-caption text-fg-muted mt-3">
-            包含身份校验、限流判定、引擎解算、流水归档与脱敏组播的完整闭环耗时。
-          </p>
-        </Panel>
-
-        <Panel
-          title="规则引擎纯解算耗时"
-          subtitle="GAME ENGINE RESOLUTION"
-          headerRight={<Cpu className="w-4 h-4 text-teal-400" />}
-        >
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">AVG</div>
-              <div className="font-num tabular-nums text-title font-bold text-teal-400 mt-1">
-                {metrics?.avgEngineResolutionMs ?? 0} ms
-              </div>
-            </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P95</div>
-              <div className="font-num tabular-nums text-title font-bold text-success mt-1">
-                {metrics?.p95EngineResolutionMs ?? 0} ms
-              </div>
-            </div>
-            <div className="p-3 bg-ink-900 border border-line">
-              <div className="text-caption text-fg-muted">P99</div>
-              <div className="font-num tabular-nums text-title font-bold text-gold-300 mt-1">
-                {metrics?.p99EngineResolutionMs ?? 0} ms
-              </div>
-            </div>
-          </div>
-          <p className="text-caption text-fg-muted mt-3">
-            基于确定性事务状态机与 O(1) 区域索引，单步规则裁定保持亚毫秒级响应。
-          </p>
-        </Panel>
-      </div>
-
-      {/* CPU / 内存 / Event Loop */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pgr-enter pgr-delay-2">
-        <Panel title="CPU 占用率" headerRight={<Cpu className="w-4 h-4 text-teal-400" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
-            {metrics?.cpuPercent ?? 0}%
-          </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
-            <div
-              className="h-full bg-teal-400 transition-all duration-base"
-              style={{ width: `${Math.min(100, metrics?.cpuPercent ?? 0)}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2">
-            <span>Node.js 主进程</span>
-            <span className="font-num">目标 &lt; 35%</span>
-          </div>
-        </Panel>
-
-        <Panel title="内存占用 (RSS / Heap)" headerRight={<HardDrive className="w-4 h-4 text-success" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
-            {metrics?.memoryRssMb ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1">MB</span>
-          </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
-            <div
-              className="h-full bg-success transition-all duration-base"
-              style={{
-                width: `${Math.min(
-                  100,
-                  ((metrics?.memoryHeapUsedMb ?? 1) / (metrics?.memoryHeapTotalMb ?? 100)) * 100,
-                )}%`,
-              }}
-            />
-          </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2 font-num">
-            <span>Heap {metrics?.memoryHeapUsedMb ?? 0} MB</span>
-            <span>Total {metrics?.memoryHeapTotalMb ?? 0} MB</span>
-          </div>
-        </Panel>
-
-        <Panel title="Event Loop Lag" headerRight={<Activity className="w-4 h-4 text-crimson-400" />}>
-          <div className="font-num tabular-nums text-display font-bold text-fg">
-            {metrics?.eventLoopLagMs ?? 0}
-            <span className="text-caption font-normal text-fg-muted ml-1">ms</span>
-          </div>
-          <div className="w-full h-1.5 bg-ink-700 mt-3 overflow-hidden">
-            <div
-              className={`h-full transition-all duration-base ${
-                (metrics?.eventLoopLagMs ?? 0) > 50
-                  ? 'bg-crimson-500'
-                  : (metrics?.eventLoopLagMs ?? 0) > 20
-                    ? 'bg-gold-300'
-                    : 'bg-teal-400'
-              }`}
-              style={{ width: `${Math.min(100, (metrics?.eventLoopLagMs ?? 0) * 2)}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-caption text-fg-muted mt-2">
-            <span>主线程健康度</span>
-            <span className="font-num">阈值 &lt; 50ms</span>
-          </div>
-        </Panel>
-      </div>
-
-      {/* 最近异常日志 */}
-      <Panel
-        title="最近系统异常与告警记录"
-        subtitle="RECENT EXCEPTIONS"
-        headerRight={
-          <Badge variant={metrics?.errorRate ? 'crimson' : 'success'} className="font-num">
-            异常 {metrics?.errorRate ?? 0}
-          </Badge>
-        }
-      >
-        <div className="h-44 overflow-y-auto bg-ink-950 border border-line p-3 space-y-1.5 font-num text-caption">
-          {metrics?.recentErrors && metrics.recentErrors.length > 0 ? (
-            metrics.recentErrors.map((err, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 border-b border-line pb-1.5">
-                <span className="text-crimson-400">
-                  [{err.code}] {err.message}
-                </span>
-                <span className="text-fg-muted shrink-0">
-                  {new Date(err.timestamp).toLocaleTimeString()}
-                </span>
-              </div>
-            ))
-          ) : (
-            <div className="text-fg-muted text-center py-6">
-              终端运行平稳，暂无异常告警。
-            </div>
-          )}
-        </div>
-      </Panel>
-    </AppShell>
+            ))}
+          </dl>
+          {edgeDeployment
+            ? <p className="text-body-sm text-fg-secondary">Cloudflare 仅汇总活跃房间和进行中对局。进程、延迟与错误记录请在 Cloudflare 控制台查看。</p>
+            : <ProcessMetrics data={metrics} />}
+        </>
+      ) : loading && <p role="status" className="py-12 text-center text-fg-muted">正在获取服务数据…</p>}
+    </AdminShell>
   );
 }

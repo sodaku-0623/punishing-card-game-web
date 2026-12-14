@@ -14,9 +14,14 @@ import {
 } from '@zhanshuang/shared';
 import { apiUrl } from '@/lib/api';
 import { takePendingRoomPassword } from '@/lib/room-password';
+import { findCardByNumberOrId } from '@/lib/cards-data';
+import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import { cn } from '@/lib/cn';
 import {
-  Shield,
-  Users,
+  Link2,
+  WifiOff,
+  UserPlus,
+  Crown,
   CheckCircle2,
   Clock,
   ArrowLeft,
@@ -35,21 +40,31 @@ import {
   Badge,
   Input,
   Dialog,
-  HudBrackets,
-  HudRule,
 } from '@/components/ui';
+import '@/styles/lobby.css';
 
 interface DeckOption {
   id: string;
   name: string;
   cardCount: number;
+  isOfficial: boolean;
+  coverImage?: string;
 }
 
 const DEFAULT_DECKS: DeckOption[] = OFFICIAL_STARTER_DECKS.map((d) => ({
   id: d.id,
-  name: `${d.name} (50张)`,
-  cardCount: 50,
+  name: d.name,
+  cardCount: d.cards.reduce((sum, c) => sum + c.count, 0),
+  isOfficial: true,
+  coverImage: d.coverImage,
 }));
+
+function resolveSeatCoverImage(deckId?: string, deckName?: string): string | undefined {
+  const official =
+    (deckId ? findOfficialStarterDeck(deckId) : undefined) ||
+    OFFICIAL_STARTER_DECKS.find((d) => d.name === deckName);
+  return official?.coverImage;
+}
 
 function RoomWaitingContent() {
   const router = useRouter();
@@ -66,8 +81,9 @@ function RoomWaitingContent() {
   const [room, setRoom] = useState<PublicRoomState | null>(null);
   const [availableDecks, setAvailableDecks] = useState<DeckOption[]>(DEFAULT_DECKS);
   const [selectedDeckId, setSelectedDeckId] = useState<string>(OFFICIAL_STARTER_DECKS[0].id);
-  const [copiedId, setCopiedId] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [copied, setCopied] = useState<'id' | 'code' | 'link' | 'failed' | null>(null);
+  const copyTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [connection, setConnection] = useState<'joining' | 'online' | 'offline' | 'rejected'>('joining');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [passwordPrompt, setPasswordPrompt] = useState<{ open: boolean; error?: string }>({
     open: false,
@@ -85,23 +101,41 @@ function RoomWaitingContent() {
 
   useEffect(() => {
     useGameStore.getState().reset();
+    return () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    };
   }, []);
 
   useEffect(() => {
-    try {
-      const rawUserDecks = localStorage.getItem('zhanshuang_user_decks');
-      if (rawUserDecks) {
-        const parsed = JSON.parse(rawUserDecks);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const userDeckOptions: DeckOption[] = parsed.map((d: any) => ({
-            id: d.id,
-            name: `${d.name} (${d.cards?.reduce((sum: number, c: any) => sum + (c.count || 1), 0) || 50}张)`,
-            cardCount: 50,
-          }));
-          setAvailableDecks([...DEFAULT_DECKS, ...userDeckOptions]);
-        }
+    // 工坊在另一标签页打开，保存后同步备选卡组，避免离房重进。
+    function loadDecks() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem('zhanshuang_user_decks') || '[]');
+        if (!Array.isArray(parsed)) return;
+        const custom = parsed.map((deck): DeckOption => {
+          const cards = Array.isArray(deck.cards) ? deck.cards : [];
+          const first = cards[0];
+          const def = first ? findCardByNumberOrId(first.cardNumber || first.cardId) : undefined;
+          return {
+            id: deck.id,
+            name: deck.name,
+            cardCount: cards.reduce((sum: number, card: { count: number }) => sum + card.count, 0),
+            isOfficial: false,
+            coverImage: deck.coverImage || first?.imageUrl || def?.imageUrl ||
+              (def ? `/cards/${def.cardNumber}.png` : undefined),
+          };
+        });
+        setAvailableDecks([...DEFAULT_DECKS, ...custom]);
+      } catch {
+        setAvailableDecks(DEFAULT_DECKS);
       }
-    } catch {}
+    }
+    function syncDecks(event: StorageEvent) {
+      if (event.key === 'zhanshuang_user_decks' || event.key === null) loadDecks();
+    }
+    loadDecks();
+    window.addEventListener('storage', syncDecks);
+    return () => window.removeEventListener('storage', syncDecks);
   }, []);
 
   useEffect(() => {
@@ -116,6 +150,7 @@ function RoomWaitingContent() {
     }
 
     const doJoin = () => {
+      setConnection('joining');
       socket.emit('room:join', {
         roomId,
         title: titleParam || undefined,
@@ -124,16 +159,17 @@ function RoomWaitingContent() {
       });
     };
 
-    if (socket.connected) {
-      doJoin();
-    } else {
-      socket.connect();
-    }
-
     const handleRoomState = (updatedRoom: PublicRoomState) => {
+      if (updatedRoom.roomId !== roomId && updatedRoom.roomCode !== roomId.toUpperCase()) return;
+      if (!updatedRoom.players.some((p) => p.userId === currentUserId)) return;
+      setConnection('online');
+      setErrorMessage(null);
       setRoom(updatedRoom);
       roomRef.current = updatedRoom;
       setPasswordPrompt({ open: false });
+      setPasswordInput('');
+      const selected = updatedRoom.players.find((p) => p.userId === currentUserId);
+      if (selected?.deckId && selected.isReady) setSelectedDeckId(selected.deckId);
       if (updatedRoom.status === RoomStatus.PLAYING && updatedRoom.currentGameId) {
         navigatingToGameRef.current = true;
         router.push(`/game/${updatedRoom.currentGameId}`);
@@ -169,14 +205,23 @@ function RoomWaitingContent() {
       }
       setErrorMessage(err.message);
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+      if (!roomRef.current?.players.some((p) => p.userId === currentUserId)) {
+        setConnection('rejected');
+        return;
+      }
       errorTimerRef.current = setTimeout(() => setErrorMessage(null), 5000);
     };
 
+    const markOffline = () => setConnection('offline');
+    socket.on('disconnect', markOffline);
+    socket.on('connect_error', markOffline);
     socket.on('connect', doJoin);
     socket.on('room:state_updated', handleRoomState);
     socket.on('room:closed', handleRoomClosed);
     socket.on('game:sync_state', handleSyncState);
     socket.on('game:error', handleError);
+    if (socket.connected) doJoin();
+    else socket.connect();
 
     const handleBeforeUnload = () => {
       if (
@@ -189,17 +234,23 @@ function RoomWaitingContent() {
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    fetch(apiUrl(`/api/rooms/${encodeURIComponent(roomId)}`))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.success && json?.data) {
-          setRoom(json.data);
-          roomRef.current = json.data;
-        }
-      })
-      .catch(() => {});
+    // 新房经 WebSocket 首次加入后才存在，不在此之前发起房间查询。
+    const request = new AbortController();
+    if (!titleParam) {
+      fetch(apiUrl(`/api/rooms/${encodeURIComponent(roomId)}`), { signal: request.signal })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          // 联机消息先返回时，不覆盖更新的席位和准备状态。
+          if (!request.signal.aborted && !roomRef.current && json?.success && json?.data) {
+            setRoom(json.data);
+            roomRef.current = json.data;
+          }
+        })
+        .catch(() => {});
+    }
 
     return () => {
+      request.abort();
       window.removeEventListener('beforeunload', handleBeforeUnload);
       if (
         !navigatingToGameRef.current &&
@@ -209,6 +260,8 @@ function RoomWaitingContent() {
         socket.emit('room:leave', { roomId });
       }
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+      socket.off('disconnect', markOffline);
+      socket.off('connect_error', markOffline);
       socket.off('connect', doJoin);
       socket.off('room:state_updated', handleRoomState);
       socket.off('room:closed', handleRoomClosed);
@@ -233,36 +286,23 @@ function RoomWaitingContent() {
     });
   }
 
-  async function handleCopyRoomId() {
-    if (!(await copyText(roomId))) return;
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+  async function copyInvite(type: 'id' | 'code' | 'link') {
+    const value = type === 'link'
+      ? window.location.origin + '/rooms/' + encodeURIComponent(room?.roomId ?? roomId)
+      : type === 'id' ? room?.roomId ?? roomId : room?.roomCode;
+    if (!value) return;
+    const success = await copyText(value);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    setCopied(success ? type : 'failed');
+    copyTimer.current = setTimeout(() => setCopied(null), 2500);
   }
 
-  async function handleCopyCode() {
-    if (!room?.roomCode) return;
-    if (!(await copyText(room.roomCode))) return;
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  }
-
-  const me =
-    room?.players.find((p) => p.userId === myUserId) ||
-    (room &&
-    room.players.length === 1 &&
-    (room.creatorId === myUserId || room.players[0].userId === myUserId)
-      ? room.players[0]
-      : undefined);
-
+  const me = room?.players.find((p) => p.userId === myUserId);
   const isReady = me?.isReady ?? false;
-  const isHost =
-    room?.creatorId === myUserId ||
-    (room && room.players.length > 0 && room.players[0]?.userId === myUserId);
-
-  const canStart =
-    Boolean(isHost) &&
-    room?.players.length === 2 &&
-    room.players.every((p) => p.isReady);
+  const isHost = room?.creatorId === myUserId;
+  const opponent = room?.players.find((p) => p.userId !== myUserId);
+  const connected = connection === 'online' && Boolean(me);
+  const canStart = connected && isHost && isReady && Boolean(opponent?.isReady);
 
   function getCustomDeckPayload(deckId: string) {
     const official = findOfficialStarterDeck(deckId);
@@ -303,316 +343,192 @@ function RoomWaitingContent() {
   }
 
   function handleStartGame() {
-    navigatingToGameRef.current = true;
+    if (!canStart) return;
     const socket = getSocket(myUserId, myNickname);
     socket.emit('room:start', { roomId });
   }
 
-  function handleLeaveRoom() {
-    const socket = getSocket(myUserId, myNickname);
-    socket.emit('room:leave', { roomId });
-    router.push('/rooms');
+  // 卸载时统一离开房间，避免主动退出后再次向同一连接发送离开事件。
+  const handleLeaveRoom = React.useCallback(() => router.push('/rooms'), [router]);
+
+  const displayRoomTitle = room?.title || titleParam || '对战准备';
+  const selectedDeck = availableDecks.find((deck) => deck.id === selectedDeckId);
+  const confirmedDeckName = me?.deckId === selectedDeckId ? me.deckName : undefined;
+  const deckName = selectedDeck?.name || confirmedDeckName;
+  const deckCover = selectedDeck?.coverImage || resolveSeatCoverImage(selectedDeckId, confirmedDeckName);
+  const opponentCover = resolveSeatCoverImage(opponent?.deckId, opponent?.deckName);
+  const usableDeck = selectedDeck?.cardCount === 50 || isReady;
+  function getReadyHint() {
+    if (connection === 'rejected') return '未能加入此房间，请返回大厅。';
+    if (connection === 'offline') return '连接已断开，正在自动重连…';
+    if (!connected) return '正在加入房间…';
+    if (!usableDeck) return '当前卡组已修改或删除，请重新选择。';
+    if (!isReady) return '选择卡组后，点击「准备出战」。';
+    if (!opponent) return '你已准备好，等待对手加入。';
+    if (!opponent.isReady) return '你已准备好，等待对手确认。';
+    return isHost ? '双方已就绪，可以开始作战。' : '双方已就绪，等待房主开局。';
   }
 
-  const seat0 = room?.players.find((p) => p.seatIndex === 0);
-  const seat1 = room?.players.find((p) => p.seatIndex === 1);
-  const displayRoomTitle = room?.title || titleParam || `作战推演室 #${roomId}`;
-
   return (
-    <AppShell className="space-y-6">
-      {/* 错误警示 */}
+    <AppShell className="space-y-5">
+      <header className="flex flex-wrap items-center gap-3 justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button variant="icon" className="shrink-0" aria-label="返回大厅" title="离开房间，返回大厅" onClick={handleLeaveRoom}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <h1 title={displayRoomTitle} className="text-title-md sm:text-display-lg font-bold truncate">{displayRoomTitle}</h1>
+          {room?.hasPassword && <Lock aria-label="密码房" className="w-4 h-4 shrink-0 text-fg-secondary" />}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" className="font-num" aria-label="复制房间号" title="复制房间号" onClick={() => copyInvite('id')}>
+            {copied === 'id' ? <Check className="w-4 h-4 text-emerald-ink" /> : <Copy className="w-4 h-4" />}
+            <span className="max-w-36 truncate">#{room?.roomId || roomId}</span>
+          </Button>
+          {room?.roomCode && room.roomCode !== room.roomId && (
+            <Button variant="secondary" className="font-num" aria-label="复制房间代码" title="复制房间代码" onClick={() => copyInvite('code')}>
+              {copied === 'code' ? <Check className="w-4 h-4 text-emerald-ink" /> : <Copy className="w-4 h-4" />}
+              {room.roomCode}
+            </Button>
+          )}
+          <Button variant="teal" onClick={() => copyInvite('link')} disabled={!connected}>
+            <Link2 className="w-4 h-4" />{copied === 'link' ? '链接已复制' : '复制邀请链接'}
+          </Button>
+        </div>
+      </header>
+
+      {copied && (
+        <p role="status" className={cn('text-body-sm text-right', copied === 'failed' ? 'text-vermilion-ink' : 'text-emerald-ink')}>
+          {copied === 'failed' ? '复制失败，请手动分享房间号。' :
+            (copied === 'link' ? '邀请链接' : copied === 'code' ? '房间代码' : '房间号') + '已复制。' +
+            (room?.hasPassword ? '请单独告知好友密码。' : '')}
+        </p>
+      )}
       {errorMessage && (
-        <div
-          role="alert"
-          className="border border-crimson-500/60 bg-crimson-700/20 px-4 py-3 text-body-sm text-crimson-400 flex items-center gap-2.5 animate-in fade-in duration-fast"
-        >
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{errorMessage}</span>
+        <div role="alert" className="rounded-panel border border-vermilion-border bg-vermilion-soft px-4 py-3 text-body-sm text-vermilion-ink flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />{errorMessage}
         </div>
       )}
 
-      {/* 顶部房间信息栏 */}
-      <header className="border-b border-line pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4 pgr-enter">
-        <div className="flex items-start gap-4">
-          <Button variant="secondary" size="md" onClick={handleLeaveRoom} className="shrink-0">
-            <ArrowLeft className="w-4 h-4" />
-            <span>返回大厅</span>
-          </Button>
-
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-title font-bold text-fg tracking-wide">
-                {displayRoomTitle}
-              </h1>
-
-              <button
-                type="button"
-                onClick={handleCopyRoomId}
-                title="点击复制 Room ID 分享给对手"
-                className="inline-flex items-center gap-1.5 h-7 px-2.5 border border-teal-400/50 bg-teal-400/10 text-teal-400 text-caption font-num hover:bg-teal-400/20 transition-colors cursor-pointer"
-              >
-                <span>ID: {roomId}</span>
-                {copiedId ? (
-                  <Check className="w-3.5 h-3.5 text-success" />
+      <section aria-label="对战双方" className="orbit-duel-seats grid grid-cols-1 md:grid-cols-11 items-center gap-1 sm:gap-3 p-4 sm:p-7 border border-hairline-primary rounded-dialog">
+        {[
+          { player: me, mine: true, cover: deckCover, name: deckName },
+          { player: opponent, mine: false, cover: opponentCover, name: opponent?.deckName },
+        ].map(({ player, mine, cover, name }) => (
+          <React.Fragment key={mine ? 'self' : 'opponent'}>
+            {!mine && (
+              <div aria-hidden="true" className="flex items-center gap-3 justify-center">
+                <div className="h-px flex-1 bg-hairline-primary md:hidden" />
+                <span className="font-display text-title-sm sm:text-title-md font-bold italic text-cobalt-ink">VS</span>
+                <div className="h-px flex-1 bg-hairline-primary md:hidden" />
+              </div>
+            )}
+            <div className={cn('md:col-span-5 min-w-0 flex items-center gap-4 sm:gap-6 py-2', !mine && 'md:flex-row-reverse md:text-right')}>
+              <div className={cn('aspect-card w-16 sm:w-24 shrink-0 overflow-hidden rounded-md bg-surface flex items-center justify-center border',
+                player ? 'shadow-card-physical border-hairline-primary' : 'border-dashed border-cobalt-border')}>
+                {player && cover ? (
+                  <img key={cover} src={getCardThumbnailUrl(cover)} alt="" className="w-full h-full object-cover" onError={(e) => handleThumbnailError(e, cover)} />
+                ) : player || mine ? <Layers className="w-6 h-6 text-cobalt-ink" /> : <UserPlus className="w-6 h-6 text-cobalt-ink" />}
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                {player ? (
+                  <>
+                    <div className={cn('flex items-center gap-2 flex-wrap text-label-sm', !mine && 'md:justify-end')}>
+                      <span className={mine ? 'text-cobalt-ink' : 'text-emerald-ink'}>{mine ? '我方' : '对手'}</span>
+                      {player.userId === room?.creatorId && <span className="text-fg-secondary inline-flex items-center gap-1"><Crown className="w-3.5 h-3.5" />房主</span>}
+                      {!player.isOnline || (mine && !connected)
+                        ? <Badge variant="neutral"><WifiOff className="h-3 w-3" />离线</Badge>
+                        : <Badge variant={player.isReady ? 'emerald' : 'neutral'} dot>{player.isReady ? '已准备' : '选择卡组中'}</Badge>}
+                    </div>
+                    <h2 className="font-bold text-title-md sm:text-display-lg truncate">{player.nickname || player.username}</h2>
+                    <p className="text-body-sm text-fg-secondary truncate" title={name}>{name || '尚未确认卡组'}</p>
+                  </>
+                ) : mine ? (
+                  <span className="text-fg-secondary text-body-md">{connection === 'offline' ? '正在重连…' : connection === 'rejected' ? '未加入房间' : '正在加入房间…'}</span>
                 ) : (
-                  <Copy className="w-3.5 h-3.5" />
+                  <>
+                    <h2 className="text-title-sm font-semibold">等待对手加入</h2>
+                    <p className="text-body-sm text-fg-secondary">{room?.hasPassword ? '请将房号和密码发给好友。' : '可复制邀请链接发给好友。'}</p>
+                  </>
                 )}
+              </div>
+            </div>
+          </React.Fragment>
+        ))}
+      </section>
+
+      <section className="rounded-dialog border border-hairline-primary bg-surface px-4 py-5 sm:p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-title-md font-bold">选择出战卡组</h2>
+            <p className="text-body-sm mt-1 text-fg-secondary">{isReady ? '卡组已锁定，取消准备后可以更换。' : '标准构筑为 50 张卡。'}</p>
+          </div>
+          <Link href="/decks" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 shrink-0 text-body-sm font-medium text-cobalt-ink hover:underline">
+            <Layers className="w-4 h-4" />卡组工坊
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {availableDecks.map((deck) => {
+            const active = selectedDeckId === deck.id;
+            const wrongSize = deck.cardCount !== 50;
+            return (
+              <button key={deck.id} type="button" aria-pressed={active} title={deck.name}
+                disabled={isReady || !connected || wrongSize}
+                onClick={() => handleSelectDeck(deck.id)}
+                className={cn('min-w-0 flex items-center rounded-panel gap-3 border p-3 text-left transition-colors disabled:cursor-not-allowed',
+                  active ? 'ring-1 ring-cobalt bg-cobalt-soft border-cobalt' :
+                    'border-hairline-primary bg-surface enabled:hover:bg-surface-2 enabled:hover:border-cobalt-border disabled:opacity-60')}>
+                <span className="shrink-0 w-11 aspect-card rounded-sm overflow-hidden bg-sunken flex items-center justify-center">
+                  {deck.coverImage ? (
+                    <img src={getCardThumbnailUrl(deck.coverImage)} onError={(e) => handleThumbnailError(e, deck.coverImage)} alt="" className="w-full h-full object-cover" />
+                  ) : <Layers className="w-4 h-4 text-fg-muted" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-body-md">{deck.name}</span>
+                  <span className={cn('block text-label-sm mt-1.5', wrongSize ? 'text-vermilion-ink' : 'text-fg-secondary')}>
+                    {deck.isOfficial ? '官方预组' : '自定义'} · {deck.cardCount}/50 张{wrongSize ? ' · 数量不符' : ''}
+                  </span>
+                </span>
+                {active && <CheckCircle2 className="w-5 h-5 shrink-0 text-cobalt-ink" />}
               </button>
-
-              {room?.roomCode && room.roomCode !== roomId && (
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  title="点击复制房间代号"
-                  className="inline-flex items-center gap-1.5 h-7 px-2.5 border border-line bg-ink-850 text-fg-secondary text-caption font-num hover:border-line-strong hover:text-fg transition-colors cursor-pointer"
-                >
-                  <span>CODE: {room.roomCode}</span>
-                  {copiedCode ? (
-                    <Check className="w-3.5 h-3.5 text-success" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              )}
-            </div>
-
-            <p className="font-display text-hud uppercase text-fg-muted">
-              PRE-BATTLE STAGING ROOM // AUTHORITATIVE ENGINE READY
-            </p>
-          </div>
+            );
+          })}
         </div>
+      </section>
 
-        <Badge variant={room?.status === RoomStatus.READY ? 'success' : 'neutral'} className="h-7 px-3 self-start md:self-center">
-          {room?.status === RoomStatus.READY ? '双方就绪 · 等待房主开战' : '整备等待中'}
-        </Badge>
-      </header>
-
-      {/* 双方对峙整备席位 */}
-      <div className="relative grid grid-cols-1 md:grid-cols-2 gap-6 pgr-enter pgr-delay-1">
-        {/* 中央 VS 切角徽标 (桌面端居中叠层) */}
-        <div
-          aria-hidden="true"
-          className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 h-11 w-11 bg-ink-950 border border-line-strong clip-corner-sm items-center justify-center"
-        >
-          <span className="font-display text-body-sm font-bold italic text-crimson-500">
-            VS
-          </span>
+      <div className="lg:sticky lg:bottom-2 lg:z-sticky rounded-dialog p-4 sm:p-5 flex flex-wrap items-center gap-3 justify-between shadow-float bg-elevated border border-hairline-primary">
+        <div role="status" className="inline-flex gap-2 items-center text-body-sm text-fg-secondary">
+          {isReady && opponent?.isReady ? <CheckCircle2 className="w-4 h-4 text-emerald-ink shrink-0" /> :
+            <Clock className="w-4 h-4 text-cobalt-ink shrink-0" />}
+          {getReadyHint()}
         </div>
-
-        {/* SEAT 01 己方/房主席 */}
-        <div className="relative border border-line bg-ink-850 p-6 flex flex-col justify-between min-h-[300px]">
-          <HudBrackets color={seat0?.isReady ? 'teal' : 'steel'} />
-          <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1 bg-teal-400" />
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true" className="h-2 w-2 bg-teal-400" />
-              <span className="font-display text-hud uppercase text-fg-muted">
-                SEAT 01 // HOST COMMANDER
-              </span>
-            </div>
-            {seat0?.isReady && (
-              <Badge variant="success">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>已准备</span>
-              </Badge>
-            )}
-          </div>
-
-          {seat0 ? (
-            <div className="my-auto py-6 flex flex-col items-center text-center">
-              <div className="h-20 w-20 rounded-full border border-teal-400/70 bg-ink-900 flex items-center justify-center text-display font-bold text-teal-400 mb-3">
-                {seat0.nickname.substring(0, 1) || '01'}
-              </div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-title font-semibold text-fg">{seat0.nickname}</h2>
-                {seat0.userId === myUserId && <Badge variant="teal">我方</Badge>}
-              </div>
-              <p className="font-num tabular-nums text-caption text-fg-muted mt-1">
-                UID: {seat0.userId.slice(-8)}
-              </p>
-              <div className="mt-4 inline-flex items-center gap-2 border border-line bg-ink-900 px-3 py-1.5 text-caption text-fg-secondary">
-                <Layers className="w-3.5 h-3.5 text-gold-300" />
-                <span>出战卡组：{seat0.deckName || '灰鸦特遣初始牌组 (ST01)'}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="my-auto py-10 flex flex-col items-center text-fg-muted">
-              <Clock className="w-8 h-8 animate-spin mb-3" />
-              <span className="text-body-sm">等待先手席位连接...</span>
-            </div>
+        <div className="flex gap-2 flex-wrap w-full sm:w-auto">
+          {connection === 'rejected' ? <Button size="lg" onClick={handleLeaveRoom}>返回大厅</Button> : (
+            <Button size="lg" variant={isReady ? 'secondary' : 'primary'} disabled={!connected || !usableDeck}
+              className="flex-1 sm:flex-none" onClick={handleToggleReady}>
+              <CheckCircle2 className="w-4 h-4" />{isReady ? '取消准备' : '准备出战'}
+            </Button>
           )}
-
-          <div className="pt-3 border-t border-line flex items-center justify-between text-caption text-fg-muted">
-            <span>身份：作战房主</span>
-            <span className="font-num text-teal-400">● ONLINE</span>
-          </div>
-        </div>
-
-        {/* SEAT 02 挑战者席 */}
-        <div className="relative border border-line bg-ink-850 p-6 flex flex-col justify-between min-h-[300px]">
-          <HudBrackets color={seat1?.isReady ? 'crimson' : 'steel'} />
-          <span aria-hidden="true" className="absolute right-0 top-0 bottom-0 w-1 bg-crimson-500" />
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true" className="h-2 w-2 bg-crimson-500" />
-              <span className="font-display text-hud uppercase text-fg-muted">
-                SEAT 02 // CHALLENGER
-              </span>
-            </div>
-            {seat1?.isReady && (
-              <Badge variant="success">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>已准备</span>
-              </Badge>
-            )}
-          </div>
-
-          {seat1 ? (
-            <div className="my-auto py-6 flex flex-col items-center text-center">
-              <div className="h-20 w-20 rounded-full border border-crimson-500/70 bg-ink-900 flex items-center justify-center text-display font-bold text-crimson-400 mb-3">
-                {seat1.nickname.substring(0, 1) || '02'}
-              </div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-title font-semibold text-fg">{seat1.nickname}</h2>
-                {seat1.userId === myUserId && <Badge variant="teal">我方</Badge>}
-              </div>
-              <p className="font-num tabular-nums text-caption text-fg-muted mt-1">
-                UID: {seat1.userId.slice(-8)}
-              </p>
-              <div className="mt-4 inline-flex items-center gap-2 border border-line bg-ink-900 px-3 py-1.5 text-caption text-fg-secondary">
-                <Layers className="w-3.5 h-3.5 text-gold-300" />
-                <span>出战卡组：{seat1.deckName || '灰鸦特遣初始牌组 (ST01)'}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="my-auto py-10 flex flex-col items-center text-center text-fg-muted">
-              <div className="h-14 w-14 border border-dashed border-line-strong flex items-center justify-center mb-3">
-                <Users className="w-6 h-6 text-fg-muted" />
-              </div>
-              <span className="text-body-sm text-fg-secondary">等待二号位指挥官加入...</span>
-              <button
-                type="button"
-                onClick={handleCopyRoomId}
-                className="mt-2 inline-flex items-center gap-1.5 text-caption text-teal-400 hover:underline cursor-pointer font-num"
-              >
-                <span>复制并分享房间 ID: {roomId}</span>
-                <Copy className="w-3 h-3" />
-              </button>
-            </div>
-          )}
-
-          <div className="pt-3 border-t border-line flex items-center justify-between text-caption text-fg-muted">
-            <span>身份：参演挑战方</span>
-            <span className="font-num">
-              {seat1 ? <span className="text-teal-400">● ONLINE</span> : '○ WAITING'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <HudRule code="DEPLOYMENT CONFIGURATION" />
-
-      {/* 底部出战卡组与准备控制栏 */}
-      <div className="border border-line bg-ink-850 p-5 flex flex-col md:flex-row md:items-end justify-between gap-6 pgr-enter pgr-delay-2">
-        <div className="space-y-2 flex-1">
-          <label
-            htmlFor="room-deck-select"
-            className="flex items-center gap-2 text-caption text-fg-muted font-medium"
-          >
-            <Shield className="w-4 h-4 text-teal-400" />
-            <span>选择出战卡组（符合 5.1 规则书 50 张构筑标准）</span>
-          </label>
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              id="room-deck-select"
-              value={selectedDeckId}
-              onChange={(e) => handleSelectDeck(e.target.value)}
-              disabled={isReady}
-              className="h-9 px-3 bg-ink-800 border border-line text-body-sm text-fg focus:border-teal-400 focus:outline-none disabled:bg-ink-600 disabled:text-fg-disabled min-w-[260px]"
-            >
-              {availableDecks.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            <Link href="/decks">
-              <Button variant="secondary" size="md">
-                构筑新卡组
-              </Button>
-            </Link>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 justify-end">
-          <Button
-            variant={isReady ? 'secondary' : isHost ? 'secondary' : 'primary'}
-            size="lg"
-            onClick={handleToggleReady}
-            className={
-              !isReady && isHost
-                ? 'border-teal-400 text-teal-400 hover:bg-teal-400/10'
-                : undefined
-            }
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{isReady ? '取消准备' : '准备出战'}</span>
-          </Button>
-
           {isHost && (
-            <Button
-              variant="primary"
-              size="lg"
-              disabled={!canStart}
-              onClick={handleStartGame}
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>开始作战</span>
+            <Button size="lg" variant="primary" disabled={!canStart}
+              className="flex-1 sm:flex-none" onClick={handleStartGame}>
+              <Play className="w-4 h-4 fill-current" />开始作战
             </Button>
           )}
         </div>
       </div>
 
-      {/* 密码校验弹窗 */}
-      <Dialog
-        open={passwordPrompt.open}
-        onClose={() => router.push('/rooms')}
-        closeOnBackdrop={false}
-        title="该房间已设置密码"
-        subtitle="ENCRYPTED ROOM ACCESS"
-        size="sm"
+      <Dialog open={passwordPrompt.open} onClose={handleLeaveRoom} closeOnBackdrop={false} title="输入房间密码" size="sm"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => router.push('/rooms')}>
-              返回大厅
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              type="submit"
-              form="room-password-form"
-            >
-              <span>进入房间</span>
-            </Button>
+            <Button onClick={handleLeaveRoom}>返回大厅</Button>
+            <Button variant="primary" type="submit" form="room-password-form">进入房间</Button>
           </>
-        }
-      >
-        <form id="room-password-form" onSubmit={handleSubmitPassword} className="space-y-3">
-          <div className="flex items-center gap-2 text-caption text-gold-300">
-            <Lock className="w-4 h-4 shrink-0" />
-            <span>此房间为私密演习通道，需要输入房主设定的口令。</span>
-          </div>
-          <Input
-            type="password"
-            autoFocus
-            value={passwordInput}
-            onChange={(e) => setPasswordInput(e.target.value)}
-            placeholder="请输入房间密码"
-            aria-label="房间密码"
-            error={passwordPrompt.error}
-          />
+        }>
+        <form id="room-password-form" onSubmit={handleSubmitPassword} className="space-y-4">
+          <p className="text-body-sm text-fg-secondary break-all">房间 #{roomId} 需要密码，请向房主索取。</p>
+          <Input type="password" autoFocus autoComplete="off" maxLength={128} value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)} placeholder="请输入房间密码" aria-label="房间密码"
+            leftSlot={<Lock className="w-4 h-4" />} error={passwordPrompt.error} />
         </form>
       </Dialog>
     </AppShell>
@@ -621,14 +537,12 @@ function RoomWaitingContent() {
 
 export default function RoomWaitingPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-ink-950 flex flex-col items-center justify-center p-6 text-fg-secondary">
-          <Clock className="w-7 h-7 animate-spin mb-3 text-crimson-500" />
-          <p className="text-body-sm">正在同步作战房间状态...</p>
-        </div>
-      }
-    >
+    <Suspense fallback={
+      <div className="min-h-screen bg-canvas flex flex-col items-center justify-center p-6 text-fg-secondary">
+        <Clock className="w-7 h-7 mb-3 text-cobalt" />
+        <p className="text-body-sm">正在进入房间…</p>
+      </div>
+    }>
       <RoomWaitingContent />
     </Suspense>
   );

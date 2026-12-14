@@ -210,3 +210,66 @@ export function formatCombatLogEvent(evt: GameEvent, context?: CombatLogContext)
     }
   }
 }
+
+export type CombatLogCategory = 'ALL' | 'COMBAT' | 'PLAY' | 'EFFECT' | 'ORB' | 'SYSTEM';
+
+export interface ParsedCombatLogEntry {
+  raw: string;
+  tag: string;
+  category: Exclude<CombatLogCategory, 'ALL'>;
+  body: string;
+  isSelf: boolean;
+  isOpponent: boolean;
+}
+
+const LOG_TAG_TO_CATEGORY: Record<string, Exclude<CombatLogCategory, 'ALL'>> = {
+  攻击: 'COMBAT',
+  战斗结果: 'COMBAT',
+  破坏: 'COMBAT',
+  阻挡: 'COMBAT',
+  攻击充能: 'COMBAT',
+  伤害充能: 'COMBAT',
+  出牌: 'PLAY',
+  填费: 'PLAY',
+  升变: 'PLAY',
+  装备: 'PLAY',
+  费用: 'PLAY',
+  调度: 'PLAY',
+  效果: 'EFFECT',
+  能力: 'EFFECT',
+  结算: 'EFFECT',
+  决策: 'EFFECT',
+  移动: 'EFFECT',
+  洗切: 'EFFECT',
+  牌组更新: 'EFFECT',
+  信号球: 'ORB',
+  开局: 'SYSTEM',
+  回合: 'SYSTEM',
+  阶段: 'SYSTEM',
+  抽牌: 'SYSTEM',
+  系统: 'SYSTEM',
+  侵蚀: 'SYSTEM',
+  胜利: 'SYSTEM',
+  终局: 'SYSTEM',
+  断线: 'SYSTEM',
+  重连: 'SYSTEM',
+  事件: 'SYSTEM',
+};
+
+/**
+ * 解析 `formatCombatLogEvent` 输出的标准战斗日志行，供战斗日志过滤与着色渲染。
+ */
+export function parseCombatLogLine(line: string): ParsedCombatLogEntry {
+  const match = line.match(/^\[([^\]]+)\]\s*(.*)$/);
+  const tag = match ? match[1]! : '记录';
+  const body = match ? match[2]! : line;
+  const category = LOG_TAG_TO_CATEGORY[tag] ?? 'SYSTEM';
+  return {
+    raw: line,
+    tag,
+    category,
+    body,
+    isSelf: line.includes('己方'),
+    isOpponent: line.includes('敌方'),
+  };
+}

@@ -1,339 +1,190 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Swords,
-  Layers,
-  Library,
-  BookOpen,
-  History,
-  ArrowUpRight,
-  ChevronRight,
-  Radio,
-  ShieldCheck,
-  Sparkles,
-  LogIn,
+  ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, History, Layers3,
+  Library, LockKeyhole, Plus, RefreshCw, Swords, UsersRound,
 } from 'lucide-react';
-import { useAuth } from '@/lib/auth-context';
-import {
-  AppShell,
-  Button,
-  Badge,
-  SectionHeader,
-  HudBrackets,
-  HudRule,
-  HudStripes,
-  HudCounter,
-} from '@/components/ui';
+import { PublicRoomState, RoomStatus } from '@zhanshuang/shared';
+import { AppShell } from '@/components/ui';
+import { apiUrl } from '@/lib/api';
+import { OFFICIAL_STARTER_DECKS } from '@/lib/starter-decks';
+import { findCardByNumberOrId, getCardVariants } from '@/lib/cards-data';
+import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
 
-interface EntryCard {
-  code: string;
-  href: string;
-  title: string;
-  en: string;
-  desc: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tag: string;
+const spotlight = ['BP02-001', 'BP04-001', 'ST01-001', 'ST02-001', 'ST03-001', 'BP01-001'].map(number => {
+  const card = findCardByNumberOrId(number);
+  const variants = getCardVariants(number);
+  const art = variants.reduce<typeof variants[number] | undefined>(
+    (best, next) => !best || next.star > best.star ? next : best, undefined,
+  );
+  return { number, name: card?.name || number, image: art?.imageUrl || card?.imageUrl };
+});
+
+const shortcuts = [
+  ['/decks', Layers3, '构筑卡组', '编辑与校验'],
+  ['/cards', Library, '卡牌图鉴', '查找卡牌效果'],
+  ['/history', History, '对局回放', '逐步复盘'],
+  ['/guide', BookOpen, '新手指南', '学习对战规则'],
+] as const;
+
+function Skyline() {
+  return (
+    <svg className="orbit-sky" aria-hidden="true" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="sky" x2="0.3" y2="1">
+          <stop stopColor="var(--orbit-sky-color)" />
+          <stop offset=".75" stopColor="var(--orbit-haze-color)" />
+        </linearGradient>
+        <linearGradient id="eclipse" x2=".4" y2="1">
+          <stop stopColor="var(--orbit-star-color)" stopOpacity=".88" />
+          <stop offset=".8" stopColor="var(--orbit-sky-color)" stopOpacity="0" />
+        </linearGradient>
+        <path id="spark" d="M0 -12 Q1 -1 10 0 Q1 1 0 12 Q-1 1 -10 0 Q-1 -1 0 -12Z" />
+      </defs>
+      <path d="M0 0H1200V400H0Z" fill="url(#sky)" />
+      <circle cx="880" cy="237" r="213" fill="url(#eclipse)" />
+      <g transform="rotate(-17 880 215)" fill="none" stroke="var(--orbit-star-color)">
+        <ellipse cx="880" cy="215" rx="530" ry="123" opacity=".65"/>
+        <ellipse cx="880" cy="215" rx="548" ry="133" opacity=".38"/>
+        <circle cx="880" cy="215" r="255" strokeDasharray="1 8" strokeWidth="3" opacity=".7" />
+        <path d="M252 92H667M570 46H656M408 118H561M1127 81H1356" opacity=".6" />
+      </g>
+      <g fill="var(--orbit-star-color)">
+        {Array.from({length: 96}, (_, i) => <circle key={i} cx={370 + i * 777 % 870} cy={i * 97 % 305} r={i % 3 * .6 + .5} opacity={.38 + i % 5 * .12} />)}
+        {[[560,95],[500,263],[1135,170],[677,56],[1000,52],[618,185],[1170,65]].map(([x,y]) =>
+          <use key={x} href="#spark" x={x} y={y} />)}
+      </g>
+      <path fill="var(--orbit-peak-color)" opacity=".58" d="M0 273L96 242 219 331 363 320 467 277 531 292 610 246 633 262 714 226 898 320 1058 262 1132 220 1200 243V400H0Z" />
+      <path fill="var(--orbit-ridge-color)" opacity=".66" d="M0 300L220 366 366 363 544 321 625 342 779 303 927 358 1034 296 1076 308 1200 222V400H0Z" />
+      <path fill="var(--orbit-dust-color)" opacity=".6" d="M0 364L201 357 531 399 735 361 920 385 1200 276V400H0Z" />
+      <g stroke="var(--orbit-star-color)" opacity=".4">
+        <path d="M475 365H821M591 380H1050M438 373H715M1060 373H1200M1103 361H1180" />
+      </g>
+    </svg>
+  );
 }
 
-const ENTRY_CARDS: EntryCard[] = [
-  {
-    code: '01',
-    href: '/rooms',
-    title: '进入对战大厅',
-    en: 'BATTLE LOBBY',
-    desc: '创建战术房间或输入房间 ID 定向联机，体验实时权威双人对抗。',
-    icon: Swords,
-    tag: '实时联机',
-  },
-  {
-    code: '02',
-    href: '/decks',
-    title: '战术卡组构筑',
-    en: 'DECK ARCHITECT',
-    desc: '50 张精准编组、红蓝黄信号球合规校验，支持官方预组与自定义同步。',
-    icon: Layers,
-    tag: '规则校验',
-  },
-  {
-    code: '03',
-    href: '/cards',
-    title: '全维卡牌图鉴',
-    en: 'CARD ARCHIVE',
-    desc: '收录角色、战术、装备、辅助机与升变形态全量数据，支持多维检索。',
-    icon: Library,
-    tag: '全量卡池',
-  },
-  {
-    code: '04',
-    href: '/guide',
-    title: '新手作战指南',
-    en: 'COMBAT MANUAL',
-    desc: '官方《综合规则》V1.4 图解手册，快速掌握信号球三消与瞬时反制。',
-    icon: BookOpen,
-    tag: '综合规则',
-  },
-];
+function FeaturedCards() {
+  const [index, setIndex] = useState(0);
+  const shift = (delta: number) => setIndex(prev => (prev + delta + spotlight.length) % spotlight.length);
+  const current = spotlight[index]!;
+  return (
+    <section className="orbit-show" aria-label="精选卡牌" aria-roledescription="轮播">
+      <div className="orbit-spread">
+        {[-1, 1, 0].map(offset => {
+          const item = spotlight[(index + offset + spotlight.length) % spotlight.length]!;
+          const picture = <img alt={item.name} src={getCardThumbnailUrl(item.image, item.number)}
+            width={360} height={504} draggable={false} onError={e => handleThumbnailError(e, item.image, item.number)} />;
+          return offset === 0 ?
+            <Link key={item.number} href={'/cards/' + item.number} className="orbit-face" aria-label={'查看' + item.name}>{picture}</Link> :
+            <button key={item.number} type="button" className="orbit-wing" data-side={offset} tabIndex={-1}
+              aria-label={'展示' + item.name} onClick={() => shift(offset)}>{picture}</button>;
+        })}
+      </div>
+      <div className="orbit-chooser">
+        <button onClick={() => shift(-1)} aria-label="上一张精选卡"><ChevronLeft size={17} /></button>
+        <Link aria-live="polite" href={'/cards/' + current.number}>{current.name} <ArrowUpRight size={14} /></Link>
+        <button onClick={() => shift(1)} aria-label="下一张精选卡"><ChevronRight size={17} /></button>
+      </div>
+    </section>
+  );
+}
 
-const SYSTEM_SPECS = [
-  { label: '规则核心版本', value: 'V1.4', en: 'RULES ENGINE' },
-  { label: '官方收录卡池', value: '490+', en: 'CARD POOL' },
-  { label: '单套编组标准', value: '50', en: 'DECK SIZE' },
-  { label: '对局仲裁模式', value: 'AUTH', en: 'SERVER SIDE' },
-];
+function WaitingRooms() {
+  const [rooms, setRooms] = useState<PublicRoomState[]>([]);
+  const [status, setStatus] = useState<'pending' | 'ready' | 'error'>('pending');
+  const request = useRef<AbortController>();
+  const refresh = async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('pending');
+    try {
+      const res = await fetch(apiUrl('/api/rooms'), { signal: controller.signal, cache: 'no-store' });
+      const json = await res.json();
+      if (!res.ok || !json.success || !Array.isArray(json.data)) throw new Error('获取房间失败');
+      if (controller.signal.aborted) return;
+      setRooms(json.data.filter((r: PublicRoomState) => r.status === RoomStatus.WAITING && r.players?.length === 1));
+      setStatus('ready');
+    } catch {
+      if (!controller.signal.aborted) setStatus('error');
+    }
+  };
+  useEffect(() => {
+    void refresh();
+    return () => request.current?.abort();
+  }, []);
+  return (
+    <section className="orbit-discovery">
+      <div className="orbit-heading">
+        <h2>等待对手</h2>
+        <button type="button" disabled={status === 'pending'} aria-label="刷新房间" onClick={refresh}>
+          <RefreshCw size={15} className={status === 'pending' ? 'animate-spin' : ''} />
+        </button>
+        <Link href="/rooms">全部房间 <ChevronRight size={15} /></Link>
+      </div>
+      <div className="orbit-matches" aria-live="polite">
+        {status !== 'ready' || !rooms.length ? (
+          <div className="orbit-empty">
+            <div className="orbit-satellite"><UsersRound size={29} /></div>
+            <strong>{status === 'error' ? '暂时无法获取房间' : status === 'pending' ? '正在查找房间…' : '暂时没有空位'}</strong>
+            {status === 'error' ? <button onClick={refresh}>重新连接</button> :
+              status === 'ready' && <Link href="/rooms?create=1"><Plus size={15} />创建房间，邀请好友</Link>}
+          </div>
+        ) : rooms.slice(0, 3).map(room => (
+          <Link key={room.roomId} className="orbit-match" href={'/rooms/' + encodeURIComponent(room.roomId)}>
+            <span className="font-num text-cobalt-ink">#{room.roomCode || room.roomId}</span>
+            <span className="truncate flex-1">{room.title}</span>
+            {room.hasPassword && <LockKeyhole size={16} aria-label="需要密码" />} 1/2 <ArrowRight size={16} />
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default function HomePage() {
-  const { user, isLoggedIn } = useAuth();
-
   return (
-    <AppShell className="space-y-12 md:space-y-16">
-      {/* ================= HERO 战术主屏 ================= */}
-      <section className="relative border border-line bg-ink-900 overflow-hidden pgr-enter">
-        <HudBrackets color="steel" />
-
-        {/* 背景超大半透明英文水印 (design-spec 5.3) */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute -right-6 -bottom-6 font-display font-bold uppercase text-fg/[0.04] pgr-watermark whitespace-nowrap"
-        >
-          PUNISHING
-        </span>
-
-        {/* 左侧绯红垂直坐标装饰条 */}
-        <div
-          aria-hidden="true"
-          className="absolute left-0 top-0 bottom-0 w-1 bg-crimson-500"
-        />
-
-        <div className="relative z-10 px-6 py-10 md:px-12 md:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <div className="lg:col-span-8 space-y-6">
-            {/* 顶部 HUD 状态标尺 */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge variant="crimson">BABYLONIA // ONLINE</Badge>
-              <span className="inline-flex items-center gap-1.5 text-caption text-fg-muted">
-                <Radio className="w-3.5 h-3.5 text-teal-400" />
-                <span>服务端权威规则引擎已就绪</span>
-              </span>
-              <HudCounter current={1} total={4} prefix="SECTOR" className="hidden sm:inline-flex ml-auto lg:ml-2" />
-            </div>
-
-            {/* 主标题 */}
-            <div className="space-y-3">
-              <p className="font-display text-hud uppercase text-fg-muted flex items-center gap-2">
-                <span aria-hidden="true" className="h-px w-6 bg-crimson-500 pgr-line-draw" />
-                PUNISHING: GRAY RAVEN // TRADING CARD GAME
-              </p>
-
-              <h1 className="text-display md:text-banner font-bold tracking-tight text-fg leading-tight">
-                {isLoggedIn && user ? (
-                  <>
-                    欢迎归队，指挥官{' '}
-                    <span className="text-crimson-400">{user.nickname}</span>
-                  </>
-                ) : (
-                  <>
-                    接入战双
-                    <span className="text-crimson-500 ml-2">战术卡牌终端</span>
-                  </>
-                )}
-              </h1>
-
-              <p className="text-body text-fg-secondary max-w-2xl leading-relaxed">
-                {isLoggedIn
-                  ? '空中花园战术通讯信道畅通。信号球三消抽卡、角色升变重叠出场、伤害充能转化暗费与侵蚀度实时裁定系统全部上线，随时投入演习。'
-                  : '基于《战双帕弥什 卡牌对战》官方《综合规则》V1.4 构建的在线双人实时竞技平台。支持卡组合规验证、全流程权威仲裁与对局复盘回放。'}
-              </p>
-            </div>
-
-            {/* 主操作行动区（每屏仅一个绯红主按钮） */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link href="/rooms">
-                <Button variant="primary" size="lg">
-                  <Swords className="w-4 h-4" />
-                  <span>进入对战大厅</span>
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </Link>
-
-              <Link href="/decks">
-                <Button variant="secondary" size="lg">
-                  <Layers className="w-4 h-4" />
-                  <span>构筑我的卡组</span>
-                </Button>
-              </Link>
-
-              {!isLoggedIn && (
-                <Link href="/login">
-                  <Button variant="ghost" size="lg">
-                    <LogIn className="w-4 h-4" />
-                    <span>登录指挥官档案</span>
-                  </Button>
-                </Link>
-              )}
-            </div>
+    <AppShell className="orbit-home">
+      <div className="orbit-hero">
+        <Skyline />
+        <section className="orbit-intro">
+          <div className="orbit-kicker"><span /> PUNISHING: GRAY RAVEN</div>
+          <h1>战双帕弥什<br /><em>卡牌对战</em></h1>
+          <div className="orbit-launch">
+            <Link href="/rooms"><Swords size={20} />进入对战大厅<ArrowRight size={18} /></Link>
+            <Link href="/rooms?join=1">输入房间号</Link>
           </div>
-
-          {/* 右侧终端实时态势卡 */}
-          <div className="lg:col-span-4 border border-line bg-ink-850/90 p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-line pb-2.5">
-              <span className="font-display text-hud uppercase text-fg-muted">
-                TERMINAL STATUS
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-caption text-success font-num">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
-                SYNC OK
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {SYSTEM_SPECS.map((spec) => (
-                <div
-                  key={spec.en}
-                  className="border border-line bg-ink-900/70 px-3 py-2.5"
-                >
-                  <div className="font-num tabular-nums text-title font-bold text-fg">
-                    {spec.value}
-                  </div>
-                  <div className="text-caption text-fg-secondary mt-0.5">
-                    {spec.label}
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="font-display text-hud uppercase text-fg-disabled mt-0.5"
-                  >
-                    {spec.en}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between pt-1 text-caption text-fg-muted">
-              <Link
-                href="/history"
-                className="inline-flex items-center gap-1.5 text-fg-secondary hover:text-fg transition-colors duration-fast"
-              >
-                <History className="w-3.5 h-3.5 text-teal-400" />
-                <span>查看最新战局回放</span>
-              </Link>
-              <HudStripes className="w-14 h-2.5" />
-            </div>
+        </section>
+        <FeaturedCards />
+      </div>
+      <nav className="orbit-shortcuts" aria-label="快捷入口">
+        {shortcuts.map(([href, Icon, label, summary]) => (
+          <Link key={href} href={href} aria-label={href === '/cards' ? '浏览全卡档案' : label}>
+            <span className="orbit-badge"><Icon size={23} /></span>
+            <span><strong>{label}</strong><small>{summary}</small></span>
+            <ArrowUpRight className="orbit-forward" size={17} />
+          </Link>
+        ))}
+      </nav>
+      <div className="orbit-split">
+        <section>
+          <div className="orbit-heading"><h2>官方预组</h2><Link href="/decks">我的卡组 <ChevronRight size={15} /></Link></div>
+          <div className="orbit-starters">
+            {OFFICIAL_STARTER_DECKS.map(deck => {
+              const first = deck.cards[0]?.cardNumber;
+              return <Link key={deck.id} href={'/decks/' + encodeURIComponent(deck.id)}>
+                <div><img src={getCardThumbnailUrl(deck.coverImage, first)} alt="" loading="lazy"
+                  onError={e => handleThumbnailError(e, deck.coverImage, first)} /></div>
+                <span><strong>{deck.name.split('·')[0]}</strong><small>{first?.split('-')[0]}</small></span>
+              </Link>;
+            })}
           </div>
-        </div>
-      </section>
-
-      {/* ================= 核心作战模块入口 ================= */}
-      <section className="space-y-6 pgr-enter pgr-delay-1">
-        <SectionHeader
-          align="center"
-          code="OPERATION"
-          title="战术模块接入"
-          subtitle="TACTICAL MODULES"
-          watermark="MODULES"
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {ENTRY_CARDS.map((card, index) => {
-            const Icon = card.icon;
-            const delayClass = (
-              ['pgr-delay-1', 'pgr-delay-2', 'pgr-delay-3', 'pgr-delay-4'] as const
-            )[Math.min(index, 3)];
-            return (
-              <Link
-                key={card.href}
-                href={card.href}
-                className={`group relative border border-line bg-ink-850 p-5 flex flex-col justify-between min-h-[210px] pgr-sweep transition-colors duration-fast ease-enter hover:bg-ink-800 hover:border-line-strong pgr-enter ${delayClass}`}
-              >
-                <HudBrackets color="steel" interactive />
-
-                {/* 悬停左侧 2px 绯红激活指示条 */}
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-0 bottom-0 w-0.5 bg-crimson-500 scale-y-0 origin-top transition-transform duration-base ease-enter group-hover:scale-y-100"
-                />
-
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-num tabular-nums text-caption font-semibold text-crimson-400">
-                      {card.code}
-                    </span>
-                    <Badge variant="neutral">{card.tag}</Badge>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 border border-line bg-ink-900 flex items-center justify-center text-fg-secondary group-hover:text-fg group-hover:border-line-strong transition-colors duration-fast">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-title-sm font-semibold text-fg">
-                        {card.title}
-                      </h3>
-                      <p className="font-display text-hud uppercase text-fg-muted">
-                        {card.en}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-body-sm text-fg-secondary leading-relaxed">
-                    {card.desc}
-                  </p>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-line flex items-center justify-between text-caption text-fg-muted group-hover:text-fg transition-colors duration-fast">
-                  <span className="font-display text-hud uppercase">ACCESS MODULE</span>
-                  <ArrowUpRight className="w-4 h-4 transition-transform duration-fast ease-enter group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ================= 规则核心特性概览 ================= */}
-      <section className="space-y-6 pgr-enter pgr-delay-2">
-        <HudRule code="SYSTEM ARCHITECTURE // 02" />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="border border-line bg-ink-850 p-5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-hud uppercase text-fg-muted">
-                PROTOCOL 01
-              </span>
-              <ShieldCheck className="w-4 h-4 text-teal-400" />
-            </div>
-            <h3 className="text-title-sm font-semibold text-fg">服务端唯一权威裁定</h3>
-            <p className="text-body-sm text-fg-secondary leading-relaxed">
-              所有出牌、攻击、瞬时反制与伤害充能均由规则引擎事务性结算，手牌与暗费严格脱敏下发。
-            </p>
-          </div>
-
-          <div className="border border-line bg-ink-850 p-5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-hud uppercase text-fg-muted">
-                PROTOCOL 02
-              </span>
-              <Sparkles className="w-4 h-4 text-gold-300" />
-            </div>
-            <h3 className="text-title-sm font-semibold text-fg">信号球三消与升变机制</h3>
-            <p className="text-body-sm text-fg-secondary leading-relaxed">
-              完整还原红蓝黄信号球队列与三消补牌、角色叠层升变、装备附着与自由时点瞬时对抗。
-            </p>
-          </div>
-
-          <div className="border border-line bg-ink-850 p-5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-hud uppercase text-fg-muted">
-                PROTOCOL 03
-              </span>
-              <History className="w-4 h-4 text-crimson-400" />
-            </div>
-            <h3 className="text-title-sm font-semibold text-fg">全对局事件回放复盘</h3>
-            <p className="text-body-sm text-fg-secondary leading-relaxed">
-              完整记录每回合行动序列与战场状态，支持对局结束后随时回看关键决策与胜负转折点。
-            </p>
-          </div>
-        </div>
-      </section>
+        </section>
+        <WaitingRooms />
+      </div>
     </AppShell>
   );
 }

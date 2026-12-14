@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
+import '@/styles/collection.css';
+import { CollectionFilterFields, matchesCollection } from './CollectionFilters';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -8,16 +10,10 @@ import {
   formatCardType,
   getAttributeDisplay,
 } from '@/lib/cards-data';
-import { CardType, ElementAttribute } from '@zhanshuang/shared';
+import { CardType } from '@zhanshuang/shared';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
 import {
-  PACKAGE_OPTIONS,
-  RARITY_OPTIONS,
-  VARIANT_OPTIONS,
-  KIND_OPTIONS,
-  ATTR_OPTIONS,
-  COST_OPTIONS,
   DEFAULT_CARDS_BROWSER_STATE,
   CardsBrowserState,
   CardsSortBy,
@@ -35,7 +31,6 @@ import {
   SlidersHorizontal,
   Layers,
   Sparkles,
-  ExternalLink,
   ChevronRight,
   ChevronLeft,
   ChevronsLeft,
@@ -44,16 +39,13 @@ import {
   List,
   Swords,
   X,
-  ArrowUpDown,
   ArrowUp,
 } from 'lucide-react';
 import {
   AppShell,
   Button,
-  Badge,
   Input,
-  SectionHeader,
-  HudBrackets,
+  Select,
   HudCounter,
 } from '@/components/ui';
 
@@ -99,23 +91,23 @@ function PaginationBar({
   const endItem = pageSize === 0 ? totalCards : Math.min(currentPage * pageSize, totalCards);
 
   return (
-    <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 py-3 px-4 border border-line bg-ink-850 text-caption">
-      <div className="flex flex-wrap items-center gap-3 text-fg-muted">
-        <span className="font-num tabular-nums">
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-t border-hairline-primary text-label-sm">
+      <div className="flex flex-wrap items-center gap-3 text-fg-secondary">
+        <span className="font-mono tabular-nums">
           显示 <strong className="text-fg">{startItem}-{endItem}</strong> / 共{' '}
           <strong className="text-fg">{totalCards}</strong> 张
         </span>
-        <div className="flex items-center gap-1 pl-3 border-l border-line">
+        <div className="flex items-center gap-1 pl-3 border-l border-hairline-subtle">
           <span>每页</span>
           {[24, 48, 96, 0].map((size) => (
             <button
               key={size}
               type="button"
               onClick={() => onPageSizeChange(size)}
-              className={`h-6 px-2 border font-num transition-colors cursor-pointer ${
+              className={`h-6 px-2.5 rounded-full border font-mono text-micro transition-colors cursor-pointer ${
                 pageSize === size
-                  ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-                  : 'border-line bg-ink-900 text-fg-muted hover:text-fg'
+                  ? 'border-cobalt-border bg-cobalt-soft text-cobalt-ink font-semibold'
+                  : 'border-hairline-subtle bg-surface-2 text-fg-muted hover:text-fg'
               }`}
             >
               {size === 0 ? '全部' : size}
@@ -125,7 +117,7 @@ function PaginationBar({
       </div>
 
       {pageSize > 0 && totalPages > 1 && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <HudCounter current={currentPage} total={totalPages} prefix="PAGE" className="hidden md:inline-flex mr-2" />
           <Button
             variant="icon"
@@ -146,11 +138,11 @@ function PaginationBar({
             <ChevronLeft className="w-3.5 h-3.5" />
           </Button>
 
-          <div className="flex items-center gap-1">
+          <div className="hidden sm:flex items-center gap-1">
             {getPageNumbers().map((p, idx) => {
               if (p === '...') {
                 return (
-                  <span key={`dots-${idx}`} className="px-1.5 text-fg-muted font-num">
+                  <span key={`dots-${idx}`} className="px-1.5 text-fg-muted font-mono">
                     …
                   </span>
                 );
@@ -160,12 +152,13 @@ function PaginationBar({
               return (
                 <button
                   key={num}
+                  aria-current={isCurrent ? 'page' : undefined}
                   type="button"
                   onClick={() => onPageChange(num)}
-                  className={`h-7 min-w-7 px-1.5 border font-num tabular-nums text-caption transition-colors cursor-pointer ${
+                  className={`h-7 min-w-7 px-1.5 rounded-sm border font-mono tabular-nums text-label-sm transition-colors cursor-pointer ${
                     isCurrent
-                      ? 'border-crimson-500 bg-crimson-500 text-fg font-semibold'
-                      : 'border-line bg-ink-900 text-fg-secondary hover:border-line-strong hover:text-fg'
+                      ? 'border-cobalt bg-cobalt text-fg-on-accent font-semibold shadow-xs'
+                      : 'border-hairline-primary bg-surface text-fg-secondary hover:border-hairline-strong hover:text-fg'
                   }`}
                 >
                   {num}
@@ -174,6 +167,7 @@ function PaginationBar({
             })}
           </div>
 
+          <span className="sm:hidden px-2 font-mono">{currentPage} / {totalPages}</span>
           <Button
             variant="icon"
             size="sm"
@@ -252,92 +246,10 @@ function CardsBrowserContent() {
   }, []);
 
   const filteredCards = useMemo(() => {
-    return ALL_CARD_VARIANT_ENTRIES.filter((card) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const match =
-          card.name.toLowerCase().includes(q) ||
-          card.cardNumber.toLowerCase().includes(q) ||
-          card.variantKey.toLowerCase().includes(q) ||
-          card.variantName.toLowerCase().includes(q) ||
-          card.rulesText.toLowerCase().includes(q) ||
-          card.traits.some((t) => t.toLowerCase().includes(q));
-        if (!match) return false;
-      }
-
-      if (selectedPackage !== 'ALL') {
-        const p = selectedPackage;
-        const code = p.split('-')[0] || '';
-        const pkg = card.packageName || card.flavorText || '';
-        if (pkg) {
-          if (!pkg.includes(p) && !pkg.includes(code)) return false;
-        } else if (!card.cardNumber.startsWith(code)) {
-          return false;
-        }
-      }
-
-      if (selectedRarity !== 'ALL') {
-        const r = card.variantRarity || card.rarity;
-        if (r !== selectedRarity) return false;
-      }
-
-      if (selectedVariant !== 'ALL') {
-        const starCount = (selectedVariant.match(/★+/)?.[0] || '').length;
-        const targetR = selectedVariant.replace(/★+/g, '');
-        if (card.variantStar !== starCount) return false;
-        if (targetR && (card.variantRarity || card.rarity) !== targetR) return false;
-      }
-
-      if (selectedKind !== 'ALL') {
-        const raw = (card.rawCardType || '').split(',').map((s) => s.trim());
-        const rules = card.rulesText || '';
-        switch (selectedKind) {
-          case '道具牌':
-            if (!raw.includes('3') && card.cardType !== CardType.EQUIPMENT && card.cardType !== CardType.ASSIST) return false;
-            break;
-          case '辅助机牌':
-          case '辅助机':
-            if (!raw.includes('4') && card.cardType !== CardType.ASSIST) return false;
-            break;
-          case '装备牌':
-          case '装备':
-            if (!raw.includes('5') && card.cardType !== CardType.EQUIPMENT) return false;
-            break;
-          case '角色牌':
-            if (!raw.includes('6') && card.cardType !== CardType.ROLE) return false;
-            break;
-          case '升变角色牌':
-            if (!raw.includes('7') && !(card.cardType === CardType.ROLE && rules.includes('升变'))) return false;
-            break;
-          case '战术牌':
-            if (!raw.includes('8') && card.cardType !== CardType.TACTICS) return false;
-            break;
-          case '普通战术牌':
-            if (!raw.includes('9') && !(card.cardType === CardType.TACTICS && !card.isInstant)) return false;
-            break;
-          case '瞬时战术牌':
-            if (!raw.includes('10') && !card.isInstant) return false;
-            break;
-          case '普通':
-            if (!raw.includes('11') && (rules.includes('升变') || rules.includes('【协战') || card.isInstant)) return false;
-            break;
-          case '协战':
-            if (!raw.includes('14') && !rules.includes('【协战')) return false;
-            break;
-        }
-      }
-
-      if (selectedAttr !== 'ALL') {
-        const currentAttr = card.attributeName || card.attribute;
-        if (currentAttr !== selectedAttr) return false;
-      }
-
-      if (selectedCost !== 'ALL') {
-        if (card.cost !== Number(selectedCost)) return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
+    const filters = {
+      searchQuery, selectedPackage, selectedRarity, selectedVariant, selectedKind, selectedAttr, selectedCost,
+    };
+    return ALL_CARD_VARIANT_ENTRIES.filter((card) => matchesCollection(card, filters)).sort((a, b) => {
       if (sortBy === 'NUMBER_ASC') {
         const cmp = a.cardNumber.localeCompare(b.cardNumber);
         if (cmp !== 0) return cmp;
@@ -407,7 +319,6 @@ function CardsBrowserContent() {
   );
 
   // State → URL：使用 replaceState 原地更新查询参数，不产生 RSC 网络请求也不干扰浏览器后退栈
-  // 注意第一参数传 null，以便 Next.js App Router 补丁正常同步 useSearchParams
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentWindowQuery = new URLSearchParams(window.location.search).toString();
@@ -417,7 +328,7 @@ function CardsBrowserContent() {
     window.history.replaceState(null, '', nextUrl);
   }, [currentQuery]);
 
-  // 外部导航（如浏览器前进/后退或顶栏重新进入 /cards）→ State
+  // 外部导航 → State
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const spQuery = searchParams.toString();
@@ -434,7 +345,7 @@ function CardsBrowserContent() {
     setState((prev) => (areCardsBrowserStatesEqual(prev, parsed) ? prev : parsed));
   }, [searchParams]);
 
-  // 在目标列表渲染完成后恢复离开前的滚动位置（双层 rAF 确保列表高度已稳定且兼容 StrictMode）
+  // 恢复离开前的滚动位置
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const targetScrollY = pendingScrollYRef.current;
@@ -473,11 +384,12 @@ function CardsBrowserContent() {
   const handlePageChange = (targetPage: number) => {
     const page = Math.max(1, Math.min(targetPage, totalPages));
     setState((prev) => ({ ...prev, currentPage: page }));
-    window.scrollTo({ top: 280, behavior: 'smooth' });
+    document.getElementById('archive-tools')?.scrollIntoView({ block: 'start' });
   };
 
   const handlePageSizeChange = (size: number) => {
-    setState((prev) => ({ ...prev, pageSize: size as CardsPageSize }));
+    updateFilter({ pageSize: size as CardsPageSize });
+    document.getElementById('archive-tools')?.scrollIntoView({ block: 'start' });
   };
 
   const handleCardDetailClick = () => {
@@ -491,491 +403,212 @@ function CardsBrowserContent() {
     );
   };
 
-  const chipClass = (active: boolean) =>
-    `h-7 px-2.5 border text-caption transition-colors duration-fast whitespace-nowrap cursor-pointer ${
-      active
-        ? 'border-crimson-500 bg-crimson-500/20 text-fg font-semibold'
-        : 'border-line bg-ink-900 text-fg-muted hover:border-line-strong hover:text-fg'
-    }`;
+  const pager = (
+    <PaginationBar
+      currentPage={effectivePage}
+      totalPages={totalPages}
+      totalCards={totalCards}
+      pageSize={pageSize}
+      onPageChange={handlePageChange}
+      onPageSizeChange={handlePageSizeChange}
+    />
+  );
+  const activeFilters = [
+    ['selectedPackage', selectedPackage],
+    ['selectedKind', selectedKind],
+    ['selectedAttr', selectedAttr],
+    ['selectedCost', selectedCost],
+    ['selectedRarity', selectedRarity],
+    ['selectedVariant', selectedVariant],
+  ].filter(([, value]) => value !== 'ALL');
 
   return (
-    <AppShell wide className="space-y-6">
-      <SectionHeader
-        variant="card"
-        code="SECTOR 03 // OFFICIAL ARCHIVE"
-        title="全维卡牌图鉴"
-        subtitle={`CARD DATABASE · ${ALL_CARD_VARIANT_ENTRIES.length} ARTWORK VARIANTS`}
-        watermark="ARCHIVE"
-        action={
-          <>
-            <Link href="/decks">
-              <Button variant="secondary" size="md">
-                <Layers className="w-4 h-4" />
-                <span>卡组构筑</span>
-              </Button>
-            </Link>
-            <Link href="/rooms">
-              <Button variant="primary" size="md">
-                <Swords className="w-4 h-4" />
-                <span>进入对战</span>
-              </Button>
-            </Link>
-          </>
-        }
-      />
+    <AppShell wide className="space-y-5">
+      <header className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="font-display text-display-lg md:text-display font-bold tracking-tight">卡牌图鉴</h1>
+          <p className="text-body-sm text-fg-muted mt-1">共 {ALL_CARD_VARIANT_ENTRIES.length} 种卡面，包含原画与异画</p>
+        </div>
+        <nav className="flex gap-2">
+          <Link className="collection-link" href="/decks"><Layers size={16} />我的卡组</Link>
+          <Link className="collection-link" href="/rooms"><Swords size={16} />进入对战</Link>
+        </nav>
+      </header>
 
-      {/* 多维筛选面板 */}
-      <div className="border border-line bg-ink-850 p-4 md:p-5 space-y-4 pgr-enter">
-        <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
-          <div className="flex-1">
+      <div id="archive-tools" className="scroll-mt-24 space-y-3">
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="w-full sm:flex-1 sm:min-w-52">
             <Input
               value={searchQuery}
               onChange={(e) => updateFilter({ searchQuery: e.target.value })}
-              placeholder="搜索卡号 (ST01-001)、角色名 (露西亚/露娜)、规则关键词 (升变/速攻)..."
+              placeholder="搜索卡名、卡号、特征或效果"
               aria-label="搜索卡牌"
-              leftSlot={<Search className="w-4 h-4" />}
-              rightSlot={
-                searchQuery ? (
-                  <button
-                    type="button"
-                    aria-label="清空搜索"
-                    onClick={() => updateFilter({ searchQuery: '' })}
-                    className="text-fg-muted hover:text-fg cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                ) : null
-              }
+              leftSlot={<Search size={16} />}
+              rightSlot={searchQuery && (
+                <button type="button" aria-label="清空搜索" onClick={() => updateFilter({ searchQuery: '' })}>
+                  <X size={16} />
+                </button>
+              )}
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 text-caption">
-            <span className="font-num tabular-nums text-fg-muted">
-              命中 <strong className="text-fg">{filteredCards.length}</strong> /{' '}
-              {ALL_CARD_VARIANT_ENTRIES.length}
-            </span>
-
-            {activeFilterCount > 0 && (
-              <Button variant="danger" size="sm" onClick={resetFilters}>
-                重置筛选 ({activeFilterCount})
-              </Button>
-            )}
-
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setState((prev) => ({ ...prev, filtersOpen: !prev.filtersOpen }))}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{filtersOpen ? '收起筛选' : '展开筛选'}</span>
-            </Button>
-
-            <div className="inline-flex items-center gap-1.5 border border-line bg-ink-900 px-2 h-8">
-              <ArrowUpDown className="w-3.5 h-3.5 text-fg-muted" />
-              <select
-                value={sortBy}
-                aria-label="排序方式"
-                onChange={(e) => updateFilter({ sortBy: e.target.value as CardsSortBy })}
-                className="bg-transparent text-caption text-fg focus:outline-none cursor-pointer"
-              >
-                <option value="NUMBER_ASC" className="bg-ink-900">卡号升序</option>
-                <option value="NUMBER_DESC" className="bg-ink-900">卡号降序</option>
-                <option value="COST_ASC" className="bg-ink-900">费用从低到高</option>
-                <option value="COST_DESC" className="bg-ink-900">费用从高到低</option>
-                <option value="PP_DESC" className="bg-ink-900">基础 PP 最高</option>
-                <option value="DP_DESC" className="bg-ink-900">基础 DP 最高</option>
-              </select>
-            </div>
-
-            <div className="inline-flex border border-line bg-ink-900">
+          <Button
+            variant={filtersOpen ? 'teal' : 'secondary'}
+            aria-expanded={filtersOpen}
+            aria-controls="collection-filters"
+            onClick={() => setState((prev) => ({ ...prev, filtersOpen: !prev.filtersOpen }))}
+          >
+            <SlidersHorizontal size={15} />
+            {filtersOpen ? '收起筛选' : '展开筛选'}
+          </Button>
+          <Select
+            containerClassName="w-32"
+            value={sortBy}
+            aria-label="排序方式"
+            onChange={(e) => updateFilter({ sortBy: e.target.value as CardsSortBy })}
+          >
+            <option value="NUMBER_ASC">卡号升序</option>
+            <option value="NUMBER_DESC">卡号降序</option>
+            <option value="COST_ASC">费用升序</option>
+            <option value="COST_DESC">费用降序</option>
+            <option value="PP_DESC">PP 最高</option>
+            <option value="DP_DESC">DP 最高</option>
+          </Select>
+          <div className="collection-switch">
+            {(['GRID', 'TABLE'] as const).map((mode) => (
               <button
                 type="button"
-                onClick={() => setState((prev) => ({ ...prev, viewMode: 'GRID' }))}
-                aria-label="网格图鉴视图"
-                title="网格图鉴"
-                className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
-                  viewMode === 'GRID'
-                    ? 'bg-crimson-500 text-fg'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
+                key={mode}
+                onClick={() => setState((prev) => ({ ...prev, viewMode: mode }))}
+                aria-label={mode === 'GRID' ? '网格图鉴视图' : '紧凑表格视图'}
+                aria-pressed={viewMode === mode}
               >
-                <LayoutGrid className="w-4 h-4" />
+                {mode === 'GRID' ? <LayoutGrid size={16} /> : <List size={16} />}
               </button>
-              <button
-                type="button"
-                onClick={() => setState((prev) => ({ ...prev, viewMode: 'TABLE' }))}
-                aria-label="紧凑表格视图"
-                title="紧凑表格"
-                className={`h-8 w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
-                  viewMode === 'TABLE'
-                    ? 'bg-crimson-500 text-fg'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
-              >
-                <List className="w-4 h-4" />
-              </button>
-            </div>
+            ))}
           </div>
         </div>
-
-        {filtersOpen && (
-          <div className="space-y-3.5 pt-3 border-t border-line animate-in fade-in duration-fast">
-            <div className="space-y-1.5">
-              <div className="font-display text-hud uppercase text-fg-muted">
-                PACKAGE // 卡包与预组
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {PACKAGE_OPTIONS.map((pkg) => (
-                  <button
-                    key={pkg.id}
-                    type="button"
-                    onClick={() => updateFilter({ selectedPackage: pkg.id })}
-                    className={chipClass(selectedPackage === pkg.id)}
-                  >
-                    {pkg.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 pt-2 border-t border-line">
-              <div className="font-display text-hud uppercase text-fg-muted">
-                CARD KIND // 卡牌种类
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {KIND_OPTIONS.map((k) => (
-                  <button
-                    key={k.id}
-                    type="button"
-                    onClick={() => updateFilter({ selectedKind: k.id })}
-                    className={chipClass(selectedKind === k.id)}
-                  >
-                    {k.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2 border-t border-line">
-              <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  RARITY // 稀有度
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {RARITY_OPTIONS.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => updateFilter({ selectedRarity: r })}
-                      className={`${chipClass(selectedRarity === r)} font-num`}
-                    >
-                      {r === 'ALL' ? '全部' : r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-gold-300" />
-                  <span>VARIANT // 异画形态</span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {VARIANT_OPTIONS.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => updateFilter({ selectedVariant: v })}
-                      className={`${chipClass(selectedVariant === v)} font-num`}
-                    >
-                      {v === 'ALL' ? '全部' : v}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  ATTRIBUTE // 属性
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {ATTR_OPTIONS.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => updateFilter({ selectedAttr: a.id })}
-                      className={chipClass(selectedAttr === a.id)}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-display text-hud uppercase text-fg-muted">
-                  COST // 出场费用
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {COST_OPTIONS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => updateFilter({ selectedCost: c })}
-                      className={`${chipClass(selectedCost === c)} font-num min-w-7 text-center`}
-                    >
-                      {c === 'ALL' ? '全部' : c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+        {activeFilterCount > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <span role="status" className="text-body-sm text-fg-secondary">找到 {totalCards} 张</span>
+            {activeFilters.map(([key, value]) => key && (
+              <button
+                type="button" key={key}
+                className="rounded-full bg-cobalt-soft text-cobalt-ink flex items-center gap-1 py-1.5 px-3 text-label-sm"
+                onClick={() => updateFilter({ [key]: 'ALL' })}
+                aria-label={`移除筛选条件 ${value}`}
+              >
+                {value}{key === 'selectedCost' ? ' 费' : ''}<X size={12} />
+              </button>
+            ))}
+            <Button size="sm" variant="ghost" onClick={resetFilters}>重置筛选 ({activeFilterCount})</Button>
           </div>
         )}
       </div>
 
-      <PaginationBar
-        currentPage={effectivePage}
-        totalPages={totalPages}
-        totalCards={totalCards}
-        pageSize={pageSize}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
-      />
+      <div className="flex flex-col lg:flex-row items-start gap-5">
+        {filtersOpen && (
+          <aside id="collection-filters" aria-label="筛选卡牌" className="archive-rail w-full lg:w-60 shrink-0 p-4 bg-surface border border-hairline-subtle rounded-dialog">
+            <CollectionFilterFields filters={state} onChange={updateFilter} />
+          </aside>
+        )}
 
-      {filteredCards.length === 0 ? (
-        <div className="border border-dashed border-line-strong bg-ink-900/60 py-16 px-6 flex flex-col items-center text-center">
-          <SlidersHorizontal className="w-10 h-10 text-fg-muted mb-3" />
-          <h2 className="text-title-sm font-semibold text-fg">未检索到匹配的卡牌档案</h2>
-          <p className="text-body-sm text-fg-secondary mt-1 max-w-md mb-5">
-            请尝试放宽筛选条件，或在搜索栏中尝试其他关键词（如角色名、卡号、能力词条）。
-          </p>
-          <Button variant="secondary" size="sm" onClick={resetFilters}>
-            清除所有筛选条件
-          </Button>
-        </div>
-      ) : viewMode === 'GRID' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {displayedCards.map((card) => {
-            const isFoil = card.variantStar > 0;
-            const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
-            return (
-              <Link
-                key={card.id}
-                href={buildCardDetailUrl(card.cardNumber, {
-                  variantKey: card.variantKey,
-                  returnQuery: currentQuery,
-                })}
-                onClick={handleCardDetailClick}
-                className="group relative flex flex-col border border-line bg-ink-850 transition-all duration-fast ease-enter hover:-translate-y-1 hover:border-line-strong"
-              >
-                <HudBrackets color="steel" size="sm" interactive />
-
-                <div className="relative aspect-[7/10] w-full bg-ink-950 overflow-hidden rounded-t-card">
-                  <img
-                    src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
-                    alt={card.name}
-                    className="w-full h-full object-cover transition-transform duration-base ease-enter group-hover:scale-105"
-                    loading="lazy"
-                    onError={(e) => {
-                      handleThumbnailError(
-                        e,
-                        card.imageUrl || `/cards/${card.cardNumber}.png`,
-                      );
-                    }}
-                  />
-
-                  <span className="absolute top-2 left-2 h-6 min-w-6 px-1 bg-ink-950/90 border border-line-strong inline-flex items-center justify-center font-num tabular-nums text-caption font-bold text-gold-300">
-                    {card.cost}
-                  </span>
-
-                  <span
-                    className={`absolute top-2 right-2 px-1.5 h-5 inline-flex items-center gap-1 bg-ink-950/90 border font-num text-hud ${
-                      isFoil
-                        ? 'border-gold-300/70 text-gold-300 font-semibold'
-                        : 'border-line text-fg-secondary'
-                    }`}
-                  >
-                    {isFoil && <Sparkles className="w-2.5 h-2.5" />}
-                    <span>{card.variantBadge || card.variantRarity || card.rarity || '原画'}</span>
-                  </span>
-
-                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-hud">
-                      <span className="font-num text-fg-muted">{card.cardNumber}</span>
-                      <div className="flex items-center gap-1">
-                        {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && (
-                          <span
-                            className="px-1 bg-gold-300/15 border border-gold-300/50 text-gold-300 font-semibold"
-                            title="该卡效果当前为关键字近似实现（未迁移卡牌将逐步补齐精确实现）"
-                          >
-                            近似
-                          </span>
-                        )}
-                        <span className={`px-1 border ${attrInfo.tagColor}`}>
-                          {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-caption font-semibold text-fg truncate">
-                      {card.name}
-                    </div>
-                    {card.cardType === CardType.ROLE && (
-                      <div className="flex items-center justify-between pt-0.5 border-t border-line font-num tabular-nums text-hud">
-                        <span className="text-fg">{card.basePP ?? 0} PP</span>
-                        <span className="text-crimson-400">{card.baseDP ?? 0} DP</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="px-2.5 py-2 flex items-center justify-between border-t border-line bg-ink-900 text-hud">
-                  <span className="text-fg-muted truncate">
-                    {formatCardType(card.cardType, card.isInstant)}
-                  </span>
-                  <span className="text-fg-secondary group-hover:text-fg inline-flex items-center gap-0.5 shrink-0">
-                    详情 <ChevronRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="w-full overflow-x-auto border border-line bg-ink-850">
-          <table className="w-full text-left text-body-sm border-collapse">
-            <thead>
-              <tr className="border-b border-line bg-ink-900 text-fg-muted text-caption">
-                <th className="py-3 px-3">卡图</th>
-                <th className="py-3 px-3">卡号</th>
-                <th className="py-3 px-3">形态</th>
-                <th className="py-3 px-3">名称</th>
-                <th className="py-3 px-3">类型</th>
-                <th className="py-3 px-3">属性</th>
-                <th className="py-3 px-3 text-center">费用</th>
-                <th className="py-3 px-3 text-right">PP / DP</th>
-                <th className="py-3 px-3">效果简述</th>
-                <th className="py-3 px-3 text-center">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {displayedCards.map((card, idx) => {
-                const attrInfo = getAttributeDisplay(card.attribute, card.attributeName);
-                const detailHref = buildCardDetailUrl(card.cardNumber, {
-                  variantKey: card.variantKey,
-                  returnQuery: currentQuery,
-                });
-                return (
-                  <tr
-                    key={card.id}
-                    className={`transition-colors duration-fast hover:bg-ink-700 ${
-                      idx % 2 === 1 ? 'bg-ink-800/60' : 'bg-ink-850'
-                    }`}
-                  >
-                    <td className="py-2 px-3">
-                      <div className="w-9 h-12 rounded-card overflow-hidden border border-line bg-ink-950">
-                        <img
-                          src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
-                          alt={card.name}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                          onError={(e) => {
-                            handleThumbnailError(
-                              e,
-                              card.imageUrl || `/cards/${card.cardNumber}.png`,
-                            );
-                          }}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 font-num text-caption text-crimson-400 font-semibold whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span>{card.cardNumber}</span>
-                        {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && (
-                          <span
-                            className="px-1 py-px text-hud font-sans bg-gold-300/15 border border-gold-300/50 text-gold-300"
-                            title="该卡效果当前为关键字近似实现"
-                          >
-                            近似
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
-                      <Badge variant={card.variantStar > 0 ? 'gold' : 'neutral'} className="font-num">
-                        {card.variantBadge || card.variantName}
-                      </Badge>
-                    </td>
-                    <td className="py-2 px-3 font-medium text-fg whitespace-nowrap">
+        <section aria-label="卡牌列表" className="w-full min-w-0 space-y-5">
+          {totalCards === 0 ? (
+            <div className="text-center rounded-dialog bg-surface py-16 px-6">
+              <Search className="mx-auto text-cobalt-ink mb-3" />
+              <h2 className="font-semibold text-title-sm">没有符合条件的卡牌</h2>
+              <p className="text-body-sm text-fg-secondary mb-4 mt-1">试试缩短关键词或移除部分筛选条件。</p>
+              <Button variant="secondary" onClick={resetFilters}>查看全部卡牌</Button>
+            </div>
+          ) : (
+            <>
+              {pager}
+              {viewMode === 'GRID' ? (
+                <div className="archive-gallery">
+                  {displayedCards.map((card) => {
+                    const attr = getAttributeDisplay(card.attribute, card.attributeName);
+                    return (
                       <Link
-                        href={detailHref}
+                        key={card.id}
+                        href={buildCardDetailUrl(card.cardNumber, { variantKey: card.variantKey, returnQuery: currentQuery })}
                         onClick={handleCardDetailClick}
-                        className="hover:text-teal-400 transition-colors"
+                        className="archive-print group"
+                        title={`${card.name} · ${card.variantName} · ${card.cardNumber}`}
                       >
-                        {card.name}
+                        <img
+                          className="w-full aspect-card rounded-md bg-sunken shadow-card-physical object-contain"
+                          src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
+                          onError={(e) => handleThumbnailError(e, card.imageUrl || `/cards/${card.cardNumber}.png`)}
+                          loading="lazy" alt={card.name}
+                        />
+                        <div className="flex justify-between items-center mt-3 gap-1 text-caption font-mono">
+                          <span className="text-fg-muted truncate">{card.cardNumber}</span>
+                          <span className="text-amber-ink flex items-center gap-1">
+                            {card.variantStar > 0 && <Sparkles size={12} />}
+                            {card.variantRarity || card.rarity}{card.variantStar > 0 ? '★'.repeat(card.variantStar) : ''}
+                          </span>
+                        </div>
+                        <h2 className="font-semibold text-body truncate group-hover:text-cobalt-ink mt-1">{card.name}</h2>
+                        <div className="mt-1 text-caption flex items-center gap-1.5 text-fg-secondary">
+                          <strong className="text-cobalt-ink shrink-0">{card.cost}费</strong>
+                          <span className="truncate">{attr.name} · {formatCardType(card.cardType, card.isInstant)}</span>
+                          {card.cardType === CardType.ROLE && (
+                            <span className="ml-auto font-mono shrink-0" title="基础 PP / DP">{card.basePP ?? 0}/{card.baseDP ?? 0}</span>
+                          )}
+                        </div>
+                        {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && <span className="text-caption text-amber-ink">近似效果</span>}
                       </Link>
-                    </td>
-                    <td className="py-2 px-3 whitespace-nowrap text-caption text-fg-secondary">
-                      {formatCardType(card.cardType, card.isInstant)}
-                    </td>
-                    <td className="py-2 px-3 whitespace-nowrap">
-                      <span className={`px-1.5 py-0.5 border text-caption ${attrInfo.tagColor}`}>
-                        {card.attributeName || (card.attribute === ElementAttribute.VOID ? '空' : card.attribute)}
-                      </span>
-                    </td>
-                    <td className="py-2 px-3 text-center font-num tabular-nums text-gold-300 font-semibold">
-                      {card.cost}
-                    </td>
-                    <td className="py-2 px-3 text-right font-num tabular-nums whitespace-nowrap text-caption">
-                      {card.cardType === CardType.ROLE ? (
-                        <span>
-                          <strong className="text-fg">{card.basePP ?? 0}</strong>
-                          <span className="text-fg-disabled mx-1">/</span>
-                          <strong className="text-crimson-400">{card.baseDP ?? 0}</strong>
-                        </span>
-                      ) : (
-                        <span className="text-fg-disabled">—</span>
-                      )}
-                    </td>
-                    <td
-                      className="py-2 px-3 text-caption text-fg-secondary max-w-xs truncate"
-                      title={card.rulesText}
-                    >
-                      {card.rulesText}
-                    </td>
-                    <td className="py-2 px-3 text-center whitespace-nowrap">
-                      <Link href={detailHref} onClick={handleCardDetailClick}>
-                        <Button variant="ghost" size="sm">
-                          <span>详情</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </Button>
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <PaginationBar
-        currentPage={effectivePage}
-        totalPages={totalPages}
-        totalCards={totalCards}
-        pageSize={pageSize}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
-      />
-
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-dialog bg-surface border border-hairline-subtle">
+                  <table className="archive-table text-left w-full text-body-sm">
+                    <thead className="text-label-sm text-fg-muted bg-surface-2">
+                      <tr><th>卡牌</th><th>种类 / 属性</th><th>费用</th><th>PP / DP</th><th>卡牌效果</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline-subtle">
+                      {displayedCards.map((card) => (
+                        <tr key={card.id} className="hover:bg-cobalt-soft/40">
+                          <td>
+                            <Link
+                              className="flex items-center gap-3 hover:text-cobalt-ink"
+                              href={buildCardDetailUrl(card.cardNumber, { variantKey: card.variantKey, returnQuery: currentQuery })}
+                              onClick={handleCardDetailClick}
+                            >
+                              <img
+                                className="w-12 aspect-card rounded-sm bg-sunken object-cover" alt="" loading="lazy"
+                                src={getCardThumbnailUrl(card.imageUrl, card.cardNumber)}
+                                onError={(e) => handleThumbnailError(e, card.imageUrl || `/cards/${card.cardNumber}.png`)}
+                              />
+                              <span>
+                                <strong>{card.name}</strong>
+                                <span className="block text-caption text-fg-muted mt-1">{card.cardNumber} · {card.variantBadge || card.variantName}</span>
+                                {isCardApproximatelyImplemented(card.cardNumber, card.rulesText) && <span className="text-caption text-amber-ink">近似效果</span>}
+                              </span>
+                            </Link>
+                          </td>
+                          <td>{formatCardType(card.cardType, card.isInstant)} · {getAttributeDisplay(card.attribute, card.attributeName).name}</td>
+                          <td className="text-cobalt-ink font-bold">{card.cost}</td>
+                          <td className="font-mono">{card.cardType === CardType.ROLE ? `${card.basePP ?? 0} / ${card.baseDP ?? 0}` : '—'}</td>
+                          <td className="text-fg-secondary"><p className="line-clamp-2" title={card.rulesText}>{card.rulesText || '—'}</p></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {totalPages > 1 && pager}
+            </>
+          )}
+        </section>
+      </div>
       <button
-        type="button"
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        aria-label="回到页面顶部"
-        title="回到顶部"
-        className="fixed bottom-6 right-6 z-overlay h-10 w-10 bg-ink-900 border border-line-strong clip-corner-sm text-fg-secondary hover:text-fg hover:border-crimson-500 transition-colors inline-flex items-center justify-center shadow-overlay cursor-pointer"
+        type="button" aria-label="回到页面顶部"
+        onClick={() => window.scrollTo({ top: 0 })}
+        className="orbit-back-top fixed right-5 z-overlay h-10 w-10 rounded-full bg-surface border border-hairline-primary text-fg-secondary hover:text-cobalt-ink inline-flex items-center justify-center shadow-float"
       >
-        <ArrowUp className="w-4 h-4" />
+        <ArrowUp size={18} />
       </button>
     </AppShell>
   );
@@ -984,8 +617,8 @@ function CardsBrowserContent() {
 function CardsBrowserFallback() {
   return (
     <AppShell wide className="space-y-6">
-      <div className="border border-line bg-ink-850 p-6 text-body-sm text-fg-muted">
-        正在检索卡牌图鉴数据库...
+      <div className="rounded-panel border border-hairline-primary bg-surface p-6 text-body-sm text-fg-muted shadow-ceramic">
+        正在加载卡牌图鉴…
       </div>
     </AppShell>
   );
