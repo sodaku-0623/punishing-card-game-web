@@ -9,6 +9,8 @@ import { AuthProvider } from '@/lib/auth-context';
 import { ThemeProvider } from '@/lib/theme-context';
 
 export const metadata: Metadata = {
+  // 预览域名与卡图域名不同，跨站资源请求不携带预览地址。
+  referrer: 'same-origin',
   title: '战双帕弥什 卡牌对战 | 星轨竞技场',
   description: '《战双帕弥什 卡牌对战》玩家社区平台，支持双人在线对战、卡组构筑和逐步复盘',
 };
