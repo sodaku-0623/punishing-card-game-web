@@ -23,13 +23,13 @@ export interface CostPaymentModalProps {
 }
 
 const ATTRIBUTE_BADGE: Record<ElementAttribute, { label: string; cls: string }> = {
-  [ElementAttribute.FIRE]: { label: '火', cls: 'border-crimson-500/50 bg-crimson-500/15 text-crimson-400' },
-  [ElementAttribute.ICE]: { label: '冰', cls: 'border-teal-400/50 bg-teal-400/15 text-teal-400' },
-  [ElementAttribute.LIGHTNING]: { label: '雷', cls: 'border-gold-300/50 bg-gold-300/15 text-gold-300' },
-  [ElementAttribute.DARK]: { label: '暗', cls: 'border-steel-500/60 bg-steel-700/25 text-steel-300' },
-  [ElementAttribute.PHYSICAL]: { label: '物理', cls: 'border-line-strong bg-ink-800 text-fg-secondary' },
-  [ElementAttribute.VOID]: { label: '空', cls: 'border-teal-400/50 bg-teal-400/10 text-teal-400' },
-  [ElementAttribute.NONE]: { label: '无', cls: 'border-line bg-ink-900 text-fg-muted' },
+  [ElementAttribute.FIRE]: { label: '火', cls: 'border-orbTint-red-border bg-orbTint-red-soft text-orbTint-red-ink' },
+  [ElementAttribute.ICE]: { label: '冰', cls: 'border-cobalt-border bg-cobalt-soft text-cobalt-ink' },
+  [ElementAttribute.LIGHTNING]: { label: '雷', cls: 'border-amber-border bg-amber-soft text-amber-ink' },
+  [ElementAttribute.DARK]: { label: '暗', cls: 'border-vermilion-border bg-vermilion-soft text-vermilion-ink' },
+  [ElementAttribute.PHYSICAL]: { label: '物理', cls: 'border-hairline-strong bg-surface-2 text-fg-secondary' },
+  [ElementAttribute.VOID]: { label: '空', cls: 'border-airborne/45 bg-airborne/10 text-airborne' },
+  [ElementAttribute.NONE]: { label: '无', cls: 'border-hairline-primary bg-sunken text-fg-muted' },
 };
 
 /**
@@ -149,25 +149,49 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
     setSelectedIds(picked);
   };
 
+  const handleQuickFillOpenFirst = () => {
+    const picked: string[] = [];
+    if (mustPayHiddenFirst) {
+      for (const c of hiddenCards) {
+        if (picked.length >= validation.minHiddenRequired) break;
+        picked.push(c.instanceId);
+      }
+    }
+    for (const c of readyOpenCards) {
+      if (picked.length >= requiredCost) break;
+      picked.push(c.instanceId);
+    }
+    for (const c of hiddenCards) {
+      if (picked.length >= requiredCost) break;
+      if (!picked.includes(c.instanceId)) picked.push(c.instanceId);
+    }
+    setSelectedIds(picked);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+  };
+
   return (
     <Dialog
       open={isOpen}
       onClose={onClose}
       title="手选费用支付"
-      subtitle={`COST PAYMENT · 需支付 ${requiredCost} 费`}
-      size="lg"
+      subtitle={`明费横置，暗费送入墓地 · 共需 ${requiredCost} 费`}
+      size="xl"
       blurBackdrop
+      allowPeekBoard
       footer={
         <div className="w-full flex items-center justify-between gap-2 flex-wrap">
-          <div className="text-caption font-num tabular-nums text-fg-secondary flex items-center gap-2">
+          <div role="status" className="text-caption font-num tabular-nums text-fg-secondary flex items-center gap-2">
             <span>
-              已选 <strong className="text-teal-400">{selectedIds.length}</strong> / {requiredCost} 张
+              已选 <strong className="text-cobalt-ink">{selectedIds.length}</strong> / {requiredCost} 张
             </span>
             <span className="text-fg-muted">
               (明费 {validation.selectedOpenCount} · 暗费 {validation.selectedHiddenCount})
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap ml-auto">
             <Button variant="ghost" size="sm" onClick={onClose}>
               取消
             </Button>
@@ -176,7 +200,7 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
               <span>由系统自动支付</span>
             </Button>
             <Button
-              variant="primary"
+              variant="cobalt"
               size="sm"
               disabled={!validation.valid}
               onClick={() => {
@@ -191,21 +215,60 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
         </div>
       }
     >
-      <div className="flex flex-col gap-3 select-none">
+      <div className="flex flex-col gap-4 select-none">
         {/* 行动与费用摘要 */}
-        <div className="px-3 py-2.5 border border-line bg-ink-950 flex items-center justify-between gap-3 flex-wrap">
+        <div className="px-3 py-2.5 rounded-panel border border-cobalt-border bg-cobalt-soft flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
-            <Coins className="w-4 h-4 text-gold-300 shrink-0" />
+            <Coins className="w-4 h-4 text-cobalt-ink shrink-0" />
             <span className="text-body-sm font-semibold text-fg truncate">{actionSummary}</span>
           </div>
-          <span className="px-2 py-0.5 border border-gold-300/60 bg-gold-300/15 text-gold-300 text-caption font-num tabular-nums font-semibold shrink-0">
-            需要支付 {requiredCost} 费
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            <Button variant="ghost" size="sm" onClick={handleAutoSelectHiddenFirst}>
+              优先暗费
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleQuickFillOpenFirst}>
+              优先明费
+            </Button>
+            {selectedIds.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={handleClearSelection}>
+                清空
+              </Button>
+            )}
+
+          </div>
+        </div>
+
+        {/* 直接呈现实际提交的费用顺序，可单独撤回任一项。 */}
+        <div className="flex gap-2 items-center overflow-x-auto pb-1 text-caption">
+          <span className="shrink-0 text-fg-secondary">支付顺序</span>
+          {orderedIdsForSubmit.map((id, index) => {
+            const card = costCards.find((c) => c.instanceId === id);
+            const name = card?.isFaceUp
+              ? findCardByNumberOrId(card.cardNumber || card.cardId)?.name || card.cardNumber
+              : `暗费 #${hiddenCards.findIndex((c) => c.instanceId === id) + 1}`;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={`移除第 ${index + 1} 项 ${name}`}
+                onClick={() => toggleCard(id)}
+                className="shrink-0 flex gap-1 items-center px-2 py-1 rounded-full text-cobalt-ink bg-cobalt-soft hover:bg-sunken"
+              >
+                <b className="font-num">{index + 1}</b>
+                {name}<span aria-hidden="true">×</span>
+              </button>
+            );
+          })}
+          {requiredCost > orderedIdsForSubmit.length && (
+            <span className="shrink-0 py-1 px-2 rounded-full text-fg-muted border border-dashed border-hairline-strong">
+              还需 {requiredCost - orderedIdsForSubmit.length} 张
+            </span>
+          )}
         </div>
 
         {/* 可选减费说明 */}
         {hasOptionalDiscount && (
-          <div className="px-3 py-2 border border-teal-400/40 bg-teal-400/10 text-teal-400 text-caption space-y-1">
+          <div className="px-3 py-2 rounded-panel border border-cobalt-border bg-cobalt-soft text-cobalt-ink text-caption space-y-1">
             {optionalDiscountLabel && <div className="font-medium">{optionalDiscountLabel}</div>}
             <div>
               {mustPayHiddenFirst
@@ -219,7 +282,7 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
         {mustPayHiddenFirst && (
           <div
             role="alert"
-            className="px-3 py-2 border border-crimson-500/80 bg-crimson-500/15 text-crimson-400 text-caption flex items-center justify-between gap-2 flex-wrap"
+            className="px-3 py-2 rounded-panel border border-vermilion-border bg-vermilion-soft text-vermilion-ink text-caption flex items-center justify-between gap-2 flex-wrap"
           >
             <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -238,29 +301,29 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
 
         {/* 校验状态提示 */}
         {!validation.valid && validation.reason && (
-          <div className="px-3 py-1.5 border border-gold-300/50 bg-gold-300/10 text-gold-300 text-caption">
+          <div className="px-3 py-1.5 rounded-panel border border-amber-border bg-amber-soft text-amber-ink text-caption">
             {validation.reason}
           </div>
         )}
 
         {/* 可用竖直明费区 */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-hud text-fg-secondary">
-            <span>可用竖直明费（点击横置支付 · 共 {readyOpenCards.length} 张）</span>
+          <div className="flex flex-wrap gap-2 items-center justify-between text-caption text-fg-secondary">
+            <span>可用明费 · {readyOpenCards.length} 张</span>
             {mustPayHiddenFirst ? (
-              <span className="text-crimson-400 font-medium">受 BP03-080 约束，将优先消耗所选暗费</span>
+              <span className="text-vermilion-ink font-medium">受 BP03-080 约束，将优先消耗所选暗费</span>
             ) : hasOptionalDiscount ? (
               <span className="text-fg-muted">按所选顺序截取减费张数，保留暗费优先权时请先选明费</span>
             ) : (
-              <span className="text-fg-muted">点击明费或下方暗费选择支付对象</span>
+              <span className="text-fg-muted">点选或撤回卡牌，确认后支付</span>
             )}
           </div>
           {readyOpenCards.length === 0 ? (
-            <div className="py-4 text-center text-caption text-fg-muted border border-line bg-ink-950/60">
+            <div className="py-4 rounded-panel text-center text-caption text-fg-muted border border-hairline-subtle bg-sunken">
               当前没有竖直可用的明费卡牌
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-48 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
               {readyOpenCards.map((card) => {
                 const def = findCardByNumberOrId(card.cardNumber || card.cardId);
                 const attrMeta = def ? ATTRIBUTE_BADGE[def.attribute] : ATTRIBUTE_BADGE[ElementAttribute.NONE];
@@ -274,13 +337,13 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                     aria-pressed={isSelected}
                     disabled={disableSelect}
                     onClick={() => toggleCard(card.instanceId)}
-                    className={`flex items-center gap-2 p-2 border text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`flex items-center gap-2 p-2 rounded-panel border text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       isSelected
-                        ? 'border-teal-400 bg-teal-400/15 text-fg'
-                        : 'border-line bg-ink-950 text-fg-secondary hover:border-teal-400/60 hover:bg-ink-850'
+                        ? 'border-cobalt bg-cobalt-soft text-fg shadow-ceramic'
+                        : 'border-hairline-primary bg-surface-2 text-fg-secondary hover:border-cobalt-border hover:bg-surface'
                     }`}
                   >
-                    <div className="relative w-9 aspect-[63/88] rounded-card overflow-hidden border border-line bg-ink-900 shrink-0">
+                    <div className="relative w-9 aspect-card rounded-card overflow-hidden border border-hairline-primary bg-sunken shrink-0">
                       {def?.imageUrl ? (
                         <img
                           src={getCardThumbnailUrl(def.imageUrl, def.cardNumber)}
@@ -299,9 +362,9 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                         {def?.name || card.cardNumber}
                       </span>
                       <div className="flex items-center gap-1 flex-wrap text-hud">
-                        <span className={`px-1 py-px border ${attrMeta.cls}`}>{attrMeta.label}</span>
+                        <span className={`px-1 py-px rounded-xs border ${attrMeta.cls}`}>{attrMeta.label}</span>
                         {isSelected ? (
-                          <span className="px-1 py-px bg-teal-400 text-ink-950 font-bold">已选</span>
+                          <span className="px-1.5 py-px rounded-xs bg-cobalt text-fg-on-accent font-bold">已选</span>
                         ) : (
                           <span className="text-fg-muted font-num">{card.cardNumber}</span>
                         )}
@@ -318,16 +381,16 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-hud text-fg-secondary">
             <span className="flex items-center gap-1">
-              <Moon className="w-3.5 h-3.5 text-steel-300" />
-              <span>暗费（背面表示 · 支付后送入墓地 · 共 {hiddenCards.length} 张）</span>
+              <Moon className="w-3.5 h-3.5 text-airborne" />
+              <span>暗费 · {hiddenCards.length} 张</span>
             </span>
           </div>
           {hiddenCards.length === 0 ? (
-            <div className="py-4 text-center text-caption text-fg-muted border border-line bg-ink-950/60">
+            <div className="py-4 rounded-panel text-center text-caption text-fg-muted border border-hairline-subtle bg-sunken">
               当前没有暗费卡牌
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-40 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
               {hiddenCards.map((card, idx) => {
                 const def = findCardByNumberOrId(card.cardNumber || card.cardId);
                 const isSelected = selectedIds.includes(card.instanceId);
@@ -340,14 +403,14 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                     aria-pressed={isSelected}
                     disabled={disableSelect}
                     onClick={() => toggleCard(card.instanceId)}
-                    className={`flex items-center gap-2 p-2 border text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`flex items-center gap-2 p-2 rounded-panel border text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       isSelected
-                        ? 'border-gold-300 bg-gold-300/15 text-fg'
-                        : 'border-steel-500/60 bg-ink-950 text-steel-300 hover:border-gold-300/60 hover:bg-ink-850'
+                        ? 'border-cobalt bg-cobalt-soft text-fg shadow-ceramic'
+                        : 'border-hairline-primary bg-surface-2 text-fg-secondary hover:border-cobalt-border hover:bg-surface'
                     }`}
                   >
-                    <div className="w-9 aspect-[63/88] rounded-card border border-steel-500/60 bg-steel-700/25 flex flex-col items-center justify-center shrink-0">
-                      <Moon className="w-3.5 h-3.5 text-steel-300" />
+                    <div className="orbit-card-back relative w-9 aspect-card rounded-card border border-airborne/50 flex flex-col items-center justify-center shrink-0">
+                      <Moon className="w-3.5 h-3.5 text-airborne" />
                       <span className="text-hud font-num">#{idx + 1}</span>
                     </div>
                     <div className="flex-1 min-w-0 flex flex-col gap-1">
@@ -355,11 +418,11 @@ export const CostPaymentModal: React.FC<CostPaymentModalProps> = ({
                         {def?.name || card.cardNumber || `暗费 #${idx + 1}`}
                       </span>
                       <div className="flex items-center gap-1 text-hud">
-                        <span className="px-1 py-px border border-steel-500/50 bg-steel-700/20 text-steel-300">
+                        <span className="px-1 py-px rounded-xs border border-airborne/45 bg-airborne/10 text-airborne">
                           暗费
                         </span>
                         {isSelected && (
-                          <span className="px-1 py-px bg-gold-300 text-ink-950 font-bold">已选</span>
+                          <span className="px-1.5 py-px rounded-xs bg-cobalt text-fg-on-accent font-bold">已选</span>
                         )}
                       </div>
                     </div>

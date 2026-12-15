@@ -1,0 +1,29 @@
+/* 阅读页的轨迹不依赖卡图，在两种主题下使用同一组语义色。 */
+.guide-orbit {
+  background-image: radial-gradient(ellipse at 100% 10%, rgb(var(--accent-emerald) / .14), transparent 60%);
+}
+
+.guide-orbit::before,
+.guide-orbit::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  width: 45%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(var(--accent-cobalt) / .14);
+  border-radius: 50%;
+  top: 50%;
+  right: -15%;
+  transform: translateY(-50%) scaleY(.5) rotate(-24deg);
+}
+
+.guide-orbit::after {
+  right: -8%;
+  transform: translateY(-50%) rotate(-35deg) scaleY(.5);
+}
+
+.guide-large-image {
+  max-height: 68vh;
+  max-height: 68dvh;
+}

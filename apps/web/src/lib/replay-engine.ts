@@ -77,6 +77,7 @@ export interface ReplaySideSnapshot {
   costCards: CardInstance[];
   orbCards: CardInstance[];
   graveyardCards: CardInstance[];
+  processingCards: CardInstance[];
 }
 
 export interface ReplayBoardPerspective {
@@ -331,6 +332,9 @@ export function projectReplayBoardPerspective(
     const graveyardCards = allCards.filter(
       (c) => c.controllerPlayerId === pid && c.zone === 'GRAVEYARD'
     );
+    const processingCards = allCards.filter(
+      (c) => c.controllerPlayerId === pid && c.zone === 'PROCESSING'
+    );
 
     const resolvedMyHandCards = publicState.myHandCards ?? [];
     const handCards =
@@ -363,6 +367,7 @@ export function projectReplayBoardPerspective(
       costCards,
       orbCards,
       graveyardCards,
+      processingCards,
     };
   };
 

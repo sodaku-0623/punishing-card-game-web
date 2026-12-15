@@ -40,23 +40,24 @@ export function GraveyardModal({
       open={isOpen}
       onClose={onClose}
       title={title}
-      subtitle={`GRAVEYARD · ${cards.length} 张`}
-      size="lg"
+      subtitle={`墓地 · ${cards.length} 张`}
+      size="xl"
       blurBackdrop
+      allowPeekBoard
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           关闭检视
         </Button>
       }
     >
-      <div className="max-h-[60vh] overflow-y-auto pr-1 select-none">
+      <div className="select-none">
         {cards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-fg-muted text-caption">
-            <Archive className="w-10 h-10 stroke-[1.5] mb-2 text-fg-disabled" />
+            <Archive className="w-10 h-10 stroke-1 mb-2 text-fg-disabled" />
             <span>当前墓地为空</span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {cards.map((c, idx) => {
               const def = findCardByNumberOrId(c.cardNumber || c.cardId);
               const abilityOpts = isFriendly ? abilityOptionsByCardId?.[c.instanceId] ?? [] : [];
@@ -65,14 +66,18 @@ export function GraveyardModal({
               return (
                 <div
                   key={`${c.instanceId}-${idx}`}
-                  onClick={() => onSelectCard?.(c)}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     onLongPress?.(c);
                   }}
-                  className="relative group border border-line bg-ink-950 p-2 flex flex-col items-center hover:border-teal-400/70 transition-colors duration-fast cursor-pointer"
+                  className="relative group rounded-panel border border-hairline-primary bg-surface-2 p-2 flex flex-col items-center hover:border-cobalt-border hover:bg-surface shadow-ceramic transition-colors duration-fast cursor-pointer"
                 >
-                  <div className="relative w-full aspect-[63/88] rounded-card overflow-hidden bg-ink-900 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCard?.(c)}
+                    aria-label={`查看 ${def?.name || c.cardNumber} 的详情`}
+                    className="relative w-full aspect-card rounded-card overflow-hidden bg-sunken"
+                  >
                     {def?.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -87,19 +92,17 @@ export function GraveyardModal({
                         {c.cardNumber}
                       </div>
                     )}
-                    <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-ink-950/90 border border-line text-hud font-sans text-teal-400">
-                      {formatCardType(def?.cardType, def?.isInstant)}
-                    </div>
-                  </div>
+                  </button>
 
-                  <div className="text-center w-full">
+                  <button type="button" className="text-center w-full mt-1" onClick={() => onSelectCard?.(c)}>
+                    <div className="text-hud text-cobalt-ink">{formatCardType(def?.cardType, def?.isInstant)}</div>
                     <div className="text-caption font-semibold text-fg truncate">
                       {def?.name || c.cardNumber}
                     </div>
                     <div className="text-hud text-fg-muted font-num">
                       {c.cardNumber}
                     </div>
-                  </div>
+                  </button>
 
                   {isFriendly && (abilityOpts.length > 0 || nonHandAction) && (
                     <div className="w-full flex flex-col gap-1 mt-1.5">
@@ -114,7 +117,7 @@ export function GraveyardModal({
                             onActivateAbility?.(c, opt.abilityIndex);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full px-2 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Zap className="w-3 h-3 fill-current shrink-0" />
                           <span>发动【起】</span>
@@ -128,7 +131,7 @@ export function GraveyardModal({
                             e.stopPropagation();
                             onNonHandPlay(c, nonHandAction);
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                         >
                           <Play className="w-3 h-3 shrink-0" />
                           <span>{nonHandAction.label}</span>

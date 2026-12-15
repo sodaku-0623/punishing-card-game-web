@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Layers } from 'lucide-react';
+import '@/styles/game-cards.css';
+import { Layers, Orbit } from 'lucide-react';
 
 interface DeckZoneViewProps {
   cardCount: number;
@@ -14,29 +15,45 @@ export const DeckZoneView: React.FC<DeckZoneViewProps> = React.memo(({
   label = '牌库',
   isMyDeck = true,
 }) => {
+  const isLowDeck = cardCount > 0 && cardCount <= 5;
   return (
-    <div className="flex flex-col items-center justify-center p-2 border border-line bg-ink-900/85 w-24 sm:w-28 shrink-0 select-none">
-      <div className="text-hud text-fg-muted mb-1.5 flex items-center gap-1">
-        <Layers className="w-3 h-3" />
-        <span>{label}</span>
+    <div className="relative flex flex-col items-center justify-center p-1 rounded-panel border border-hairline-primary bg-surface/95 shadow-ceramic w-full select-none">
+      <div className="text-hud text-fg-muted mb-0.5 flex items-center justify-between w-full px-0.5">
+        <span className="flex items-center gap-1 truncate">
+          <Layers className="w-3 h-3 shrink-0" />
+          <span className="truncate">{label}</span>
+        </span>
+        {isLowDeck && (
+          <span className="px-1 rounded-xs bg-amber-soft border border-amber-border text-amber-ink font-num font-semibold">
+            将尽
+          </span>
+        )}
       </div>
 
-      <div
-        className={`relative w-16 sm:w-20 aspect-[63/88] rounded-card overflow-hidden border bg-ink-950 flex flex-col items-center justify-center p-1.5 ${
-          isMyDeck ? 'border-teal-400/40' : 'border-crimson-500/40'
-        }`}
-      >
-        <div className="w-full h-full border border-crimson-500/30 flex flex-col items-center justify-center p-1 bg-crimson-700/10">
-          <div className="h-6 w-6 border border-crimson-500/60 flex items-center justify-center font-display text-hud text-crimson-400 font-bold mb-1">
-            PR
+      <div className="relative w-12 xl:w-14">
+        {cardCount > 2 && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 translate-x-1 translate-y-1 rounded-card border border-hairline-primary bg-sunken"
+          />
+        )}
+        <div
+          className={`orbit-card-back relative w-full aspect-card rounded-card overflow-hidden border shadow-card-physical flex flex-col items-center justify-center p-1 ${
+            isLowDeck
+              ? 'border-amber-border'
+              : isMyDeck
+                ? 'border-cobalt-border'
+                : 'border-vermilion-border'
+          }`}
+        >
+          <Orbit className="w-5 h-5 mb-4" />
+          <div
+            className={`absolute bottom-1 inset-x-1 py-0.5 rounded-xs bg-elevated/95 text-caption text-center font-num tabular-nums font-bold border shadow-ceramic ${
+              isLowDeck ? 'text-amber-ink border-amber-border' : 'text-fg border-hairline-primary'
+            }`}
+          >
+            {cardCount}
           </div>
-          <span className="font-display text-hud text-fg-muted text-center leading-none">
-            DECK
-          </span>
-        </div>
-
-        <div className="absolute bottom-1 inset-x-1 py-0.5 bg-ink-950/90 text-caption text-center font-num tabular-nums font-bold text-fg border border-line">
-          {cardCount}
         </div>
       </div>
     </div>

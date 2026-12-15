@@ -63,23 +63,24 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
       open={isOpen && Boolean(hostCard)}
       onClose={onClose}
       title={`${hostDef?.name || hostCard?.cardNumber || '角色'} · 下方卡牌`}
-      subtitle={`UNDERNEATH · ${underneathCards.length} 张`}
-      size="lg"
+      subtitle={`附属卡牌 · ${underneathCards.length} 张`}
+      size="xl"
       blurBackdrop
+      allowPeekBoard
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
           关闭检视
         </Button>
       }
     >
-      <div className="max-h-[60vh] overflow-y-auto pr-1 select-none">
+      <div className="select-none">
         {underneathCards.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-fg-muted text-caption">
-            <Layers className="w-10 h-10 stroke-[1.5] mb-2 text-fg-disabled" />
+            <Layers className="w-10 h-10 stroke-1 mb-2 text-fg-disabled" />
             <span>该卡牌下方暂无卡牌</span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {underneathCards.map((uCard, idx) => {
               const def = findCardByNumberOrId(uCard.cardNumber || uCard.cardId);
               const abilityOpts =
@@ -101,10 +102,14 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
               return (
                 <div
                   key={`${uCard.instanceId}-${idx}`}
-                  onClick={() => onInspectCard?.(uCard)}
-                  className="relative group border border-line bg-ink-950 p-2 flex flex-col items-center gap-2 hover:border-teal-400/70 transition-colors duration-fast cursor-pointer"
+                  className="relative group rounded-panel border border-hairline-primary bg-surface-2 p-2 flex flex-col items-center gap-2 hover:border-cobalt-border hover:bg-surface shadow-ceramic transition-colors duration-fast cursor-pointer"
                 >
-                  <div className="relative w-full aspect-[63/88] rounded-card overflow-hidden bg-ink-900">
+                  <button
+                    type="button"
+                    onClick={() => onInspectCard?.(uCard)}
+                    aria-label={`查看 ${def?.name || uCard.cardNumber} 的详情`}
+                    className="relative w-full aspect-card rounded-card overflow-hidden bg-sunken"
+                  >
                     {def?.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -119,17 +124,15 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                         {uCard.cardNumber}
                       </div>
                     )}
-                    <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-ink-950/90 border border-line text-hud font-sans text-teal-400">
-                      {formatCardType(def?.cardType, def?.isInstant)}
-                    </div>
-                  </div>
+                  </button>
 
-                  <div className="text-center w-full">
+                  <button type="button" className="text-center w-full mt-1" onClick={() => onInspectCard?.(uCard)}>
+                    <div className="text-hud text-cobalt-ink">{formatCardType(def?.cardType, def?.isInstant)}</div>
                     <div className="text-caption font-semibold text-fg truncate">
                       {def?.name || uCard.cardNumber}
                     </div>
                     <div className="text-hud text-fg-muted font-num">{uCard.cardNumber}</div>
-                  </div>
+                  </button>
 
                   {isFriendly && (abilityOpts.length > 0 || canUseInstant || nonHandAction) && (
                     <div className="w-full flex flex-col gap-1">
@@ -144,7 +147,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onActivateAbility?.(uCard, opt.abilityIndex);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-gold-300 hover:bg-gold-300/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="w-full px-2 py-1 rounded-sm bg-amber hover:bg-amber/90 text-fg-on-amber font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Zap className="w-3 h-3 fill-current shrink-0" />
                           <span className="truncate">{opt.label}</span>
@@ -159,7 +162,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onUseInstant(uCard.instanceId);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                         >
                           <Zap className="w-3 h-3 fill-current shrink-0" />
                           <span>发动非战术【瞬时】</span>
@@ -174,7 +177,7 @@ export const UnderneathCardsModal: React.FC<UnderneathCardsModalProps> = ({
                             onNonHandPlay(uCard, nonHandAction);
                             onClose();
                           }}
-                          className="w-full px-2 py-1 clip-corner-sm bg-teal-400 hover:bg-teal-400/90 text-ink-950 font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                          className="w-full px-2 py-1 rounded-sm bg-cobalt hover:bg-cobalt-hover text-fg-on-accent font-semibold text-hud flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-ceramic"
                         >
                           <Play className="w-3 h-3 shrink-0" />
                           <span className="truncate">{nonHandAction.label}</span>

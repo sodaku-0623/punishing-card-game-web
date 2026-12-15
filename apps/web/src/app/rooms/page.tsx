@@ -1,18 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Swords,
-  Plus,
-  Users,
-  ArrowRight,
-  Lock,
-  RefreshCw,
-  Search,
-  Hash,
-  Zap,
-  AlertCircle,
+  Plus, ArrowRight, Lock, RefreshCw, Search, Hash, Zap, AlertCircle, X, Users, Globe2, KeyRound,
 } from 'lucide-react';
 import { PublicRoomState, RoomStatus } from '@zhanshuang/shared';
 import { useAuth } from '@/lib/auth-context';
@@ -20,63 +11,100 @@ import { apiUrl } from '@/lib/api';
 import { getSocket, getSocketUserId } from '@/lib/socket';
 import { stashPendingRoomPassword } from '@/lib/room-password';
 import { useGameStore } from '@/stores/game-store';
-import {
-  AppShell,
-  Button,
-  Badge,
-  Input,
-  Panel,
-  SectionHeader,
-  Dialog,
-  HudBrackets,
-  HudRule,
-} from '@/components/ui';
+import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import { OFFICIAL_STARTER_DECKS } from '@/lib/starter-decks';
+import { cn } from '@/lib/cn';
+import { AppShell, Button, Badge, Input, Dialog } from '@/components/ui';
+import '@/styles/lobby.css';
+
+type LobbyFilter = 'ALL' | 'WAITING' | 'PLAYING';
+
+function isActiveRoom(room: PublicRoomState) {
+  return room.status !== RoomStatus.CLOSED && room.status !== RoomStatus.FINISHED &&
+    room.players?.length > 0;
+}
+
+function hasOpenSeat(room: PublicRoomState) {
+  return room.status === RoomStatus.WAITING && room.players.length < 2;
+}
+
+function roomPath(room: PublicRoomState) {
+  return room.status === RoomStatus.PLAYING && room.currentGameId
+    ? '/game/' + encodeURIComponent(room.currentGameId)
+    : '/rooms/' + encodeURIComponent(room.roomId);
+}
+
+function EmptyOrbit() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 240 112" className="orbit-lobby-seal w-52 text-cobalt">
+      <g fill="none" stroke="currentColor" transform="rotate(-18 120 56)">
+        <ellipse cx="120" cy="56" rx="102" ry="26" opacity=".35" />
+        <ellipse cx="120" cy="56" rx="90" ry="36" strokeDasharray="3 5" opacity=".45" />
+        <circle cx="120" cy="56" r="34" opacity=".22" />
+        <circle cx="120" cy="56" r="25" opacity=".36" />
+        <circle cx="41" cy="69" r="5" stroke="none" fill="currentColor" />
+      </g>
+      <path d="M120 33 Q122 53 141 56 Q122 59 120 79 Q117 59 99 56 Q117 53 120 33" fill="currentColor" />
+      <circle cx="183" cy="58" r="6" className="text-emerald" fill="currentColor" />
+      <g fill="currentColor" opacity=".7">
+        <circle cx="54" cy="25" r="2.5" /><circle cx="190" cy="76" r="2" />
+        <circle cx="149" cy="10" r="1.5" /><circle cx="73" cy="95" r="1.5" />
+      </g>
+    </svg>
+  );
+}
 
 export default function RoomsLobbyPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading = false } = useAuth();
-
+  const { user, isLoading: authLoading = false, socketEpoch } = useAuth();
   const [rooms, setRooms] = useState<PublicRoomState[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [syncState, setSyncState] = useState<'initial' | 'ok' | 'error'>('initial');
+  const [refreshing, setRefreshing] = useState(false);
+  const pendingRefresh = useRef<AbortController | null>(null);
+  const [statusFilter, setStatusFilter] = useState<LobbyFilter>('ALL');
+  const [onlyPublic, setOnlyPublic] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [targetRoomId, setTargetRoomId] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
-
-  // 预生成的 6 位随机 Room ID
+  const [joining, setJoining] = useState(false);
   const [previewRoomId, setPreviewRoomId] = useState('');
 
-  const generateRandomRoomId = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
-  };
-
-  const fetchRooms = async () => {
-    try {
-      const res = await fetch(apiUrl('/api/rooms'));
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
-          setRooms(
-            json.data.filter(
-              (r: PublicRoomState) =>
-                r.status !== RoomStatus.CLOSED &&
-                r.status !== RoomStatus.FINISHED &&
-                (r.players?.length ?? 0) > 0,
-            ),
-          );
-        }
-      }
-    } catch {
-      // 保持当前状态
+  // 慢网时轮询不得覆盖较新的手动刷新。失败后保留上次结果，区别于真正的空大厅。
+  const fetchRooms = useCallback(async (manual = false) => {
+    if (pendingRefresh.current && !pendingRefresh.current.signal.aborted) {
+      if (!manual) return;
+      pendingRefresh.current.abort();
     }
-  };
+    const request = new AbortController();
+    pendingRefresh.current = request;
+    if (manual) setRefreshing(true);
+    try {
+      const res = await fetch(apiUrl('/api/rooms'), { signal: request.signal });
+      const json = res.ok ? await res.json() : null;
+      if (request.signal.aborted) return;
+      if (!json?.success || !Array.isArray(json.data)) {
+        setSyncState('error');
+        return;
+      }
+      setRooms(json.data.filter(isActiveRoom));
+      setSyncState('ok');
+    } catch {
+      if (!request.signal.aborted) setSyncState('error');
+    } finally {
+      if (pendingRefresh.current === request) {
+        pendingRefresh.current = null;
+        setRefreshing(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     useGameStore.getState().reset();
   }, []);
 
-  // 当前浏览器的真实身份 (登录用户 ID 或服务端签发的本机唯一游客 ID)
   const [currentUserId, setCurrentUserId] = useState<string>('');
   useEffect(() => {
     if (authLoading) return;
@@ -84,9 +112,9 @@ export default function RoomsLobbyPage() {
   }, [user, authLoading]);
 
   useEffect(() => {
-    fetchRooms();
     if (authLoading) return;
-    // 页面不可见时暂停轮询，回到前台立即刷新
+    void fetchRooms();
+
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') fetchRooms();
     }, 3000);
@@ -100,7 +128,7 @@ export default function RoomsLobbyPage() {
       setRooms((prev) => prev.filter((r) => r.roomId !== roomId));
     };
     const handleRoomStateUpdated = (updatedRoom: PublicRoomState) => {
-      if (updatedRoom.status === RoomStatus.CLOSED || (updatedRoom.players?.length ?? 0) === 0) {
+      if (!isActiveRoom(updatedRoom)) {
         setRooms((prev) => prev.filter((r) => r.roomId !== updatedRoom.roomId));
       } else {
         setRooms((prev) => {
@@ -120,378 +148,265 @@ export default function RoomsLobbyPage() {
     socket.on('room:state_updated', handleRoomStateUpdated);
 
     return () => {
+      pendingRefresh.current?.abort();
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
       socket.off('room:deleted', handleRoomDeleted);
       socket.off('room:closed', handleRoomDeleted);
       socket.off('room:state_updated', handleRoomStateUpdated);
     };
-  }, [user, authLoading]);
+  }, [user, authLoading, socketEpoch, fetchRooms]);
 
-  const handleOpenCreateModal = () => {
-    const defaultName = user?.nickname ? `${user.nickname}的作战推演` : '空中花园特遣战术室';
-    setNewTitle(defaultName);
+  const closeCreate = useCallback(() => setIsCreateOpen(false), []);
+
+  const openCreate = useCallback(() => {
+    setNewTitle(user?.nickname ? (user.nickname + '的房间').slice(0, 40) : '来一局卡牌对战');
     setNewPassword('');
-    setPreviewRoomId(generateRandomRoomId());
+    let id = '';
+    do {
+      id = Math.floor(100000 + Math.random() * 900000).toString();
+    } while (rooms.some((room) => room.roomId === id || room.roomCode === id));
+    setPreviewRoomId(id);
     setIsCreateOpen(true);
-  };
+  }, [user?.nickname, rooms]);
 
-  function handleCreateRoom(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  // 仅消费从首页带来的操作意图，保留其他查询参数及路由状态。
+  useEffect(() => {
+    if (authLoading) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('create') === '1') openCreate();
+    else if (url.searchParams.get('join') === '1') document.getElementById('room-direct')?.focus();
+    else return;
+    url.searchParams.delete('create');
+    url.searchParams.delete('join');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [authLoading, openCreate]);
 
-    const roomId = previewRoomId || generateRandomRoomId();
-    // 房间由房主通过已认证的 Socket 连接首次加入时创建 (确保房主身份与连接身份一致)。
-    // 密码仅暂存于本标签页 sessionStorage，不会出现在 URL 中。
-    stashPendingRoomPassword(roomId, newPassword.trim());
-    router.push(`/rooms/${roomId}?title=${encodeURIComponent(newTitle.trim())}`);
+  function createRoom(event: React.FormEvent) {
+    event.preventDefault();
+    if (!newTitle.trim() || !previewRoomId) return;
+    stashPendingRoomPassword(previewRoomId, newPassword.trim());
+    router.push('/rooms/' + previewRoomId + '?title=' + encodeURIComponent(newTitle.trim()));
   }
 
-  function handleJoinByRoomId(e: React.FormEvent) {
-    e.preventDefault();
-    setJoinError(null);
-    const cleaned = targetRoomId.trim();
-    if (!cleaned) {
-      setJoinError('请输入有效的 Room ID 或房间代码');
+  async function joinByCode(event: React.FormEvent) {
+    event.preventDefault();
+    if (joining) return;
+    const key = targetRoomId.trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) {
+      setJoinError('请输入有效房间号或房间代码。');
       return;
     }
-    router.push(`/rooms/${encodeURIComponent(cleaned)}`);
+    setJoinError(null);
+    setJoining(true);
+    try {
+      // 两个后端都支持按代码查询，原生连接必须使用返回的真实房间号。
+      const res = await fetch(apiUrl('/api/rooms/' + encodeURIComponent(key)));
+      if (res.status === 404) {
+        setJoinError('找不到这个房间，请核对房间号或代码。');
+        return;
+      }
+      const json = res.ok ? await res.json() : null;
+      const room: PublicRoomState | undefined = json?.data;
+      if (!json?.success || !room?.roomId) {
+        setJoinError('暂时无法查询房间，请稍后再试。');
+      } else if (!isActiveRoom(room)) {
+        setJoinError('房间已关闭，请联系房主。');
+      } else if (!hasOpenSeat(room) && !room.players.some((p) => p.userId === currentUserId)) {
+        setJoinError(room.status === RoomStatus.PLAYING ? '对局已经开始。' : '房间已满，暂时无法加入。');
+      } else {
+        router.push(roomPath(room));
+      }
+    } catch {
+      setJoinError('连接失败，请检查网络后重试。');
+    } finally {
+      setJoining(false);
+    }
   }
 
-  const waitingCount = rooms.filter((r) => r.status === RoomStatus.WAITING).length;
-  const playingCount = rooms.filter((r) => r.status === RoomStatus.PLAYING).length;
   const myActiveRoom = rooms.find(
-    (r) => r.status === RoomStatus.PLAYING && r.players?.some((p) => p.userId === currentUserId),
+    (room) => room.status === RoomStatus.PLAYING && room.players.some((p) => p.userId === currentUserId),
   );
+  const filters = [
+    { id: 'ALL', label: '全部', count: rooms.length },
+    { id: 'WAITING', label: '可加入', count: rooms.filter(hasOpenSeat).length },
+    { id: 'PLAYING', label: '对战中', count: rooms.filter((r) => r.status === RoomStatus.PLAYING).length },
+  ] as const;
+
+  const visibleRooms = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return rooms.filter((r) => {
+      if (statusFilter === 'WAITING' && !hasOpenSeat(r)) return false;
+      if (statusFilter === 'PLAYING' && r.status !== RoomStatus.PLAYING) return false;
+      if (onlyPublic && r.hasPassword) return false;
+      return !q || [r.title, r.roomId, r.roomCode, ...r.players.map((p) => p.nickname || p.username)]
+        .some((v) => v?.toLowerCase().includes(q));
+    }).sort((a, b) => Number(hasOpenSeat(b)) - Number(hasOpenSeat(a)) || b.createdAt - a.createdAt);
+  }, [rooms, statusFilter, onlyPublic, searchText]);
+
+  function clearFilters() {
+    setSearchText('');
+    setOnlyPublic(false);
+    setStatusFilter('ALL');
+  }
 
   return (
-    <AppShell className="space-y-8">
-      {/* 页头 */}
-      <SectionHeader
-        code="SECTOR 01"
-        pageLabel={`${String(rooms.length).padStart(2, '0')} ACTIVE`}
-        title="作战终端大厅"
-        subtitle="MULTIPLAYER BATTLE LOBBY"
-        action={
-          <>
-            <Button
-              variant="icon"
-              size="lg"
-              aria-label="刷新房间列表"
-              title="刷新房间列表"
-              onClick={() => {
-                setLoading(true);
-                fetchRooms().finally(() => setLoading(false));
-              }}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-teal-400' : ''}`} />
-            </Button>
-            <Button variant="primary" size="lg" onClick={handleOpenCreateModal}>
-              <Plus className="w-4 h-4" />
-              <span>创建作战房间</span>
-            </Button>
-          </>
-        }
-      />
+    <AppShell className="space-y-5">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-display-lg font-bold text-fg">对战大厅</h1>
+        <span className="inline-flex items-center gap-2 text-label-sm text-fg-secondary" role="status">
+          <span className={cn('w-2 h-2 rounded-full', syncState === 'ok' ? 'bg-emerald' : syncState === 'initial' ? 'bg-cobalt' : 'bg-vermilion')} />
+          {syncState === 'ok' ? '每 3 秒自动刷新' : syncState === 'initial' ? '正在同步' : '同步中断'}
+        </span>
+      </header>
 
-      {/* 正在进行中的对局一键重连通报栏 */}
       {myActiveRoom && (
-        <div className="relative border border-teal-400 bg-ink-850 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pgr-enter">
-          <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1 bg-teal-400" />
-          <div className="flex items-start gap-3.5 pl-2">
-            <div className="h-10 w-10 border border-teal-400/50 bg-teal-400/10 flex items-center justify-center text-teal-400 shrink-0">
-              <Zap className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-title-sm font-semibold text-fg">
-                  检测到进行中的推演对决
-                </span>
-                <Badge variant="teal" className="font-num">
-                  ROOM #{myActiveRoom.roomId}
-                </Badge>
-              </div>
-              <p className="text-body-sm text-fg-secondary mt-1">
-                对战会话已为您保留，另一名指挥官正在战局中等待您重新接入。
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="md"
-            className="border-teal-400 text-teal-400 hover:bg-teal-400/10 shrink-0"
-            onClick={() =>
-              router.push(
-                myActiveRoom.currentGameId
-                  ? `/game/${myActiveRoom.currentGameId}`
-                  : `/rooms/${myActiveRoom.roomId}`,
-              )
-            }
-          >
+        <div role="status" className="flex items-center justify-between flex-wrap gap-3 p-4 rounded-panel bg-emerald-soft border border-emerald-border">
+          <div className="flex gap-2 items-center font-medium text-body-md text-emerald-ink">
             <Zap className="w-4 h-4" />
-            <span>立即重连战局</span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
+            你在 #{myActiveRoom.roomId} 的对战仍在进行
+          </div>
+          <Button variant="primary" onClick={() => router.push(roomPath(myActiveRoom))}>重连战场</Button>
         </div>
       )}
 
-      {/* 定向联机条 + 实时大厅统计 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pgr-enter">
-        <Panel className="lg:col-span-8" brackets>
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 border border-line bg-ink-900 flex items-center justify-center text-gold-300 shrink-0">
-                <Hash className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-title-sm font-semibold text-fg">定向接入作战房间</h2>
-                  <Badge variant="gold">直连代码</Badge>
-                </div>
-                <p className="text-caption text-fg-muted mt-0.5">
-                  输入对手提供的 6 位 Room ID 或房间代码直接进入
-                </p>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleJoinByRoomId}
-              className="flex items-start gap-2 flex-1 max-w-md"
-            >
-              <Input
-                value={targetRoomId}
-                onChange={(e) => {
-                  setTargetRoomId(e.target.value);
-                  setJoinError(null);
-                }}
-                placeholder="输入 6 位 Room ID（如 739102）"
-                aria-label="房间 ID 或房间代码"
-                leftSlot={<Search className="w-4 h-4" />}
-                className="font-num"
-              />
-              <Button type="submit" variant="secondary" size="md" className="shrink-0">
-                <span>接入</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
-            </form>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <section className="orbit-lobby-banner lg:col-span-3 relative isolate overflow-hidden rounded-dialog border border-cobalt-border p-5 sm:px-8 sm:py-6">
+          <div className="orbit-lobby-fan pointer-events-none" aria-hidden="true">
+            {OFFICIAL_STARTER_DECKS.slice(0, 3).reverse().map(({ id, coverImage }) => (
+              <img key={id} alt="" src={getCardThumbnailUrl(coverImage)}
+                onError={(e) => handleThumbnailError(e, coverImage)} />
+            ))}
           </div>
-          {joinError && (
-            <div
-              role="alert"
-              className="mt-3 flex items-center gap-2 text-caption text-crimson-400"
-            >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{joinError}</span>
-            </div>
-          )}
-        </Panel>
-
-        <div className="lg:col-span-4 grid grid-cols-3 gap-2 border border-line bg-ink-850 p-4">
-          <div className="border-r border-line pr-2 flex flex-col justify-center">
-            <span className="font-num tabular-nums text-title font-bold text-fg">
-              {rooms.length}
-            </span>
-            <span className="text-caption text-fg-muted mt-0.5">活跃房间</span>
-          </div>
-          <div className="border-r border-line px-2 flex flex-col justify-center">
-            <span className="font-num tabular-nums text-title font-bold text-teal-400">
-              {waitingCount}
-            </span>
-            <span className="text-caption text-fg-muted mt-0.5">等待加入</span>
-          </div>
-          <div className="pl-2 flex flex-col justify-center">
-            <span className="font-num tabular-nums text-title font-bold text-crimson-400">
-              {playingCount}
-            </span>
-            <span className="text-caption text-fg-muted mt-0.5">激战中</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 活跃房间列表 */}
-      <section className="space-y-4 pgr-enter pgr-delay-1">
-        <HudRule code={`ACTIVE CHANNELS // ${String(rooms.length).padStart(2, '0')}`} />
-
-        {rooms.length === 0 ? (
-          <div className="border border-dashed border-line-strong bg-ink-900/60 py-16 px-6 flex flex-col items-center text-center">
-            <div className="h-12 w-12 border border-line bg-ink-850 flex items-center justify-center text-fg-muted mb-4">
-              <Swords className="w-6 h-6" />
-            </div>
-            <h3 className="text-title-sm font-semibold text-fg mb-1.5">
-              当前暂无活跃的作战房间
-            </h3>
-            <p className="text-body-sm text-fg-secondary max-w-md mb-6 leading-relaxed">
-              空中花园各战区暂无公开等待的对决。您可以点击下方按钮发起新推演，或在上方输入对手给出的 Room ID 定向接入。
-            </p>
-            <Button variant="secondary" size="md" onClick={handleOpenCreateModal}>
-              <Plus className="w-4 h-4" />
-              <span>立即创建对决房间</span>
+          <div className="relative z-10">
+            <h2 className="text-title-md text-fg font-bold">约一场对决</h2>
+            <p className="text-body-sm text-fg-secondary mt-1.5">创建房间，邀请好友加入。</p>
+            <Button variant="primary" size="lg" className="mt-5" onClick={openCreate}>
+              <Plus className="w-4 h-4" />新建对战室
             </Button>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {rooms.map((room) => {
-              const isPlaying = room.status === RoomStatus.PLAYING;
-              const isMyRoom = room.players?.some((p) => p.userId === currentUserId);
-              const isWaiting = room.status === RoomStatus.WAITING;
+        </section>
 
+        <form className="lg:col-span-2 flex flex-col justify-center rounded-dialog border border-hairline-primary bg-surface p-5 sm:px-7 sm:py-6" onSubmit={joinByCode}>
+          <label htmlFor="room-direct" className="text-title-sm font-semibold text-fg flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-cobalt-ink" />凭房号加入
+          </label>
+          <div className="flex gap-2 mt-3">
+            <Input id="room-direct" containerClassName="min-w-0 flex-1" value={targetRoomId}
+              autoComplete="off" placeholder="房间号或房间代码" className="h-11"
+              onChange={(e) => { setTargetRoomId(e.target.value); setJoinError(null); }}
+              leftSlot={<Hash className="w-4 h-4" />} readOnly={joining} />
+            <Button type="submit" variant="teal" size="lg" loading={joining} disabled={!targetRoomId.trim() || authLoading}>
+              加入 <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
+          {joinError && <p role="alert" className="text-label-sm text-vermilion-ink mt-2">{joinError}</p>}
+        </form>
+      </div>
+
+      <section className="rounded-dialog border border-hairline-primary bg-surface shadow-xs overflow-hidden" aria-label="房间列表">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4 sm:px-6 border-b border-hairline-subtle">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="房间状态">
+            {filters.map(({ id, label, count }) => (
+              <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)}
+                className={cn('rounded-full px-3 h-9 flex items-center gap-1.5 text-body-sm font-semibold transition-colors',
+                  statusFilter === id ? 'bg-cobalt-soft text-cobalt-ink' : 'text-fg-secondary hover:bg-sunken')}>
+                {label}<span className="font-num text-label-sm">{count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="search" placeholder="搜索房间或玩家" aria-label="搜索房间或玩家" value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              containerClassName="sm:w-60" leftSlot={<Search className="w-4 h-4" />} />
+            <Button variant={onlyPublic ? 'teal' : 'ghost'} aria-pressed={onlyPublic} onClick={() => setOnlyPublic((v) => !v)}>
+              <Globe2 className="w-4 h-4" />仅看无密码房
+            </Button>
+            <Button variant="icon" aria-label="刷新房间列表" title="刷新房间列表" onClick={() => void fetchRooms(true)}>
+              <RefreshCw className={cn('w-4 h-4', refreshing && 'animate-spin')} />
+            </Button>
+          </div>
+        </div>
+        {syncState === 'error' && (
+          <div role="alert" className="flex items-center gap-2 px-5 py-3 text-vermilion-ink bg-vermilion-soft text-body-sm">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {rooms.length ? '同步失败，当前显示上一次的房间列表。' : '无法获取房间列表，正在重试。'}
+          </div>
+        )}
+        {visibleRooms.length ? (
+          <ul className="divide-y divide-hairline-subtle">
+            {visibleRooms.map((room) => {
+              const mine = room.players.some((p) => p.userId === currentUserId);
+              const playing = room.status === RoomStatus.PLAYING;
+              const free = hasOpenSeat(room);
               return (
-                <div
-                  key={room.roomId}
-                  className="group relative border border-line bg-ink-850 p-5 flex flex-col justify-between transition-colors duration-fast ease-enter hover:bg-ink-800 hover:border-line-strong"
-                >
-                  <HudBrackets color="steel" interactive />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-0 top-0 bottom-0 w-0.5 ${
-                      isPlaying
-                        ? isMyRoom
-                          ? 'bg-teal-400'
-                          : 'bg-crimson-500'
-                        : isWaiting
-                          ? 'bg-teal-400'
-                          : 'bg-gold-300'
-                    }`}
-                  />
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-num tabular-nums text-caption text-fg-muted border border-line bg-ink-900 px-2 py-0.5">
-                        ID #{room.roomId}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {room.hasPassword && (
-                          <Lock
-                            className="w-3.5 h-3.5 text-gold-300"
-                            aria-label="已加密房间"
-                          />
-                        )}
-                        <Badge
-                          variant={
-                            isPlaying
-                              ? isMyRoom
-                                ? 'teal'
-                                : 'crimson'
-                              : isWaiting
-                                ? 'neutral'
-                                : 'gold'
-                          }
-                        >
-                          {isWaiting
-                            ? '等待中'
-                            : isPlaying
-                              ? isMyRoom
-                                ? '对决中 · 可重连'
-                                : '推演中'
-                              : '已就绪'}
-                        </Badge>
-                      </div>
+                <li key={room.roomId} className="p-4 md:px-6 flex flex-wrap gap-3 items-center hover:bg-surface-2 transition-colors">
+                  <div className="w-full md:flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-title-sm font-semibold truncate">{room.title}</h3>
+                      {room.hasPassword && <Lock className="w-3.5 h-3.5 text-fg-muted shrink-0" aria-label="需要密码" />}
+                      {mine && <Badge variant="cobalt">我在这里</Badge>}
                     </div>
-
-                    <div>
-                      <h3 className="text-title-sm font-semibold text-fg truncate">
-                        {room.title}
-                      </h3>
-                      <p className="text-caption text-fg-muted mt-1">
-                        房主：{room.players[0]?.nickname || room.players[0]?.username || '指挥官'}
-                      </p>
+                    <div className="mt-1.5 flex items-center gap-3 text-label-sm text-fg-muted">
+                      <span className="font-num truncate max-w-36">#{room.roomId}</span>
+                      <span className="inline-flex gap-1 items-center shrink-0"><Users className="w-3.5 h-3.5" />{room.players.length} / 2</span>
+                      <span className="truncate">{room.players.map((p) => p.nickname || p.username).join(' · ')}</span>
                     </div>
                   </div>
-
-                  <div className="mt-5 pt-3 border-t border-line flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-caption text-fg-secondary font-num tabular-nums">
-                      <Users className="w-3.5 h-3.5 text-fg-muted" />
-                      <span>{room.players.length} / 2</span>
-                    </div>
-
-                    {isPlaying ? (
-                      isMyRoom ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="border-teal-400 text-teal-400 hover:bg-teal-400/10"
-                          onClick={() =>
-                            router.push(
-                              room.currentGameId
-                                ? `/game/${room.currentGameId}`
-                                : `/rooms/${room.roomId}`,
-                            )
-                          }
-                        >
-                          <Zap className="w-3.5 h-3.5" />
-                          <span>重连对战</span>
-                        </Button>
-                      ) : (
-                        <span className="text-caption text-fg-disabled">推演进行中</span>
-                      )
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => router.push(`/rooms/${room.roomId}`)}
-                      >
-                        <span>进入房间</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                  <Badge variant={free ? 'emerald' : playing ? 'cobalt' : 'neutral'} dot>
+                    {free ? '等待加入' : playing ? '对战中' : room.status === RoomStatus.READY ? '已就绪' : '整备中'}
+                  </Badge>
+                  <div className="ml-auto md:ml-6 w-32 flex justify-end">
+                    {mine || free ? (
+                      <Button variant={mine ? 'teal' : 'primary'} onClick={() => router.push(roomPath(room))}>
+                        {mine ? playing ? '重连战场' : '返回房间' : '加入对战室'}
+                        <ArrowRight className="w-4 h-4" />
                       </Button>
+                    ) : (
+                      <span className="text-body-sm text-fg-muted">{playing ? '对局已开始' : '席位已满'}</span>
                     )}
                   </div>
-                </div>
+                </li>
               );
             })}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center text-center px-5 py-9">
+            <EmptyOrbit />
+            <h3 className="text-title-sm font-bold mt-3">
+              {syncState === 'initial' ? '正在查找房间…' : syncState === 'error' ? '暂时无法连接大厅' :
+                rooms.length ? '没有符合条件的房间' : '暂无活跃房间'}
+            </h3>
+            {syncState === 'ok' && (rooms.length ? (
+              <Button variant="teal" className="mt-3" onClick={clearFilters}><X className="w-4 h-4" />清除筛选</Button>
+            ) : (
+              <p className="text-body-sm mt-1.5 text-fg-secondary">新建对战室，就能把邀请链接发给好友。</p>
+            ))}
+            {syncState === 'error' && <Button variant="secondary" className="mt-3" onClick={() => void fetchRooms(true)}>重新连接</Button>}
           </div>
         )}
       </section>
 
-      {/* 创建房间模态框 */}
-      <Dialog
-        open={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        title="创建战术作战房间"
-        subtitle="CREATE BATTLE CHANNEL"
-        size="md"
+      <Dialog open={isCreateOpen} onClose={closeCreate} title="创建多人对战室" size="md"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setIsCreateOpen(false)}>
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              type="submit"
-              form="create-room-form"
-            >
-              <span>确认建立战局</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+            <Button onClick={closeCreate}>取消</Button>
+            <Button variant="primary" type="submit" form="create-room-form" disabled={!newTitle.trim()}>
+              创建并进入<ArrowRight className="w-4 h-4" />
             </Button>
           </>
-        }
-      >
-        <form id="create-room-form" onSubmit={handleCreateRoom} className="space-y-4">
-          <div className="border border-line bg-ink-950 px-3.5 py-2.5 flex items-center justify-between">
-            <span className="text-caption text-fg-muted">预分配房间编号</span>
-            <span className="font-num tabular-nums text-title-sm font-bold text-teal-400 tracking-wider">
-              #{previewRoomId}
-            </span>
+        }>
+        <form id="create-room-form" onSubmit={createRoom} className="space-y-4">
+          <div className="flex gap-2 items-center justify-between px-4 py-3 bg-cobalt-soft rounded-panel text-cobalt-ink">
+            <span className="text-body-sm">房间号</span>
+            <span className="font-num text-title-md font-bold">{previewRoomId}</span>
           </div>
-
-          <Input
-            label="房间名称 *"
-            required
-            autoFocus
-            maxLength={40}
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="例如：灰鸦小队·战术演练房"
-          />
-
-          <Input
-            label="房间密码（选填）"
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="留空即为公开对决房"
-            hint="密码仅以摘要形式保存在服务端，不会出现在链接中。"
-          />
+          <Input label="房间名称" required autoFocus maxLength={40}
+            value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onFocus={(e) => e.target.select()} />
+          <Input label="房间密码（选填）" type="password" autoComplete="new-password"
+            value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="留空即为公开房间"
+            leftSlot={<Lock className="w-4 h-4" />}
+            hint={newPassword.trim() ? '邀请链接不会包含密码，请单独告知好友。' : '公开房间允许其他玩家直接加入。'} />
         </form>
       </Dialog>
     </AppShell>

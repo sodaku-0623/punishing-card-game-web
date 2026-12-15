@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ZoomIn, ExternalLink } from 'lucide-react';
-import { Badge, Button, Dialog } from '@/components/ui';
+import { Badge, Dialog } from '@/components/ui';
 import {
   getCardFullImageUrl,
   getCardThumbnailUrl,
@@ -116,15 +116,15 @@ export const GUIDE_CARD_EXAMPLES = {
 export const GUIDE_DIAGRAMS = {
   cardStructure: {
     title: '卡面信息结构图解',
-    subtitle: 'OFFICIAL CARD STRUCTURE',
+    subtitle: '卡牌信息',
     src: 'https://zhanshuang-prod-minio.janime.cn/card-game-public/d86b32c1-ce48-454b-bb11-5c007fa2da68/%E6%89%8B%E5%86%8C_%E7%9C%8B%E5%9B%BE%E7%8E%8B(1).png',
     alt: '战双帕弥什 TCG 官方卡面结构图解',
     caption: '战双帕弥什 TCG 官方卡面区域指示图（点击放大查看细节）',
-    maxHeightClass: 'max-h-[460px]',
+    maxHeightClass: 'max-h-96',
   },
   officialPlaymat: {
     title: '官方对战垫布局（七大区域）',
-    subtitle: 'OFFICIAL BATTLEFIELD MAT',
+    subtitle: '场地分区',
     src: '/official-playmat.jpg',
     fallbackSrc:
       'https://zhanshuang-prod-minio.janime.cn/card-game-public/bf23374f-2389-4a97-a508-3d84823f8441/%E6%88%98%E5%8F%8C%E5%9C%BA%E5%9C%B0%E7%BA%B8-%E7%A1%AE%E5%AE%9A%E4%BF%AE%E6%94%B9_omote.jpg',
@@ -172,8 +172,8 @@ export interface GuideCardExampleStripProps {
  */
 export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleStripProps) {
   return (
-    <div className="pt-2 border-t border-line">
-      <div className="flex flex-wrap justify-center gap-6 pt-2">
+    <div className="mt-3 rounded-panel bg-surface-2 p-3">
+      <div className="flex flex-wrap justify-center gap-4">
         {examples.map((item) => (
           <button
             key={item.cardNumber}
@@ -189,29 +189,23 @@ export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleS
               })
             }
             aria-label={`放大查看${item.roleLabel} ${item.name} (${item.cardNumber})`}
-            className="group flex flex-col items-center gap-2 text-center cursor-pointer focus:outline-none"
+            className="group flex w-28 flex-col items-center gap-2 rounded-md text-center cursor-pointer focus-visible:ring-2 focus-visible:ring-cobalt sm:w-36"
           >
-            <div className="relative w-36 aspect-[7/10] bg-ink-950 border border-line rounded-card overflow-hidden transition-colors duration-fast group-hover:border-line-strong">
+            <div className="relative w-full aspect-card bg-sunken border border-hairline-primary rounded-card shadow-ceramic overflow-hidden transition-all duration-fast group-hover:border-cobalt-border group-hover:-translate-y-0.5">
               <img
                 src={getCardThumbnailUrl(undefined, item.cardNumber)}
                 alt={`${item.roleLabel}：${item.name}`}
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover transition-transform duration-base ease-enter group-hover:scale-105"
+                className="w-full h-full object-contain"
                 loading="lazy"
                 onError={(e) => handleExampleCardError(e, item)}
               />
-              <span
-                aria-hidden="true"
-                className="absolute bottom-1.5 right-1.5 h-6 w-6 inline-flex items-center justify-center bg-ink-950/85 border border-line text-fg-secondary group-hover:text-fg group-hover:border-crimson-500 transition-colors"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </span>
             </div>
             <div className="flex flex-col items-center gap-1">
               <Badge variant={item.badgeVariant ?? 'neutral'}>{item.roleLabel}</Badge>
-              <div className="text-caption text-fg-secondary group-hover:text-fg transition-colors">
-                <span>{item.name}</span>
-                <span className="font-num text-fg-muted ml-1.5">{item.cardNumber}</span>
+              <div className="text-label-sm text-fg-secondary group-hover:text-fg transition-colors">
+                <span className="font-medium">{item.name}</span>
+                <span className="mt-1 flex items-center justify-center gap-1 font-mono text-fg-muted"><ZoomIn className="h-3.5 w-3.5" />{item.cardNumber}</span>
               </div>
             </div>
           </button>
@@ -231,7 +225,7 @@ export interface GuideDiagramFigureProps {
  */
 export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigureProps) {
   return (
-    <figure className="bg-ink-950 border border-line p-4 flex flex-col items-center gap-3">
+    <figure className="rounded-panel bg-surface-2 border border-hairline-primary p-4 flex flex-col items-center gap-3 shadow-xs">
       <button
         type="button"
         onClick={() =>
@@ -244,24 +238,24 @@ export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigurePro
           })
         }
         aria-label={`放大查看${diagram.title}`}
-        className="group relative max-w-full flex items-center justify-center cursor-pointer focus:outline-none"
+        className="group relative max-w-full flex items-center justify-center cursor-pointer focus-visible:ring-2 focus-visible:ring-cobalt"
       >
         <img
           src={diagram.src}
           alt={diagram.alt}
           referrerPolicy="no-referrer"
-          className={`${diagram.maxHeightClass ?? 'max-h-96'} w-auto max-w-full object-contain border border-line transition-colors duration-fast group-hover:border-line-strong`}
+          className={`${diagram.maxHeightClass ?? 'max-h-96'} w-auto max-w-full object-contain rounded-sm border border-hairline-primary transition-colors duration-fast group-hover:border-cobalt-border`}
           onError={(e) => handleFallbackImageError(e, diagram.fallbackSrc)}
         />
         <span
           aria-hidden="true"
-          className="absolute top-2 right-2 px-2 py-1 bg-ink-950/85 border border-line text-fg-secondary text-caption inline-flex items-center gap-1 group-hover:text-fg group-hover:border-crimson-500 transition-colors"
+          className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-surface/92 border border-hairline-primary text-fg-secondary text-label-sm shadow-xs inline-flex items-center gap-1 group-hover:text-cobalt-ink group-hover:border-cobalt-border transition-colors"
         >
           <ZoomIn className="w-3.5 h-3.5" />
           <span>放大</span>
         </span>
       </button>
-      <figcaption className="text-caption text-fg-muted text-center">
+      <figcaption className="text-label-sm text-fg-muted text-center">
         {diagram.caption}
       </figcaption>
     </figure>
@@ -271,12 +265,13 @@ export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigurePro
 export interface GuideImagePreviewDialogProps {
   media: GuidePreviewMedia | null;
   onClose: () => void;
+  inGame?: boolean;
 }
 
 /**
  * 新手指南高清图片检视弹窗（支持 Esc 关闭与图鉴直达）
  */
-export function GuideImagePreviewDialog({ media, onClose }: GuideImagePreviewDialogProps) {
+export function GuideImagePreviewDialog({ media, onClose, inGame }: GuideImagePreviewDialogProps) {
   return (
     <Dialog
       open={Boolean(media)}
@@ -287,23 +282,22 @@ export function GuideImagePreviewDialog({ media, onClose }: GuideImagePreviewDia
       blurBackdrop
       footer={
         media?.cardNumber ? (
-          <Link href={`/cards/${media.cardNumber}`}>
-            <Button variant="secondary" size="sm">
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>查看图鉴详情</span>
-            </Button>
+          <Link href={`/cards/${media.cardNumber}`} target={inGame ? '_blank' : undefined} rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-md bg-cobalt-soft px-4 py-2 text-body-sm font-semibold text-cobalt-ink">
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>{inGame ? '在新标签页查看图鉴' : '查看图鉴详情'}</span>
           </Link>
         ) : undefined
       }
     >
       {media && (
-        <div className="flex items-center justify-center bg-ink-950 border border-line p-3">
+        <div className="flex items-center justify-center rounded-panel bg-sunken border border-hairline-primary p-3">
           <img
             key={media.src}
             src={media.src}
             alt={media.alt}
             referrerPolicy="no-referrer"
-            className="max-h-[72vh] w-auto max-w-full object-contain"
+            className="guide-large-image w-auto max-w-full object-contain"
             onError={(e) => handleFallbackImageError(e, media.fallbackSrc)}
           />
         </div>

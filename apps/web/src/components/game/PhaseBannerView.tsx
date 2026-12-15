@@ -14,14 +14,10 @@ interface PhaseBannerViewProps {
 interface BannerData {
   id: string;
   title: string;
-  en: string;
   accent: 'teal' | 'crimson' | 'gold';
 }
 
-/**
- * 战双风格阶段切换横幅 (docs/design/design-spec.md 6. 对局界面)
- * 白色 text-banner，左右各一段细线和英文副标题，水平滑入 -> 停留 -> 滑出，总时长 <= 1.2s，无霓虹 text-shadow
- */
+/** 阶段变化仅在桌面上沿短暂提示，不遮挡场上卡位。 */
 export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
   phase,
   turnNumber,
@@ -54,7 +50,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
       nextBanner = {
         id: `turn-${turnNumber}-${activePlayerId}-${Date.now()}`,
         title: isMyTurn ? '我方回合' : '对手回合',
-        en: isMyTurn ? `TURN ${turnNumber} // YOUR TURN` : `TURN ${turnNumber} // OPPONENT TURN`,
         accent: isMyTurn ? 'teal' : 'crimson',
       };
     } else if (isNewPhase) {
@@ -63,7 +58,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
           nextBanner = {
             id: `phase-mulligan-${Date.now()}`,
             title: '手牌调度',
-            en: 'MULLIGAN PHASE',
             accent: 'teal',
           };
           break;
@@ -71,7 +65,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
           nextBanner = {
             id: `phase-stand-${Date.now()}`,
             title: '竖直阶段',
-            en: 'STAND PHASE',
             accent: 'teal',
           };
           break;
@@ -79,7 +72,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
           nextBanner = {
             id: `phase-draw-${Date.now()}`,
             title: '抽牌充能',
-            en: 'DRAW & CHARGE PHASE',
             accent: 'gold',
           };
           break;
@@ -87,7 +79,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
           nextBanner = {
             id: `phase-main-${Date.now()}`,
             title: '主要阶段',
-            en: 'MAIN PHASE',
             accent: 'teal',
           };
           break;
@@ -106,7 +97,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
             nextBanner = {
               id: `phase-battle-${Date.now()}`,
               title: '战斗阶段',
-              en: 'BATTLE PHASE',
               accent: 'crimson',
             };
           }
@@ -115,7 +105,6 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
           nextBanner = {
             id: `phase-end-${Date.now()}`,
             title: '结束阶段',
-            en: 'END PHASE',
             accent: 'crimson',
           };
           break;
@@ -140,60 +129,29 @@ export const PhaseBannerView: React.FC<PhaseBannerViewProps> = React.memo(({
 
       bannerTimerRef.current = setTimeout(() => {
         setCurrentBanner(null);
-      }, 1180);
+      }, 950);
     }
 
-    return () => {
-      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
-    };
   }, [phase, turnNumber, activePlayerId, myUserId]);
+
+  useEffect(() => () => {
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+  }, []);
 
   if (!currentBanner) return null;
 
-  const lineColor =
-    currentBanner.accent === 'crimson'
-      ? 'bg-crimson-500'
-      : currentBanner.accent === 'gold'
-        ? 'bg-gold-300'
-        : 'bg-teal-400';
-
   const subColor =
     currentBanner.accent === 'crimson'
-      ? 'text-crimson-400'
+      ? 'text-vermilion-ink'
       : currentBanner.accent === 'gold'
-        ? 'text-gold-300'
-        : 'text-teal-400';
+        ? 'text-amber-ink'
+        : 'text-cobalt-ink';
 
   return (
-    <div
-      key={currentBanner.id}
-      aria-live="polite"
-      className="fixed inset-x-0 top-1/2 -translate-y-1/2 z-banner pointer-events-none select-none flex justify-center"
-    >
-      <div className="pgr-phase-banner relative w-full max-w-3xl bg-ink-950/95 backdrop-blur-md border-y border-line-strong py-5 px-8 overflow-hidden shadow-overlay">
-        {/* 一次性高速扫光线 */}
-        <div
-          aria-hidden="true"
-          className="pgr-phase-scan pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-fg/15 to-transparent"
-        />
-
-        <div className="relative z-10 flex flex-col items-center gap-2">
-          <div className="flex items-center justify-center gap-4 w-full">
-            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 ${lineColor}`} />
-            <span className="text-display sm:text-banner font-bold tracking-widest text-fg whitespace-nowrap">
-              {currentBanner.title}
-            </span>
-            <span aria-hidden="true" className={`h-0.5 flex-1 max-w-28 ${lineColor}`} />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="h-px w-8 bg-line-strong" />
-            <span className={`font-display text-hud uppercase font-semibold ${subColor}`}>
-              {currentBanner.en}
-            </span>
-            <span aria-hidden="true" className="h-px w-8 bg-line-strong" />
-          </div>
-        </div>
+    <div key={currentBanner.id} role="status" className="orbit-phase-banner fixed inset-x-0 z-banner pointer-events-none flex justify-center">
+      <div className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-caption font-semibold bg-elevated border border-hairline-primary shadow-float ${subColor}`}>
+        <span className="w-2 h-2 rounded-full bg-current" aria-hidden="true" />
+        第 {turnNumber} 回合 · {currentBanner.title}
       </div>
     </div>
   );

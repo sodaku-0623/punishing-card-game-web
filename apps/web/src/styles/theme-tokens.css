@@ -1,0 +1,533 @@
+/* 星轨竞技场。颜色均为 RGB 通道，供 Tailwind 与矢量图共用。 */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: 246 246 252;
+  --bg-surface: 255 255 255;
+  --bg-surface-2: 249 249 254;
+  --bg-sunken: 238 237 247;
+  --bg-elevated: 255 255 255;
+  --bg-glass: 255 255 255;
+  --bg-glass-board: 246 246 255;
+  --bg-scrim: 16 14 40;
+  --bg-board: 233 234 249;
+  --bg-board-zone: 246 247 255;
+  --ink-primary: 27 25 53;
+  --ink-secondary: 71 70 97;
+  --ink-muted: 105 103 129;
+  --ink-subtle: 146 143 168;
+  --ink-inverse: 255 255 255;
+  --ink-on-accent: 255 255 255;
+  --ink-on-amber: 255 255 255;
+  --border-primary: 221 221 237;
+  --border-subtle: 233 232 243;
+  --border-strong: 164 161 193;
+  --border-ink: 24 25 52;
+  --accent-cobalt: 100 71 223;
+  --accent-cobalt-hover: 81 55 191;
+  --accent-cobalt-soft: 239 235 255;
+  --accent-cobalt-border: 197 185 255;
+  --accent-cobalt-ink: 84 53 188;
+  --accent-vermilion: 206 54 85;
+  --accent-vermilion-hover: 172 34 67;
+  --accent-vermilion-soft: 255 237 241;
+  --accent-vermilion-border: 246 175 192;
+  --accent-vermilion-ink: 171 34 65;
+  --accent-amber: 162 99 16;
+  --accent-amber-bright: 244 186 88;
+  --accent-amber-soft: 255 244 220;
+  --accent-amber-border: 238 201 140;
+  --accent-amber-ink: 137 81 7;
+  --accent-emerald: 0 123 106;
+  --accent-emerald-hover: 0 96 81;
+  --accent-emerald-soft: 225 249 243;
+  --accent-emerald-border: 147 222 208;
+  --accent-emerald-ink: 0 105 88;
+  --status-frost: 8 115 172;
+  --status-airborne: 120 64 184;
+  --orb-red-soft: 255 237 241;
+  --orb-red-border: 246 175 192;
+  --orb-red-ink: 171 34 65;
+  --orb-blue-soft: 226 244 255;
+  --orb-blue-border: 145 203 254;
+  --orb-blue-ink: 19 93 153;
+  --orb-yellow-soft: 255 244 220;
+  --orb-yellow-border: 238 201 140;
+  --orb-yellow-ink: 133 84 0;
+  --grid-line: 56 48 99;
+  --board-opp-wash: 248 206 224;
+  --board-self-wash: 213 204 255;
+  --orbit-sky: 179 176 250;
+  --orbit-haze: 242 231 255;
+  --orbit-peak: 152 141 229;
+  --orbit-ridge: 114 101 205;
+  --orbit-dust: 100 83 188;
+  --orbit-star: 255 255 255;
+  --orbit-veil: 244 241 255;
+
+  --shadow-ceramic: 0 3px 16px -6px rgb(44 38 96 / .09);
+  --shadow-float: 0 16px 48px -14px rgb(40 31 85 / .24);
+  --shadow-card-physical: 0 8px 14px -4px rgb(36 24 84 / .23);
+  --shadow-inset-well: inset 0 1px 4px rgb(22 18 48 / .06);
+  --legacy-ink-950: var(--bg-canvas);
+  --legacy-ink-925: var(--bg-sunken);
+  --legacy-ink-900: var(--bg-surface);
+  --legacy-ink-850: var(--bg-surface-2);
+  --legacy-ink-800: var(--bg-sunken);
+  --legacy-ink-750: var(--bg-elevated);
+  --legacy-ink-700: var(--border-subtle);
+  --legacy-ink-600: var(--border-primary);
+  --legacy-steel-950: var(--bg-board);
+  --legacy-steel-900: var(--bg-board-zone);
+  --legacy-steel-800: var(--bg-sunken);
+  --legacy-steel-700: var(--border-subtle);
+  --legacy-steel-500: var(--ink-subtle);
+  --legacy-steel-300: var(--ink-muted);
+  --legacy-teal-900: var(--accent-cobalt-soft);
+  --legacy-gold-900: var(--accent-amber-soft);
+  --legacy-crimson-900: var(--accent-vermilion-soft);
+  --legacy-crimson-700: var(--accent-vermilion-hover);
+  --legacy-line-subtle: rgb(var(--border-subtle) / 0.9);
+  --legacy-line: rgb(var(--border-primary) / 0.95);
+  --legacy-line-strong: rgb(var(--border-strong) / 0.95);
+  --legacy-overlay: rgb(var(--bg-scrim) / 0.36);
+
+  --color-crimson-500: rgb(var(--accent-vermilion));
+  --color-crimson-400: rgb(var(--accent-vermilion-ink));
+  --color-fg: rgb(var(--ink-primary));
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: 16 16 29;
+  --bg-surface: 27 27 48;
+  --bg-surface-2: 34 34 59;
+  --bg-sunken: 21 21 41;
+  --bg-elevated: 38 37 63;
+  --bg-glass: 27 26 49;
+  --bg-glass-board: 24 23 43;
+  --bg-scrim: 8 8 19;
+  --bg-board: 17 17 37;
+  --bg-board-zone: 32 31 57;
+  --ink-primary: 246 245 255;
+  --ink-secondary: 201 198 224;
+  --ink-muted: 163 162 193;
+  --ink-subtle: 124 123 153;
+  --ink-inverse: 18 17 34;
+  --ink-on-accent: 255 255 255;
+  --ink-on-amber: 33 27 18;
+  --border-primary: 57 56 84;
+  --border-subtle: 44 44 70;
+  --border-strong: 98 96 128;
+  --border-ink: 241 240 255;
+  --accent-cobalt: 118 84 233;
+  --accent-cobalt-hover: 105 71 213;
+  --accent-cobalt-soft: 50 40 90;
+  --accent-cobalt-border: 99 83 157;
+  --accent-cobalt-ink: 197 182 255;
+  --accent-vermilion: 198 51 84;
+  --accent-vermilion-hover: 180 41 71;
+  --accent-vermilion-soft: 73 32 52;
+  --accent-vermilion-border: 135 55 82;
+  --accent-vermilion-ink: 255 148 171;
+  --accent-amber: 238 183 87;
+  --accent-amber-bright: 255 210 138;
+  --accent-amber-soft: 64 50 36;
+  --accent-amber-border: 136 96 49;
+  --accent-amber-ink: 255 209 140;
+  --accent-emerald: 0 128 111;
+  --accent-emerald-hover: 0 107 96;
+  --accent-emerald-soft: 21 59 60;
+  --accent-emerald-border: 39 123 114;
+  --accent-emerald-ink: 107 230 202;
+  --status-frost: 113 212 255;
+  --status-airborne: 210 174 255;
+  --orb-red-soft: 73 32 52;
+  --orb-red-border: 149 65 88;
+  --orb-red-ink: 255 166 184;
+  --orb-blue-soft: 23 46 81;
+  --orb-blue-border: 57 99 152;
+  --orb-blue-ink: 145 205 255;
+  --orb-yellow-soft: 64 50 36;
+  --orb-yellow-border: 136 96 49;
+  --orb-yellow-ink: 255 209 140;
+  --grid-line: 169 164 213;
+  --board-opp-wash: 73 35 48;
+  --board-self-wash: 51 41 98;
+  --orbit-sky: 50 41 97;
+  --orbit-haze: 100 76 156;
+  --orbit-peak: 70 54 130;
+  --orbit-ridge: 44 36 93;
+  --orbit-dust: 185 172 255;
+  --orbit-star: 255 255 255;
+  --orbit-veil: 32 30 66;
+
+  --shadow-ceramic: 0 4px 16px -8px rgb(4 4 14 / .28);
+  --shadow-float: 0 20px 60px -8px rgb(4 3 20 / .58);
+  --shadow-card-physical: 0 8px 16px rgb(3 2 17 / .44);
+  --shadow-inset-well: inset 0 2px 6px rgb(8 8 15 / .24);
+  --legacy-overlay: rgb(4 7 11 / .66);
+}
+
+[data-theme-switching] *, [data-theme-switching] *::before, [data-theme-switching] *::after {
+  transition: none !important;
+}
+
+.bg-orbital-grid, .bg-tactical-grid {
+  background: radial-gradient(ellipse 65% 28rem at 76% 0%, rgb(var(--accent-cobalt) / .065), transparent), rgb(var(--bg-canvas));
+}
+.bg-vitrine-grid, .bg-hero-atmosphere, .bg-steel-grid {
+  background: radial-gradient(ellipse at 66% 28%, rgb(var(--accent-cobalt) / .12), transparent 68%), rgb(var(--bg-sunken));
+}
+.bg-board-grid, .bg-arena-surface, .bg-arena-tactical, .ygo-battlefield-mat {
+  background-color: rgb(var(--bg-board));
+  background-image:
+    radial-gradient(ellipse 46% 79% at center, transparent 69%, rgb(var(--grid-line) / .075) 69.2%, transparent 69.5%, transparent 75%, rgb(var(--grid-line) / .07) 75.2%, transparent 75.5%),
+    radial-gradient(ellipse at 50% 0, rgb(var(--board-opp-wash) / .5), transparent 54%),
+    radial-gradient(ellipse at 50% 100%, rgb(var(--board-self-wash) / .7), transparent 55%);
+}
+.clip-corner-sm {
+  border-radius: 4px;
+}
+.clip-corner-md {
+  border-radius: 8px;
+}
+.pgr-chamfer-frame {
+  border-radius: 8px;
+}
+.pgr-chamfer-frame-inner {
+  border-radius: 7px;
+}
+.pgr-panel-sheen {
+  background-color: rgb(var(--bg-surface));
+  box-shadow: var(--shadow-ceramic);
+}
+.pgr-sweep {
+  position: relative;
+}
+
+/* 空席位 45° 细纹 */
+.pgr-diagonal-hatch,
+.hud-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(var(--grid-line) / 0.05) 0 2px,
+    transparent 2px 10px
+  );
+}
+
+/* 等待室 VS 中轴光丝 */
+.pgr-vs-slash {
+  background-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(var(--accent-cobalt) / 0.45) 35%,
+    rgb(var(--accent-vermilion) / 0.65) 65%,
+    transparent 100%
+  );
+}
+
+/* 统一实体卡面 63:88 比例 */
+.aspect-card {
+  aspect-ratio: 63 / 88;
+}
+
+/* 轻微错位入场动效 */
+.pgr-enter {
+  animation: pgr-fade-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.pgr-delay-1 {
+  animation-delay: 50ms;
+}
+.pgr-delay-2 {
+  animation-delay: 100ms;
+}
+.pgr-delay-3 {
+  animation-delay: 150ms;
+}
+.pgr-delay-4 {
+  animation-delay: 200ms;
+}
+
+@keyframes pgr-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 细洁双主题滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--bg-sunken));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--accent-cobalt));
+}
+
+/* ================= 对局核心交互与动效 ================= */
+
+.card-interactive {
+  will-change: transform;
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-pan-x {
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 横置状态：平滑斜置 + 适度退灰，保持底部 PP/DP 清晰可读 */
+.card-rested {
+  transform: rotate(90deg) scale(0.71) !important;
+  transform-origin: center center !important;
+  filter: saturate(0.65) brightness(0.92);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important,
+    filter 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.card-disabled-visual {
+  filter: grayscale(40%) opacity(0.75);
+}
+
+/* 冰冻霜晶外框 */
+.slot-frozen-frost {
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--status-frost) / 0.72),
+    inset 0 0 14px rgb(var(--status-frost) / 0.22);
+}
+
+/* 叠牌厚度台阶 */
+.slot-underneath-stack {
+  box-shadow:
+    2px 2px 0 rgb(var(--border-strong) / 0.65),
+    4px 4px 0 rgb(var(--border-primary) / 0.85);
+}
+
+/* 装备附着 */
+.slot-equip-edge {
+  border-left: 3px solid rgb(var(--accent-amber-bright));
+}
+
+/* 可落点引导：战术钴蓝 */
+.drag-valid-slot {
+  background: rgb(var(--accent-cobalt) / 0.10) !important;
+  border-color: rgb(var(--accent-cobalt)) !important;
+  border-style: dashed !important;
+  box-shadow: 0 0 0 2px rgb(var(--accent-cobalt) / 0.20) !important;
+}
+
+/* 攻击目标高亮：帕弥什朱红 */
+.drag-target-attack {
+  background: rgb(var(--accent-vermilion) / 0.12) !important;
+  border-color: rgb(var(--accent-vermilion)) !important;
+  box-shadow: 0 0 0 2px rgb(var(--accent-vermilion) / 0.24) !important;
+}
+
+/* 阶段横幅动画 */
+.pgr-phase-banner {
+  animation: pgr-phase-slide 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes pgr-phase-slide {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+/* 攻击冲锋与受击震颤 */
+@keyframes attack-charge-up {
+  0% {
+    transform: translateY(0) scale(1);
+    z-index: 45;
+  }
+  38% {
+    transform: translateY(-48px) scale(1.06);
+    filter: drop-shadow(0 8px 18px rgb(var(--accent-vermilion) / 0.45));
+    z-index: 45;
+  }
+  62% {
+    transform: translateY(-64px) scale(1.08);
+    filter: drop-shadow(0 12px 24px rgb(var(--accent-vermilion) / 0.60));
+    z-index: 45;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    z-index: auto;
+  }
+}
+
+@keyframes attack-charge-down {
+  0% {
+    transform: translateY(0) scale(1);
+    z-index: 45;
+  }
+  38% {
+    transform: translateY(48px) scale(1.06);
+    filter: drop-shadow(0 8px 18px rgb(var(--accent-vermilion) / 0.45));
+    z-index: 45;
+  }
+  62% {
+    transform: translateY(64px) scale(1.08);
+    filter: drop-shadow(0 12px 24px rgb(var(--accent-vermilion) / 0.60));
+    z-index: 45;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    z-index: auto;
+  }
+}
+
+.animate-attack-up {
+  animation: attack-charge-up 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+.animate-attack-down {
+  animation: attack-charge-down 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes target-hit-shake {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 4px) scale(0.97);
+    filter: drop-shadow(0 0 14px rgb(var(--accent-vermilion) / 0.55));
+  }
+  44% {
+    transform: translate(6px, -4px) scale(1.01);
+  }
+  68% {
+    transform: translate(-4px, 3px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.animate-target-hit {
+  animation: target-hit-shake 420ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+}
+
+@keyframes clash-flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+
+.clash-flash-effect {
+  animation: clash-flash 500ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes arrow-dash-flow {
+  0% {
+    stroke-dashoffset: 30;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.targeting-arrow-pulse {
+  animation: arrow-dash-flow 750ms linear infinite;
+}
+
+@keyframes cost-pile-unfold {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(var(--cost-fan-from-x, 0px), var(--cost-fan-from-y, 0px), 0) scale(0.94);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cost-pile-card-unfold {
+  animation: cost-pile-unfold 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* 费用区堆叠卡牌：直立填满托盘高度（留微缝），已使用费用以 90° 横置物理姿态表达 */
+.cost-stack-card-upright {
+  display: block;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 63 / 88;
+}
+
+.cost-stack-card-upright:hover,
+.cost-stack-card-upright:focus-visible {
+  transform: translateY(-2px);
+}
+
+.cost-stack-card-rested {
+  display: block;
+  position: absolute;
+  top: 50%;
+  height: 71.59%;
+  width: auto;
+  aspect-ratio: 88 / 63;
+  transform: translateY(-50%);
+}
+
+.cost-stack-card-rested:hover,
+.cost-stack-card-rested:focus-visible {
+  transform: translateY(calc(-50% - 2px));
+}
+
+.cost-stack-rested-inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 71.591%;
+  height: 139.683%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}

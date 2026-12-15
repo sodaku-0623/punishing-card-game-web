@@ -1,0 +1,222 @@
+/* 战场手牌以固定高度承载，不因点选、拖拽或出现多个行动而推移场上卡位。 */
+.orbit-hand {
+  --rail-height: 166px;
+  --rail-tools: 36px;
+  --badge-size: 23px;
+  --card-gap: 12px;
+  flex: none;
+  height: var(--rail-height);
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 50% 105%, rgb(var(--accent-cobalt) / .13), transparent 80%),
+    rgb(var(--bg-surface) / .94);
+}
+
+.orbit-hand-tools {
+  height: var(--rail-tools);
+  white-space: nowrap;
+  border-bottom: 1px solid rgb(var(--border-subtle));
+}
+
+.orbit-hand-actions {
+  height: 100%;
+  scrollbar-width: thin;
+}
+
+.orbit-hand-actions > * { flex: none; }
+.orbit-hand-actions button { min-height: calc(var(--rail-tools) - 8px); }
+.orbit-hand-actions button:disabled { order: 2; }
+.orbit-hand-track {
+  box-sizing: border-box;
+  height: calc(100% - var(--rail-tools));
+  padding-inline: 12px;
+  gap: var(--card-gap);
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+/* 单列拥挤时缩小至下限，超过后允许横滑，保留首张与末张的完整点击区域。 */
+.orbit-hand-item {
+  width: min(
+    calc((var(--rail-height) - var(--rail-tools) - 19px) * 63 / 88),
+    max(58px, calc((100cqi - 24px + var(--card-gap)) / var(--hand-count) - var(--card-gap)))
+  );
+  aspect-ratio: 63 / 88;
+  scroll-snap-align: center;
+  transition: transform .16s ease-out;
+  touch-action: pan-x;
+  -webkit-touch-callout: none;
+}
+
+.orbit-hand-item:first-child { margin-inline-start: auto; }
+.orbit-hand-item:last-child { margin-inline-end: auto; }
+.orbit-hand-item[data-selected="true"],
+.orbit-hand-item:focus-within { transform: translateY(-4px); }
+.orbit-hand-item[data-legal="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 18% -5px;
+  height: 3px;
+  background-color: rgb(var(--accent-emerald));
+  border-radius: 999px;
+  pointer-events: none;
+}
+.orbit-hand-item[data-selected="true"]::after { background-color: rgb(var(--accent-cobalt)); }
+.orbit-fee { width: var(--badge-size); height: var(--badge-size); left: -4px; top: -3px; }
+
+@media (hover: hover) {
+  .orbit-hand-item:hover { z-index: 2; transform: translateY(-4px); }
+}
+@container (max-width: 540px) {
+  .orbit-hand-actions > button:first-child span:first-of-type { display: none; }
+  .orbit-hand-tools { gap: 4px; }
+}
+@media (max-height: 760px) {
+  .orbit-hand { --rail-height: 127px; --rail-tools: 33px; --badge-size: 20px; --card-gap: 10px; }
+}
+@media (max-height: 540px) {
+  .orbit-hand { --rail-height: 94px; --rail-tools: 30px; --badge-size: 18px; --card-gap: 8px; }
+  .orbit-hand-item { width: 35px; }
+  .orbit-hand-actions button { min-height: 26px; }
+  .orbit-hand-track { scrollbar-width: none; }
+}
+
+/* 星环卡背，使用与牌组、费用区相同的非公开信息标志。 */
+.orbit-card-back {
+  isolation: isolate;
+  color: rgb(var(--accent-cobalt-ink));
+  background:
+    radial-gradient(ellipse at 10% 12%, rgb(var(--accent-emerald) / .26), transparent 62%),
+    radial-gradient(ellipse at 90% 92%, rgb(var(--accent-cobalt) / .25), transparent 58%),
+    rgb(var(--bg-surface-2));
+}
+.orbit-card-back::before,
+.orbit-card-back::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 22% 22%;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  transform: rotate(42deg);
+  opacity: .42;
+  z-index: -1;
+}
+.orbit-card-back::after { inset: 33% 10%; transform: rotate(-38deg); }
+
+/* 费用牌堆以托盘实际高度、宽度排布，横置卡牌的外框和点击热区都随之改变。 */
+.orbit-cost-pile {
+  min-height: 0;
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 50% 105%, rgb(var(--accent-cobalt) / .12), transparent 78%),
+    rgb(var(--bg-surface) / .96);
+}
+.orbit-cost-stage {
+  container-type: size;
+  min-height: 0;
+  flex: 1 1 0;
+  margin: 4px 9px 10px;
+  position: relative;
+}
+.orbit-cost-stack {
+  --card-height: min(100cqh, 72cqw);
+  --upright-width: calc(var(--card-height) * 63 / 88);
+  --rested-width: calc(var(--card-height) * var(--rested-ratio));
+  --card-step: min(
+    20cqw,
+    calc((100cqw - var(--upright-width)) / max(1, var(--upright-index))),
+    calc((100cqw - var(--rested-width)) / max(1, var(--rested-index)))
+  );
+  width: max(
+    calc(var(--card-step) * var(--upright-index) + var(--upright-width)),
+    calc(var(--card-step) * var(--rested-index) + var(--rested-width))
+  );
+  height: var(--card-height);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.orbit-cost-stack > button { left: calc(var(--i) * var(--card-step)); }
+.orbit-cost-stack > button:focus-visible { z-index: 15 !important; }
+.orbit-cost-crystals { display: flex; flex-wrap: nowrap; gap: 3px; }
+.orbit-cost-crystals i { width: 6px; height: 10px; border-radius: 3px; }
+.orbit-cost-compact { container-type: inline-size; }
+@container (max-width: 235px) {
+  .orbit-cost-compact .orbit-cost-crystals { display: none; }
+  .orbit-cost-manual { display: none; }
+}
+@container (min-width: 236px) and (max-width: 268px) {
+  .orbit-cost-compact .orbit-cost-crystals i { width: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cost-pile-card-unfold { animation-delay: 0ms !important; }
+}
+/* 调度与决策弹窗共用清晰的标题、内容和固定操作区。 */
+.orbit-mulligan,
+.orbit-choice-panel {
+  max-height: calc(100dvh - 2rem);
+}
+.orbit-mulligan {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.orbit-decision-banner {
+  border-bottom: 1px solid rgb(var(--border-subtle));
+  padding: 1rem 1.25rem;
+  background:
+    radial-gradient(ellipse 30% 150% at 76% 128%, transparent 73%, rgb(var(--accent-cobalt) / .16) 74%, transparent 75%),
+    linear-gradient(115deg, rgb(var(--bg-surface)), rgb(var(--accent-cobalt-soft)));
+}
+.orbit-mulligan-body { padding: 1rem 1.25rem; }
+.orbit-mulligan-option img { height: clamp(5rem, 32vh, 16rem); }
+.orbit-mulligan-summary { height: 5rem; }
+.orbit-mulligan > footer,
+.orbit-decision-footer { padding: .75rem 1.25rem; }
+.orbit-choice-track { scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.orbit-choice-card { scroll-snap-align: center; }
+.orbit-choice-track > :first-child { margin-inline-start: auto; }
+.orbit-choice-track > :last-child { margin-inline-end: auto; }
+.orbit-choice-track > .orbit-choice-card:focus-visible { outline-offset: -3px; }
+.orbit-choice-card[aria-pressed="true"] { transform: translateY(-4px); }
+
+/* 详情卡图所在列与属性说明可独立滚动，避免小屏横向空间不足时遮住长文本。 */
+.orbit-inspect {
+  max-height: calc(100dvh - 3rem);
+}
+.orbit-inspect-art {
+  background:
+    radial-gradient(ellipse 50% 40% at center, rgb(var(--accent-cobalt) / .19), transparent),
+    radial-gradient(ellipse 72% 50% at center, transparent 73%, rgb(var(--accent-cobalt) / .24) 73.3%, transparent 73.8%),
+    radial-gradient(ellipse 78% 57% at center, transparent 74%, rgb(var(--accent-emerald) / .2) 74.3%, transparent 74.8%),
+    rgb(var(--bg-sunken));
+  overflow-y: auto;
+}
+.orbit-inspect-art > * { flex-shrink: 0; }
+.orbit-inspect-art > :first-child { margin-top: auto; }
+.orbit-inspect-art > :last-child { margin-bottom: auto; }
+.orbit-inspect-panel {
+  background: linear-gradient(140deg, rgb(var(--accent-cobalt-soft)), transparent 11rem), rgb(var(--bg-surface));
+}
+@media (max-width: 767px) {
+  .orbit-inspect { overflow-y: auto; display: block; }
+  .orbit-inspect-art { padding: 1rem; overflow: visible; }
+  .orbit-inspect-art > :first-child { width: min(65%, 32dvh); }
+  .orbit-inspect-copy { overflow: visible; padding: 1rem; }
+  .orbit-inspect button.orbit-inspect-close { top: .5rem; right: .5rem; position: sticky; float: right; margin-bottom: -2.5rem; }
+}
+@media (max-height: 560px), (max-width: 520px) {
+  .orbit-decision-banner,
+  .orbit-mulligan-body,
+  .orbit-mulligan > footer,
+  .orbit-decision-footer { padding: .5rem .75rem; }
+  .orbit-decision-footer { flex-wrap: wrap; }
+  .orbit-decision-footer > :last-child { flex-wrap: wrap; margin-left: auto; }
+  .orbit-mulligan-option { gap: .25rem; }
+  .orbit-mulligan-option img { height: clamp(4rem, 23vh, 9rem); }
+  .orbit-mulligan-summary { height: auto; overflow: visible; }
+}

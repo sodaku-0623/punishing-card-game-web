@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Layers,
@@ -13,25 +13,47 @@ import {
   FileCode,
   Upload,
   ArrowRight,
-  Shield,
+  Search,
   Check,
+  AlertTriangle,
 } from 'lucide-react';
 import { OFFICIAL_STARTER_DECKS, StarterDeck } from '@/lib/starter-decks';
+import { findCardByNumberOrId } from '@/lib/cards-data';
 import { copyText } from '@/lib/clipboard';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import { validateDeck } from '@zhanshuang/game-rules';
+import Link from 'next/link';
+import '@/styles/collection.css';
 import {
   AppShell,
   Button,
   Badge,
-  SectionHeader,
+  Input,
   Dialog,
-  HudBrackets,
-  HudRule,
 } from '@/components/ui';
 
 export type SavedDeck = StarterDeck;
 
 const PRESET_DECKS: SavedDeck[] = OFFICIAL_STARTER_DECKS;
+
+function DeckFan({ deck }: { deck: SavedDeck }) {
+  const images = new Set<string>();
+  if (deck.coverImage) images.add(deck.coverImage);
+  for (const entry of deck.cards) {
+    const src = entry.imageUrl || findCardByNumberOrId(entry.cardNumber || entry.cardId)?.imageUrl;
+    if (src) images.add(src);
+    if (images.size >= 3) break;
+  }
+  return (
+    <Link href={`/decks/${deck.id}`} className="art-orbit deck-fan" aria-label={`查看${deck.name}`}>
+      {Array.from(images).map((url) => (
+        <img key={url} loading="lazy" alt="" className="rounded-panel object-cover"
+          src={getCardThumbnailUrl(url)} onError={(event) => handleThumbnailError(event, url)} />
+      ))}
+      {!images.size && <Layers size={54} className="mt-8 text-cobalt-ink" />}
+    </Link>
+  );
+}
 
 export default function DecksPage() {
   const router = useRouter();
@@ -40,7 +62,11 @@ export default function DecksPage() {
   const [importCode, setImportCode] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [exportModalDeck, setExportModalDeck] = useState<SavedDeck | null>(null);
+  const [deleteTargetDeck, setDeleteTargetDeck] = useState<SavedDeck | null>(null);
   const [copySuccess, setCopySuccess] = useState(false);
+  const [query, setQuery] = useState('');
+  const [section, setSection] = useState<'all' | 'mine' | 'preset'>('all');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const saved = localStorage.getItem('zhanshuang_user_decks');
@@ -54,8 +80,14 @@ export default function DecksPage() {
   }, []);
 
   function saveUserDecks(decks: SavedDeck[]) {
-    setUserDecks(decks);
-    localStorage.setItem('zhanshuang_user_decks', JSON.stringify(decks));
+    try {
+      localStorage.setItem('zhanshuang_user_decks', JSON.stringify(decks));
+      setUserDecks(decks);
+      return true;
+    } catch {
+      setNotice('本地保存失败，请检查浏览器存储空间。');
+      return false;
+    }
   }
 
   function handleCreateDeck() {
@@ -70,33 +102,54 @@ export default function DecksPage() {
       isOfficial: false,
       createdAt: Date.now(),
     };
-    saveUserDecks([newDeck, ...userDecks]);
+    if (saveUserDecks([newDeck, ...userDecks])) {
+      setQuery('');
+      setSection('mine');
+      setNotice(`已复制「${deck.name}」，可在我的卡组中编辑。`);
+    }
   }
 
-  function handleDeleteDeck(id: string) {
-    if (confirm('确认删除该牌组？')) {
-      saveUserDecks(userDecks.filter((d) => d.id !== id));
-    }
+  function handleConfirmDeleteDeck() {
+    if (!deleteTargetDeck) return;
+    saveUserDecks(userDecks.filter((d) => d.id !== deleteTargetDeck.id));
+    setDeleteTargetDeck(null);
   }
 
   function handleImportDeck() {
     setImportError(null);
     try {
       const parsed = JSON.parse(importCode);
-      if (!parsed.name || !Array.isArray(parsed.cards)) {
+      if (typeof parsed?.name !== 'string' || !parsed.name.trim() || !Array.isArray(parsed.cards)) {
         setImportError('卡组数据格式不正确：缺少 name 或 cards 数组');
+        return;
+      }
+      if (parsed.cards.some((item: SavedDeck['cards'][number]) =>
+        !item || typeof item.cardId !== 'string' || !Number.isSafeInteger(item.count) || item.count < 1 ||
+        !findCardByNumberOrId(item.cardNumber || item.cardId) ||
+        (item.name != null && typeof item.name !== 'string') ||
+        (item.imageUrl != null && typeof item.imageUrl !== 'string') ||
+        (item.variantKey != null && typeof item.variantKey !== 'string') ||
+        (item.variantBadge != null && typeof item.variantBadge !== 'string')
+      )) {
+        setImportError('请检查卡牌编号和张数，或从卡组页重新导出。');
         return;
       }
       const newDeck: SavedDeck = {
         id: `deck-${Date.now()}`,
         name: parsed.name,
-        description: parsed.description || '导入的自定义牌组',
+        description: typeof parsed.description === 'string' ? parsed.description : '',
         cards: parsed.cards,
-        coverImage: parsed.coverImage,
+        coverImage: typeof parsed.coverImage === 'string' ? parsed.coverImage : undefined,
         isOfficial: false,
         createdAt: Date.now(),
       };
-      saveUserDecks([newDeck, ...userDecks]);
+      if (!saveUserDecks([newDeck, ...userDecks])) {
+        setImportError('保存失败，请检查浏览器存储空间。');
+        return;
+      }
+      setQuery('');
+      setSection('mine');
+      setNotice(`已导入「${newDeck.name}」。`);
       setImportModalOpen(false);
       setImportCode('');
     } catch {
@@ -111,261 +164,147 @@ export default function DecksPage() {
     setTimeout(() => setCopySuccess(false), 2000);
   }
 
-  function calculateTotalCards(cards: { count: number }[]) {
-    return cards.reduce((acc, c) => acc + c.count, 0);
-  }
+  const decks = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    const sources = [
+      ...(section === 'preset' ? [] : userDecks.map((deck) => ({ deck, official: false }))),
+      ...(section === 'mine' ? [] : PRESET_DECKS.map((deck) => ({ deck, official: true }))),
+    ];
+    return sources.filter(({ deck }) =>
+      !keyword || [deck.name, deck.description, ...deck.cards.map((card) => card.name)]
+        .some((text) => text?.toLowerCase().includes(keyword))
+    ).map(({ deck, official }) => {
+      const result = validateDeck(deck.cards.map((entry) => {
+        const def = findCardByNumberOrId(entry.cardNumber || entry.cardId);
+        return { ...entry, cardNumber: def?.cardNumber || entry.cardNumber, signalOrb: def?.signalOrb };
+      }));
+      return { deck, official, result };
+    });
+  }, [section, userDecks, query]);
 
   return (
-    <AppShell className="space-y-10">
-      {/* 子品牌钢蓝网格标题头 (design-spec 5.3) */}
-      <SectionHeader
-        variant="card"
-        code="SECTOR 02 // RULE 5.1 STANDARD"
-        title="作战构筑中心"
-        subtitle="DECK ARCHITECT · 50-CARD OFFICIAL REGULATION"
-        watermark="DECKS"
-        action={
+    <AppShell wide className="space-y-6">
+      <header className="flex gap-4 items-center justify-between flex-wrap">
+        <div>
+          <h1 className="text-display-lg sm:text-display font-bold">卡组库</h1>
+          <p className="mt-1 text-body-sm text-fg-muted">从官方预组开始，或挑选 50 张卡牌搭配自己的战术。</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => { setImportError(null); setImportModalOpen(true); }}>
+            <Upload size={16} />导入代码
+          </Button>
+          <Button variant="primary" onClick={handleCreateDeck}>
+            <Plus size={16} />新建卡组
+          </Button>
+        </div>
+      </header>
+      <div className="flex gap-3 items-center justify-between flex-wrap">
+        <div className="collection-switch text-body-sm">
+          {([['all', '全部'], ['mine', `我的卡组 ${userDecks.length}`], ['preset', `官方预组 ${PRESET_DECKS.length}`]] as const)
+            .map(([key, label]) => (
+              <button type="button" key={key} className="px-3" aria-pressed={section === key}
+                onClick={() => { setSection(key); setNotice(''); }}>
+                {label}
+              </button>
+            ))}
+        </div>
+        <Input type="search" containerClassName="sm:max-w-xs" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder="按卡组名或卡名搜索" aria-label="搜索卡组" leftSlot={<Search size={16} />} />
+      </div>
+      {notice && <p role="status" className="text-body-sm text-cobalt-ink">{notice}</p>}
+      {decks.length === 0 && (
+        <section className="art-orbit rounded-dialog text-center px-4 py-12 space-y-4">
+          <Layers size={32} className="mx-auto text-cobalt-ink" />
+          <h2 className="text-title font-semibold">{query ? '没有找到匹配的卡组' : '你的第一副卡组从这里开始'}</h2>
+          <Button variant="secondary" onClick={() => { setQuery(''); setSection('all'); }}>
+            {query ? '查看全部卡组' : '挑选官方预组'}
+          </Button>
+        </section>
+      )}
+      <section aria-label="卡组列表" className="deck-shelf">
+        {decks.map(({ deck, official, result }) => (
+          <article key={deck.id} className="flex flex-col rounded-dialog bg-surface border border-hairline-subtle shadow-ceramic overflow-hidden hover:border-cobalt-border">
+            <DeckFan deck={deck} />
+            <div className="flex flex-col flex-1 p-5 gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant={official ? 'cobalt' : result.isValid ? 'emerald' : 'amber'}>
+                  {official ? '官方预组' : result.isValid ? '可以出战' : '待完善'}
+                </Badge>
+                <span className="text-caption font-mono text-fg-muted">{result.totalCards} / 50 张</span>
+              </div>
+              <h2 className="text-title-sm font-bold truncate" title={deck.name}>
+                <Link className="hover:text-cobalt-ink" href={`/decks/${deck.id}`}>{deck.name}</Link>
+              </h2>
+              <p className="text-body-sm text-fg-secondary line-clamp-2">{deck.description || '尚未添加卡组说明'}</p>
+              <div className="flex gap-2 flex-wrap text-caption font-semibold items-center mt-auto">
+                <span className="text-orbTint-red-ink rounded-full bg-orbTint-red-soft py-1 px-2">红 {result.redOrbCount}</span>
+                <span className="text-orbTint-blue-ink rounded-full bg-orbTint-blue-soft py-1 px-2">蓝 {result.blueOrbCount}</span>
+                <span className="text-orbTint-yellow-ink rounded-full bg-orbTint-yellow-soft py-1 px-2">黄 {result.yellowOrbCount}</span>
+                {!official && <span className="ml-auto text-fg-muted font-normal">{new Date(deck.createdAt).toLocaleDateString()}</span>}
+              </div>
+              <div className="border-t border-hairline-subtle pt-3 flex justify-between items-center gap-1">
+                <div className="flex gap-1">
+                  <Button variant={official ? 'secondary' : 'icon'} size="sm" aria-label="复制卡组" title="复制卡组"
+                    onClick={() => handleCloneDeck(deck)}>
+                    <Copy size={15} />{official && '复制到我的卡组'}
+                  </Button>
+                  {!official && (
+                    <>
+                      <Button variant="icon" size="sm" aria-label="导出卡组代码" title="导出卡组代码"
+                        onClick={() => { setCopySuccess(false); setExportModalDeck(deck); }}>
+                        <FileCode size={15} />
+                      </Button>
+                      <Button variant="icon" size="sm" aria-label="删除卡组" title="删除卡组"
+                        onClick={() => setDeleteTargetDeck(deck)} className="hover:text-vermilion-ink">
+                        <Trash2 size={15} />
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <Link className="flex items-center gap-1.5 text-cobalt-ink font-semibold text-body-sm hover:underline"
+                  href={`/decks/${deck.id}`}>
+                  {official ? <>查看卡表 <ArrowRight size={16} /></> : <><Edit3 size={15} />编辑卡组</>}
+                </Link>
+              </div>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {/* 删除确认弹窗 */}
+      <Dialog
+        open={Boolean(deleteTargetDeck)}
+        onClose={() => setDeleteTargetDeck(null)}
+        title="确认删除自建卡组"
+        size="sm"
+        footer={
           <>
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => {
-                setImportError(null);
-                setImportModalOpen(true);
-              }}
-            >
-              <Upload className="w-4 h-4" />
-              <span>导入代码</span>
+            <Button variant="secondary" size="sm" onClick={() => setDeleteTargetDeck(null)}>
+              取消
             </Button>
-            <Button variant="primary" size="md" onClick={handleCreateDeck}>
-              <Plus className="w-4 h-4" />
-              <span>新建卡组</span>
+            <Button variant="danger" size="sm" onClick={handleConfirmDeleteDeck}>
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>确认删除</span>
             </Button>
           </>
         }
-      />
-
-      {/* 官方标准入门预组 */}
-      <section className="space-y-4 pgr-enter">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-4 w-0.5 bg-crimson-500" />
-            <Shield className="w-4 h-4 text-gold-300" />
-            <h2 className="text-title-sm font-semibold text-fg">官方标准入门预组</h2>
-            <Badge variant="gold">只读权威卡表</Badge>
-          </div>
-          <span className="text-caption text-fg-muted">
-            严格符合 5.1 规则书 50 张构筑标准
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {PRESET_DECKS.map((deck) => {
-            const total = calculateTotalCards(deck.cards);
-            return (
-              <div
-                key={deck.id}
-                className="group relative border border-line bg-ink-850 flex flex-col justify-between transition-colors duration-fast ease-enter hover:border-line-strong"
-              >
-                <HudBrackets color="steel" interactive />
-
-                {/* 封面图 */}
-                <div className="relative h-44 bg-ink-950 overflow-hidden border-b border-line">
-                  {deck.coverImage && (
-                    <img
-                      src={getCardThumbnailUrl(deck.coverImage)}
-                      onError={(e) => handleThumbnailError(e, deck.coverImage)}
-                      loading="lazy"
-                      alt={deck.name}
-                      className="w-full h-full object-cover opacity-80 transition-transform duration-base ease-enter group-hover:scale-105"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink-850 via-ink-950/20 to-transparent" />
-                  <div className="absolute top-3 left-3">
-                    <Badge variant="gold">OFFICIAL STARTER</Badge>
-                  </div>
-                  <div className="absolute bottom-3 right-3 px-2 py-0.5 bg-ink-950/90 border border-line font-num tabular-nums text-caption font-semibold text-fg">
-                    {total} / 50
-                  </div>
-                </div>
-
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <div>
-                    <h3 className="text-title-sm font-semibold text-fg mb-1.5">
-                      {deck.name}
-                    </h3>
-                    <p className="text-body-sm text-fg-secondary line-clamp-2 leading-relaxed">
-                      {deck.description}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-line">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleCloneDeck(deck)}
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>复制为我的</span>
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => router.push(`/decks/${deck.id}`)}
-                    >
-                      <span>检视卡表</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <HudRule code={`CUSTOM DECKS // ${String(userDecks.length).padStart(2, '0')}`} />
-
-      {/* 指挥官自定义卡组 */}
-      <section className="space-y-4 pgr-enter pgr-delay-1">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-4 w-0.5 bg-crimson-500" />
-            <Layers className="w-4 h-4 text-teal-400" />
-            <h2 className="text-title-sm font-semibold text-fg">
-              指挥官自定牌组
-            </h2>
-            <span className="font-num tabular-nums text-caption text-fg-muted">
-              ({userDecks.length})
-            </span>
-          </div>
-        </div>
-
-        {userDecks.length === 0 ? (
-          <div className="border border-dashed border-line-strong bg-ink-900/60 py-14 px-6 flex flex-col items-center text-center gap-3">
-            <div className="h-12 w-12 border border-line bg-ink-850 flex items-center justify-center text-fg-muted">
-              <Layers className="w-6 h-6" />
-            </div>
-            <p className="text-body-sm text-fg-secondary max-w-md">
-              暂无自定义牌组。可点击上方官方预组「复制为我的」快速改组，或立即开启一套全新构筑。
+      >
+        {deleteTargetDeck && (
+          <div className="flex items-start gap-2.5 text-body-sm text-fg-secondary">
+            <AlertTriangle className="w-4 h-4 text-vermilion-ink shrink-0 mt-0.5" />
+            <p>
+              确定要删除自定义卡组{' '}
+              <strong className="text-fg">《{deleteTargetDeck.name}》</strong> 吗？该操作不可撤销。
             </p>
-            <Button variant="secondary" size="md" onClick={handleCreateDeck} className="mt-1">
-              <Plus className="w-4 h-4" />
-              <span>开启全新构筑</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {userDecks.map((deck) => {
-              const total = calculateTotalCards(deck.cards);
-              const isValid = total === 50;
-              const pct = Math.min(100, Math.round((total / 50) * 100));
-
-              return (
-                <div
-                  key={deck.id}
-                  className="group relative border border-line bg-ink-850 p-5 flex flex-col justify-between transition-colors duration-fast ease-enter hover:bg-ink-800 hover:border-line-strong"
-                >
-                  <HudBrackets color="steel" interactive />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-0 top-0 bottom-0 w-0.5 ${
-                      isValid ? 'bg-teal-400' : 'bg-crimson-500'
-                    }`}
-                  />
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant={isValid ? 'teal' : 'crimson'}>
-                        {isValid ? (
-                          <CheckCircle2 className="w-3 h-3" />
-                        ) : (
-                          <AlertCircle className="w-3 h-3" />
-                        )}
-                        <span className="font-num tabular-nums">
-                          {isValid ? '合规 50/50' : `未满 ${total}/50`}
-                        </span>
-                      </Badge>
-
-                      <span className="font-num tabular-nums text-caption text-fg-muted">
-                        {new Date(deck.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-title-sm font-semibold text-fg mb-1 truncate">
-                        {deck.name}
-                      </h3>
-                      <p className="text-body-sm text-fg-secondary line-clamp-2">
-                        {deck.description || '暂无战术说明'}
-                      </p>
-                    </div>
-
-                    {/* 构筑进度条 */}
-                    <div className="h-1 w-full bg-ink-700 overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-base ease-enter ${
-                          isValid ? 'bg-teal-400' : 'bg-crimson-500'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 mt-5 pt-3 border-t border-line">
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="icon"
-                        size="sm"
-                        aria-label="导出卡组代码"
-                        title="导出代码"
-                        onClick={() => setExportModalDeck(deck)}
-                      >
-                        <FileCode className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="icon"
-                        size="sm"
-                        aria-label="复制卡组"
-                        title="复制卡组"
-                        onClick={() => handleCloneDeck(deck)}
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="icon"
-                        size="sm"
-                        aria-label="删除卡组"
-                        title="删除卡组"
-                        onClick={() => handleDeleteDeck(deck.id)}
-                        className="hover:border-crimson-500/60 hover:text-crimson-400"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => router.push(`/decks/${deck.id}`)}
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>编辑卡组</span>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
-      </section>
+      </Dialog>
 
       {/* 导入卡组弹窗 */}
       <Dialog
         open={importModalOpen}
         onClose={() => setImportModalOpen(false)}
         title="导入卡组代码 (JSON)"
-        subtitle="IMPORT DECK DATA"
         size="lg"
         footer={
           <>
@@ -373,6 +312,7 @@ export default function DecksPage() {
               取消
             </Button>
             <Button variant="primary" size="sm" onClick={handleImportDeck}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>确认导入</span>
             </Button>
           </>
@@ -388,11 +328,12 @@ export default function DecksPage() {
             }}
             placeholder="在此粘贴导出的卡组 JSON 代码..."
             aria-label="卡组 JSON 代码"
-            className="w-full p-3 bg-ink-800 border border-line text-body-sm font-num text-fg placeholder:text-fg-disabled focus:border-teal-400 focus:outline-none rounded-none"
+            className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-body-sm font-mono text-fg placeholder:text-fg-disabled focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20"
           />
           {importError && (
-            <p role="alert" className="text-caption text-crimson-400">
-              {importError}
+            <p role="alert" className="text-label-sm text-vermilion-ink flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{importError}</span>
             </p>
           )}
         </div>
@@ -403,7 +344,6 @@ export default function DecksPage() {
         open={Boolean(exportModalDeck)}
         onClose={() => setExportModalDeck(null)}
         title="导出卡组代码"
-        subtitle="EXPORT DECK JSON"
         size="lg"
         footer={
           <>
@@ -411,11 +351,7 @@ export default function DecksPage() {
               关闭
             </Button>
             <Button variant="primary" size="sm" onClick={handleCopyExport}>
-              {copySuccess ? (
-                <Check className="w-3.5 h-3.5" />
-              ) : (
-                <Copy className="w-3.5 h-3.5" />
-              )}
+              {copySuccess ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copySuccess ? '已复制至剪贴板' : '复制卡组代码'}</span>
             </Button>
           </>
@@ -427,7 +363,7 @@ export default function DecksPage() {
             rows={10}
             aria-label="导出的卡组 JSON"
             value={JSON.stringify(exportModalDeck, null, 2)}
-            className="w-full p-3 bg-ink-800 border border-line text-caption font-num text-teal-400 focus:border-teal-400 focus:outline-none rounded-none select-all"
+            className="w-full p-3 rounded-sm bg-surface dark:bg-sunken border border-hairline-primary text-label-sm font-mono text-cobalt-ink focus:border-cobalt focus:outline-none select-all"
           />
         )}
       </Dialog>
