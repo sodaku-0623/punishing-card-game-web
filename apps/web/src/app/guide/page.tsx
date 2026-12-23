@@ -1,13 +1,5 @@
-'use client';
+import { pageMetadata } from '@/lib/site-metadata';
 
-import React from 'react';
-import { AppShell } from '@/components/ui';
-import { GuideBook } from '@/components/guide/GuideBook';
+export const metadata = pageMetadata('/guide');
 
-export default function GuidePage() {
-  return (
-    <AppShell>
-      <GuideBook />
-    </AppShell>
-  );
-}
+export { default } from './PageClient';
