@@ -1,8 +1,19 @@
-import { pageMetadata } from '@/lib/site-metadata';
+import React from 'react';
+import { pageMetadata, pages } from '@/lib/site-metadata';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { pageSchema, websiteSchema } from '@/lib/structured-data';
+import HomeClient from './PageClient';
 
-export const metadata = {
-  ...pageMetadata('/'),
-  verification: { other: { 'msvalidate.01': 'FEE5EE156EB5255CFE2B3888A2EEC77E' } },
-};
+export const metadata = pageMetadata('/');
 
-export { default } from './PageClient';
+export default function HomePage() {
+  return (
+    <>
+      <JsonLd data={[
+        websiteSchema(),
+        pageSchema({ name: pages['/'][0], description: pages['/'][1], path: '/' }),
+      ]} />
+      <HomeClient />
+    </>
+  );
+}

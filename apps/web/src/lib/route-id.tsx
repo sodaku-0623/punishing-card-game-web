@@ -22,12 +22,15 @@ function safeDecode(value: string): string {
   }
 }
 
-export function RouteIdProvider({ segment, children }: { segment: string; children: React.ReactNode }) {
-  const [routeId, setRouteId] = useState<string | null>(null);
+export function RouteIdProvider({
+  segment, initialId, children,
+}: { segment: string; initialId?: string; children: React.ReactNode }) {
+  const [routeId, setRouteId] = useState<string | null>(initialId ?? null);
 
   useEffect(() => {
     const match = window.location.pathname.match(new RegExp(`^/${segment}/([^/?#]+)`));
-    setRouteId(match ? safeDecode(match[1]!) : '');
+    const next = match ? safeDecode(match[1]!) : '';
+    setRouteId((prev) => (prev === next ? prev : next));
   }, [segment]);
 
   if (routeId === null) return null;

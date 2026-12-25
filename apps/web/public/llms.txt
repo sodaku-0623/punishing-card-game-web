@@ -1,0 +1,32 @@
+# 星轨竞技场（战双帕弥什卡牌对战）
+
+> 《战双帕弥什卡牌对战》（玩家简称「战双TCG」「战双卡牌」）的非商业玩家社区与在线对战平台。提供官方全卡图鉴、规则新手指南、卡组构筑、双人在线对战与逐回合复盘。
+
+Base URL: https://zhanshuangtcg.ikemiyasouta.site/
+
+## 核心页面
+
+- [首页](https://zhanshuangtcg.ikemiyasouta.site/): 站点入口、官方预组与等待中的对战房间。
+- [新手指南](https://zhanshuangtcg.ikemiyasouta.site/guide): 依据官方《综合规则》V1.4 整理的 11 章规则教学，覆盖组牌、开局调度、回合流程、战斗流程、信号球三消与关键词。
+- [卡牌图鉴](https://zhanshuangtcg.ikemiyasouta.site/cards): 收录官方 490 张卡牌（含原画与异画），支持按卡名、卡号、卡包、属性、费用和效果全文检索。
+- [卡组库](https://zhanshuangtcg.ikemiyasouta.site/decks): 查看官方预组卡表（灰鸦小队、升格者、三头犬小队），或构筑并校验 50 张卡组。
+- [对战大厅](https://zhanshuangtcg.ikemiyasouta.site/rooms): 创建或加入双人对战房间。
+
+## 游戏规则要点
+
+- 双人对战，双方从 0 点侵蚀开始，先把对手侵蚀推到 7 点的一方获胜。
+- 每套卡组由 50 张卡牌组成；同一卡号最多投入 4 张，原画与异画合并计数。
+- 信号球分红色、蓝色、黄色三种；消球触发卡牌能力与费用支付。
+- 战斗按「自由时机 → 阻挡 → 充能 → 伤害 / 交战 → 结束」推进；瞬时牌可在时机窗口内轮流使用。
+- 完整条款见[新手指南](https://zhanshuangtcg.ikemiyasouta.site/guide)与官方《综合规则》V1.4。
+
+## 卡牌数据
+
+- 卡牌详情页地址：`https://zhanshuangtcg.ikemiyasouta.site/cards/<卡号>`，例如 [BP01-001](https://zhanshuangtcg.ikemiyasouta.site/cards/BP01-001)。
+- 卡号前缀对应系列：ST01～ST06 预组、BP01～BP04 补充包、PR 推广卡。
+- 站点地图：[sitemap.xml](https://zhanshuangtcg.ikemiyasouta.site/sitemap.xml)
+
+## 说明
+
+- 星轨竞技场为玩家自建的非商业交流项目，卡牌插画与商标权利归库洛游戏所有。
+- 对局历史、房间等待室、对局页与后台页面属于登录后或实时状态页面，不应作为静态资料引用。

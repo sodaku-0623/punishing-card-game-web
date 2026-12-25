@@ -192,33 +192,40 @@ export function GuideBook({ onClose }: { onClose?: () => void }) {
         </section>
       ) : (
         <div className={compact ? '' : 'grid items-start gap-6 lg:grid-cols-12'}>
-          <article key={chapter.id} className={compact ? 'min-w-0' : 'min-w-0 overflow-hidden rounded-dialog border border-hairline-primary bg-surface shadow-ceramic lg:col-span-8 xl:col-span-9'}>
-            <header className={`guide-orbit relative isolate overflow-hidden rounded-panel bg-cobalt-soft/70 ${compact ? 'p-4' : 'p-5 sm:p-8'}`}>
-              <div className="flex flex-wrap items-center gap-2 text-label-sm font-medium text-cobalt-ink">
-                <BookOpen className="h-4 w-4" />
-                <span>{chapterNumber(index)}　{chapter.title}</span>
-              </div>
-              <h2 className={`mt-3 font-semibold text-fg ${compact ? 'text-title-md' : 'text-title-md sm:text-display-lg'}`}>{chapter.question}</h2>
-              <p className="mt-2 max-w-xl text-body-md leading-relaxed text-fg-secondary">{chapter.summary}</p>
-            </header>
-            <div className={compact ? 'pt-4' : 'p-5 sm:p-8'}>
-              <ChapterBody chapter={chapter} onPreview={setPreview} />
-              <p className="mt-6 text-caption text-fg-muted">《综合规则》V1.4　{chapter.reference}</p>
-              <nav aria-label="连续阅读" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline-subtle pt-4">
-                <Button variant="ghost" disabled={index === 0} onClick={() => select(index - 1)}>
-                  <ChevronLeft className="h-4 w-4" /> 上一章
-                </Button>
-                {index < GUIDE_CHAPTERS.length - 1 ? (
-                  <Button variant="secondary" onClick={() => select(index + 1)}>
-                    <span className="hidden sm:inline">下一章</span>{GUIDE_CHAPTERS[index + 1].title}
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                ) : (
-                  <Button variant="secondary" onClick={() => select(0)}>回到第一章</Button>
-                )}
-              </nav>
-            </div>
-          </article>
+          {/* 全部章节都输出到静态 HTML，未激活章节用 hidden 隐藏，便于搜索引擎与 AI 抓取完整规则 */}
+          {(compact ? [index] : GUIDE_CHAPTERS.map((_, entryIndex) => entryIndex)).map((entryIndex) => {
+            const entry = GUIDE_CHAPTERS[entryIndex]!;
+            const active = entryIndex === index;
+            return (
+              <article key={entry.id} hidden={!active} className={compact ? 'min-w-0' : 'min-w-0 overflow-hidden rounded-dialog border border-hairline-primary bg-surface shadow-ceramic lg:col-span-8 xl:col-span-9'}>
+                <header className={`guide-orbit relative isolate overflow-hidden rounded-panel bg-cobalt-soft/70 ${compact ? 'p-4' : 'p-5 sm:p-8'}`}>
+                  <div className="flex flex-wrap items-center gap-2 text-label-sm font-medium text-cobalt-ink">
+                    <BookOpen className="h-4 w-4" />
+                    <span>{chapterNumber(entryIndex)}　{entry.title}</span>
+                  </div>
+                  <h2 className={`mt-3 font-semibold text-fg ${compact ? 'text-title-md' : 'text-title-md sm:text-display-lg'}`}>{entry.question}</h2>
+                  <p className="mt-2 max-w-xl text-body-md leading-relaxed text-fg-secondary">{entry.summary}</p>
+                </header>
+                <div className={compact ? 'pt-4' : 'p-5 sm:p-8'}>
+                  <ChapterBody chapter={entry} onPreview={setPreview} />
+                  <p className="mt-6 text-caption text-fg-muted">《综合规则》V1.4　{entry.reference}</p>
+                  <nav aria-label="连续阅读" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline-subtle pt-4">
+                    <Button variant="ghost" disabled={entryIndex === 0} onClick={() => select(entryIndex - 1)}>
+                      <ChevronLeft className="h-4 w-4" /> 上一章
+                    </Button>
+                    {entryIndex < GUIDE_CHAPTERS.length - 1 ? (
+                      <Button variant="secondary" onClick={() => select(entryIndex + 1)}>
+                        <span className="hidden sm:inline">下一章</span>{GUIDE_CHAPTERS[entryIndex + 1].title}
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" onClick={() => select(0)}>回到第一章</Button>
+                    )}
+                  </nav>
+                </div>
+              </article>
+            );
+          })}
           {!compact && (
             <nav aria-label="规则章节目录" className="sticky top-24 hidden space-y-4 rounded-panel border border-hairline-primary bg-surface p-4 lg:col-span-4 lg:block xl:col-span-3">
               {groups.map(({ label, start, end }) => (
