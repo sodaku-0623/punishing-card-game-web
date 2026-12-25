@@ -2,7 +2,7 @@ import { site, siteName, pages } from '@/lib/site-metadata';
 
 type Schema = Record<string, unknown>;
 
-const publisher = { '@type': 'Organization', name: siteName, url: site + '/' };
+const publisher = { '@type': 'Organization', name: siteName, url: site + '/', logo: site + '/icon.svg' };
 
 export function websiteSchema(): Schema {
   return {
@@ -26,6 +26,18 @@ export function breadcrumbSchema(items: { name: string; path: string }[]): Schem
       position: index + 1,
       name,
       item: new URL(path, site).href,
+    })),
+  };
+}
+
+export function faqSchema(items: readonly { question: string; answer: string }[]): Schema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
     })),
   };
 }
