@@ -17,7 +17,10 @@ export const metadata: Metadata = {
   description: '《战双帕弥什 卡牌对战》玩家社区平台，支持双人在线对战、卡组构筑和逐步复盘',
   applicationName: siteName,
   keywords: ['战双帕弥什卡牌对战', '战双TCG', '战双帕弥什', '卡牌对战', '在线对战', '卡组构筑', '卡牌图鉴'],
-  verification: { other: { 'msvalidate.01': 'FEE5EE156EB5255CFE2B3888A2EEC77E' } },
+  verification: {
+    google: 'f7QNxORApJD4S48zhQ7bT5XA2EscPJDhZ27zfq_pDzk',
+    other: { 'msvalidate.01': 'FEE5EE156EB5255CFE2B3888A2EEC77E' },
+  },
   openGraph: {
     type: 'website',
     siteName,
