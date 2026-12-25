@@ -417,6 +417,7 @@ describe('PGR UI Design System Components', () => {
     expect(diagramHtml).toContain(GUIDE_DIAGRAMS.cardStructure.src);
     expect(diagramHtml).toContain('战双帕弥什 TCG 官方卡面结构图解');
     expect(diagramHtml).toContain('/official-playmat.jpg');
+    expect(diagramHtml).toContain('loading="lazy"');
     expect(diagramHtml).toContain('战双帕弥什官方对战垫布局（七大区域划分）');
     expect(diagramHtml).toContain('referrerPolicy="no-referrer"');
 

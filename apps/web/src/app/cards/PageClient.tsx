@@ -208,6 +208,7 @@ function CardsBrowserContent({ initialQuery = '' }: { initialQuery?: string }) {
     parseCardsBrowserState(initialQuery),
   );
   const [urlParams, setUrlParams] = useState<URLSearchParams | null>(null);
+  const [queryReady, setQueryReady] = useState(false);
 
   const lastPushedBySelfRef = useRef<string | null>(null);
   const hasConsumedReturnRef = useRef(false);
@@ -243,6 +244,11 @@ function CardsBrowserContent({ initialQuery = '' }: { initialQuery?: string }) {
     hasConsumedReturnRef.current = true;
 
     const initialParams = new URLSearchParams(window.location.search);
+    // 静态页首屏只有默认筛选，先读取实际地址，再允许把筛选结果写回地址栏。
+    setQueryReady(true);
+    if (hasCardsBrowserQuery(initialParams)) {
+      setState(parseCardsBrowserState(initialParams));
+    }
     const snapshot = consumePendingCardsBrowserReturn();
     if (!snapshot) return;
 
@@ -332,13 +338,13 @@ function CardsBrowserContent({ initialQuery = '' }: { initialQuery?: string }) {
 
   // State → URL：使用 replaceState 原地更新查询参数，不产生 RSC 网络请求也不干扰浏览器后退栈
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!queryReady) return;
     const currentWindowQuery = new URLSearchParams(window.location.search).toString();
     if (currentQuery === currentWindowQuery) return;
     lastPushedBySelfRef.current = currentQuery;
     const nextUrl = currentQuery ? `/cards?${currentQuery}` : '/cards';
     window.history.replaceState(null, '', nextUrl);
-  }, [currentQuery]);
+  }, [currentQuery, queryReady]);
 
   // 外部导航 → State
   useEffect(() => {
