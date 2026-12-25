@@ -27,9 +27,17 @@ export const DEFAULT_OG_IMAGE = {
   alt: OG_IMAGE_ALT,
 };
 
+// 子页标题带上用户搜索词（战双卡牌 / 战双TCG / 卡牌图鉴），首页仍用 pages 里的主关键词标题
+const pageTitles: Partial<Record<keyof typeof pages, string>> = {
+  '/guide': '战双卡牌新手指南：规则、组牌与对战流程丨' + siteName,
+  '/cards': '战双帕弥什卡牌图鉴：490 张官方卡牌效果查询丨' + siteName,
+  '/decks': '战双TCG卡组库：官方预组与卡组构筑校验丨' + siteName,
+  '/rooms': '战双帕弥什卡牌对战大厅：在线联机对战丨' + siteName,
+};
+
 export function pageMetadata(path: keyof typeof pages): Metadata {
   const [heading, description] = pages[path];
-  const title = heading + '丨' + siteName;
+  const title = pageTitles[path] ?? heading + '丨' + siteName;
   const url = new URL(path, site).href;
   return {
     title, description,

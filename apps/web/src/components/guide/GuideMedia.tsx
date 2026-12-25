@@ -211,6 +211,13 @@ export function GuideCardExampleStrip({ examples, onPreview }: GuideCardExampleS
           </button>
         ))}
       </div>
+      <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-label-sm">
+        {examples.map((item) => (
+          <Link key={item.cardNumber} href={`/cards/${encodeURIComponent(item.cardNumber)}`} className="text-cobalt-ink hover:underline">
+            {item.name}（{item.cardNumber}）卡牌效果
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

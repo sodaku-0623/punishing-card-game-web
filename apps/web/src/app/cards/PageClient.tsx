@@ -627,6 +627,23 @@ function CardsBrowserContent({ initialQuery = '' }: { initialQuery?: string }) {
           )}
         </section>
       </div>
+      {/* 服务端静态输出全部卡牌链接，让爬虫不必依赖客户端分页就能发现每一张卡牌 */}
+      <nav aria-label="全部卡牌索引" className="rounded-dialog border border-hairline-primary bg-surface p-4 sm:p-5">
+        <details>
+          <summary className="cursor-pointer text-label-sm font-semibold text-fg">
+            全部卡牌索引（共 {ALL_OFFICIAL_CARDS.length} 张）
+          </summary>
+          <ul className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-1 text-label-sm">
+            {ALL_OFFICIAL_CARDS.map((card) => (
+              <li key={card.cardNumber} className="truncate">
+                <Link href={`/cards/${encodeURIComponent(card.cardNumber)}`} className="text-fg-secondary hover:text-cobalt-ink">
+                  <span className="font-mono text-caption text-fg-muted">{card.cardNumber}</span> {card.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </nav>
       <button
         type="button" aria-label="回到页面顶部"
         onClick={() => window.scrollTo({ top: 0 })}

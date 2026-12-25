@@ -30,7 +30,8 @@
     "build:worker": "npm run build && node scripts/build-cf-static.mjs",
     "preview:worker": "wrangler preview -c apps/worker/wrangler.toml",
     "deploy:cf": "node scripts/deploy-cf.mjs",
-    "cards:download": "node scripts/download-cards.mjs"
+    "cards:download": "node scripts/download-cards.mjs",
+    "seo:indexnow": "node scripts/indexnow.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

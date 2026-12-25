@@ -5,6 +5,8 @@
 
 《战双帕弥什 卡牌对战》（Punishing: Gray Raven TCG）的非官方在线对战平台。在浏览器里建房、选择卡组，与朋友实时对战。
 
+在线站点：<https://zhanshuangtcg.ikemiyasouta.site/>
+
 > [!IMPORTANT]
 > 本项目由玩家社区制作，非官方、非商业，与库洛游戏无关。卡牌相关内容的权利归广州库洛科技有限公司所有，详见[许可协议](#许可协议)。
 

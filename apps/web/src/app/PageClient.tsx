@@ -12,6 +12,7 @@ import { apiUrl } from '@/lib/api';
 import { OFFICIAL_STARTER_DECKS } from '@/lib/starter-decks';
 import { findCardByNumberOrId, getCardVariants } from '@/lib/cards-data';
 import { getCardThumbnailUrl, handleThumbnailError } from '@/lib/card-image';
+import { HOME_FAQS } from '@/lib/home-faqs';
 
 const spotlight = ['BP02-001', 'BP04-001', 'ST01-001', 'ST02-001', 'ST03-001', 'BP01-001'].map(number => {
   const card = findCardByNumberOrId(number);
@@ -203,6 +204,17 @@ export default function HomePage() {
           <li><Link href="/decks" className="font-semibold text-cobalt-ink hover:underline">卡组库</Link>：查看官方预组卡表，或构筑并校验自己的 50 张卡组。</li>
           <li><Link href="/rooms" className="font-semibold text-cobalt-ink hover:underline">对战大厅</Link>：创建房间、输入房间号，与好友在线完成一局对战。</li>
         </ul>
+      </section>
+      <section aria-labelledby="game-faq" className="rounded-panel border border-hairline-primary bg-surface p-5 md:p-6">
+        <h2 id="game-faq" className="text-title font-semibold text-fg">常见问题</h2>
+        <dl className="mt-3 space-y-4">
+          {HOME_FAQS.map(({ question, answer }) => (
+            <div key={question}>
+              <dt className="text-body-md font-semibold text-fg">{question}</dt>
+              <dd className="mt-1 text-body-sm leading-relaxed text-fg-secondary">{answer}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
     </AppShell>
   );

@@ -6,7 +6,8 @@ import React from 'react';
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 import { cardPageMetadata, pageMetadata, pages, site } from '@/lib/site-metadata';
-import { breadcrumbSchema, pageSchema, websiteSchema } from '@/lib/structured-data';
+import { breadcrumbSchema, faqSchema, pageSchema, websiteSchema } from '@/lib/structured-data';
+import { HOME_FAQS } from '@/lib/home-faqs';
 import { ALL_OFFICIAL_CARDS, findCardByNumberOrId } from '@/lib/cards-data';
 import { JsonLd } from '@/components/seo/JsonLd';
 
@@ -24,6 +25,7 @@ describe('SEO 配置', () => {
     expect(new Set(urls).size).toBe(urls.length);
     expect(urls.length).toBe(Object.keys(pages).length + ALL_OFFICIAL_CARDS.length);
     expect(urls).toContain(`${site}/cards/BP01-001`);
+    expect(entries.every((entry) => entry.lastModified instanceof Date)).toBe(true);
   });
 
   it('robots.txt 允许公开抓取并指向站点地图', () => {
@@ -69,6 +71,17 @@ describe('SEO 配置', () => {
 
     const escaped = renderToString(React.createElement(JsonLd, { data: { text: '</script><script>alert(1)</script>' } }));
     expect(escaped).not.toContain('</script><script>alert(1)');
+  });
+
+  it('首页常见问题结构化数据与可见内容一致', () => {
+    const schema = faqSchema(HOME_FAQS);
+    expect(schema['@type']).toBe('FAQPage');
+    expect(schema.mainEntity).toHaveLength(HOME_FAQS.length);
+  });
+
+  it('站点提供图标并写入发布者结构化数据', () => {
+    expect(websiteSchema().publisher).toMatchObject({ logo: `${site}/icon.svg` });
+    expect(fs.existsSync(path.resolve(__dirname, '../src/app/icon.svg'))).toBe(true);
   });
 
   it('提供面向生成式搜索的 llms.txt', () => {
