@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   ALL_CARD_VARIANT_ENTRIES,
+  ALL_OFFICIAL_CARDS,
   formatCardType,
   getAttributeDisplay,
 } from '@/lib/cards-data';
@@ -192,11 +193,22 @@ function PaginationBar({
   );
 }
 
-function CardsBrowserContent() {
+/** 在独立 Suspense 边界内订阅查询参数，避免整个图鉴在服务端渲染时退化为加载占位 */
+function CardsSearchParamsSync({ onChange }: { onChange: (params: URLSearchParams) => void }) {
   const searchParams = useSearchParams();
+  useEffect(() => {
+    onChange(new URLSearchParams(searchParams.toString()));
+  }, [searchParams, onChange]);
+  return null;
+}
+
+function CardsBrowserContent({ initialQuery = '' }: { initialQuery?: string }) {
+  // 首屏完整输出卡牌列表与查询参数对应的筛选状态，挂载后再按地址栏查询参数同步
   const [state, setState] = useState<CardsBrowserState>(() =>
-    parseCardsBrowserState(searchParams),
+    parseCardsBrowserState(initialQuery),
   );
+  const [urlParams, setUrlParams] = useState<URLSearchParams | null>(null);
+  const [queryReady, setQueryReady] = useState(false);
 
   const lastPushedBySelfRef = useRef<string | null>(null);
   const hasConsumedReturnRef = useRef(false);
@@ -231,14 +243,20 @@ function CardsBrowserContent() {
     if (hasConsumedReturnRef.current) return;
     hasConsumedReturnRef.current = true;
 
+    const initialParams = new URLSearchParams(window.location.search);
+    // 静态页首屏只有默认筛选，先读取实际地址，再允许把筛选结果写回地址栏。
+    setQueryReady(true);
+    if (hasCardsBrowserQuery(initialParams)) {
+      setState(parseCardsBrowserState(initialParams));
+    }
     const snapshot = consumePendingCardsBrowserReturn();
     if (!snapshot) return;
 
-    if (!hasCardsBrowserQuery(searchParams)) {
+    if (!hasCardsBrowserQuery(initialParams)) {
       pendingRestoreStateRef.current = snapshot.state;
       pendingScrollYRef.current = snapshot.scrollY;
       setState(snapshot.state);
-    } else if (areCardsBrowserStatesEqual(parseCardsBrowserState(searchParams), snapshot.state)) {
+    } else if (areCardsBrowserStatesEqual(parseCardsBrowserState(initialParams), snapshot.state)) {
       pendingScrollYRef.current = snapshot.scrollY;
     }
     // 仅在首次挂载时检查并消费返回快照
@@ -320,18 +338,18 @@ function CardsBrowserContent() {
 
   // State → URL：使用 replaceState 原地更新查询参数，不产生 RSC 网络请求也不干扰浏览器后退栈
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!queryReady) return;
     const currentWindowQuery = new URLSearchParams(window.location.search).toString();
     if (currentQuery === currentWindowQuery) return;
     lastPushedBySelfRef.current = currentQuery;
     const nextUrl = currentQuery ? `/cards?${currentQuery}` : '/cards';
     window.history.replaceState(null, '', nextUrl);
-  }, [currentQuery]);
+  }, [currentQuery, queryReady]);
 
   // 外部导航 → State
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const spQuery = searchParams.toString();
+    if (!urlParams || typeof window === 'undefined') return;
+    const spQuery = urlParams.toString();
     const windowQuery = new URLSearchParams(window.location.search).toString();
     if (spQuery !== windowQuery) {
       return;
@@ -341,9 +359,9 @@ function CardsBrowserContent() {
       return;
     }
     lastPushedBySelfRef.current = null;
-    const parsed = parseCardsBrowserState(searchParams);
+    const parsed = parseCardsBrowserState(urlParams);
     setState((prev) => (areCardsBrowserStatesEqual(prev, parsed) ? prev : parsed));
-  }, [searchParams]);
+  }, [urlParams]);
 
   // 恢复离开前的滚动位置
   useEffect(() => {
@@ -424,10 +442,16 @@ function CardsBrowserContent() {
 
   return (
     <AppShell wide className="space-y-5">
+      <Suspense fallback={null}>
+        <CardsSearchParamsSync onChange={setUrlParams} />
+      </Suspense>
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="font-display text-display-lg md:text-display font-bold tracking-tight">卡牌图鉴</h1>
           <p className="text-body-sm text-fg-muted mt-1">共 {ALL_CARD_VARIANT_ENTRIES.length} 种卡面，包含原画与异画</p>
+          <p className="text-body-sm text-fg-secondary mt-2 max-w-2xl">
+            《战双帕弥什卡牌对战》卡牌图鉴收录全部 {ALL_OFFICIAL_CARDS.length} 张官方卡牌，可按卡名、卡号、卡包、属性、费用或效果全文检索。
+          </p>
         </div>
         <nav className="flex gap-2">
           <Link className="collection-link" href="/decks"><Layers size={16} />我的卡组</Link>
@@ -614,20 +638,6 @@ function CardsBrowserContent() {
   );
 }
 
-function CardsBrowserFallback() {
-  return (
-    <AppShell wide className="space-y-6">
-      <div className="rounded-panel border border-hairline-primary bg-surface p-6 text-body-sm text-fg-muted shadow-ceramic">
-        正在加载卡牌图鉴…
-      </div>
-    </AppShell>
-  );
-}
-
-export default function CardsBrowserPage() {
-  return (
-    <Suspense fallback={<CardsBrowserFallback />}>
-      <CardsBrowserContent />
-    </Suspense>
-  );
+export default function CardsBrowserPage({ initialQuery = '' }: { initialQuery?: string }) {
+  return <CardsBrowserContent initialQuery={initialQuery} />;
 }

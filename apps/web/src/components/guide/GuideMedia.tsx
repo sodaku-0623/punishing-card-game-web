@@ -242,6 +242,7 @@ export function GuideDiagramFigure({ diagram, onPreview }: GuideDiagramFigurePro
       >
         <img
           src={diagram.src}
+          loading="lazy"
           alt={diagram.alt}
           referrerPolicy="no-referrer"
           className={`${diagram.maxHeightClass ?? 'max-h-96'} w-auto max-w-full object-contain rounded-sm border border-hairline-primary transition-colors duration-fast group-hover:border-cobalt-border`}

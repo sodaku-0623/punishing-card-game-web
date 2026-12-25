@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import '@/styles/collection.css';
 import { CardRulesText } from '@/components/game/CardRulesText';
-import { useSearchParams } from 'next/navigation';
 import { useRouteId } from '@/lib/route-id';
 import { isCardApproximatelyImplemented } from '@zhanshuang/game-rules';
 import {
@@ -50,16 +49,20 @@ import {
   Dialog,
 } from '@/components/ui';
 
-export default function CardDetailPage() {
-  const searchParams = useSearchParams();
-  const variantParam = searchParams.get('variant');
+export default function CardDetailPage({
+  initialVariantKey = null, initialFromQuery = '',
+}: { initialVariantKey?: string | null; initialFromQuery?: string }) {
   const cardId = useRouteId();
-
-  const fromParamQuery = useMemo(
-    () => normalizeCardsReturnQuery(searchParams.get('from')),
-    [searchParams],
-  );
+  const [variantParam, setVariantParam] = useState<string | null>(initialVariantKey);
+  const [fromParamQuery, setFromParamQuery] = useState(() => normalizeCardsReturnQuery(initialFromQuery));
   const [fallbackReturnQuery, setFallbackReturnQuery] = useState('');
+
+  // 静态导出下查询参数只在客户端可见；挂载或切换卡牌后从地址栏补读 variant / from
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setVariantParam(params.get('variant'));
+    setFromParamQuery(normalizeCardsReturnQuery(params.get('from')));
+  }, [cardId]);
 
   useEffect(() => {
     if (fromParamQuery) {
@@ -137,6 +140,14 @@ export default function CardDetailPage() {
   const packageName = currentVariant?.packageName || card.packageName || getCardSeries(card.cardNumber);
   const attrBadge = getAttributeDisplay(card.attribute, card.attributeName);
 
+  const selectVariant = (key: string) => {
+    setVariantParam(key);
+    const params = new URLSearchParams();
+    params.set('variant', key);
+    if (effectiveReturnQuery) params.set('from', effectiveReturnQuery);
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  };
+
   const copyCardCode = async () => {
     if (!(await copyText(`${card.cardNumber} ${card.name}`))) return;
     setCopied(true);
@@ -188,11 +199,11 @@ export default function CardDetailPage() {
           {variants.length > 1 && (
             <nav aria-label="切换卡面" className="flex flex-wrap gap-2 justify-center">
               {variants.map((variant, index) => (
-                <Link
+                <button
                   key={variant.key}
-                  href={buildCardDetailUrl(card.cardNumber, { variantKey: variant.key, returnQuery: effectiveReturnQuery })}
+                  type="button"
+                  onClick={() => selectVariant(variant.key)}
                   aria-current={index === selectedVariantIndex ? 'true' : undefined}
-                  replace scroll={false}
                   title={variant.name}
                   className={`inline-flex items-center gap-2 p-1.5 pr-3 bg-surface border rounded-panel text-label-sm hover:border-cobalt ${
                     index === selectedVariantIndex ? 'text-cobalt-ink border-cobalt ring-1 ring-cobalt' : 'border-hairline-primary text-fg-secondary'
@@ -205,7 +216,7 @@ export default function CardDetailPage() {
                   />
                   {variant.star > 0 && <Sparkles size={12} />}
                   {variant.badge || variant.name}
-                </Link>
+                </button>
               ))}
             </nav>
           )}

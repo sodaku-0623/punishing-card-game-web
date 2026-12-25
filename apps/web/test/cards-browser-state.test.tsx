@@ -210,7 +210,9 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       mockAuthModule();
 
       const { default: CardsBrowserPage } = await import('@/app/cards/page');
-      const html = renderToString(React.createElement(CardsBrowserPage)).replace(/<!-- -->/g, '');
+      const html = renderToString(React.createElement(CardsBrowserPage, {
+        searchParams: { q: '露西亚', view: 'TABLE', filters: '0', size: '24', page: '2' },
+      })).replace(/<!-- -->/g, '');
 
       expect(html).toContain('value="露西亚"');
       expect(html).toContain('重置筛选 (1)');
@@ -232,7 +234,9 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       }));
       mockAuthModule();
       const { default: GridCardsPage } = await import('@/app/cards/page');
-      const gridHtml = renderToString(React.createElement(GridCardsPage)).replace(/<!-- -->/g, '');
+      const gridHtml = renderToString(React.createElement(GridCardsPage, {
+        searchParams: { pkg: 'BP01-命运交锋', attr: '火', page: '2', size: '24' },
+      })).replace(/<!-- -->/g, '');
       expect(gridHtml).not.toContain('<table');
       expect(gridHtml).toContain('from=pkg%3DBP01-');
       expect(gridHtml).toContain('page%3D2');
@@ -252,7 +256,9 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       mockAuthModule();
 
       const { default: CardDetailClient } = await import('@/app/cards/[id]/CardDetailClient');
-      const html = renderToString(React.createElement(CardDetailClient)).replace(/<!-- -->/g, '');
+      const html = renderToString(React.createElement(CardDetailClient, {
+        initialFromQuery: fromQuery,
+      })).replace(/<!-- -->/g, '');
 
       const expectedBackHref =
         'href="/cards?q=%E9%9C%B2%E8%A5%BF%E4%BA%9A&amp;pkg=BP01-%E5%91%BD%E8%BF%90%E4%BA%A4%E9%94%8B&amp;page=2"';
@@ -279,7 +285,9 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       mockAuthModule();
 
       const { default: CardDetailClient } = await import('@/app/cards/[id]/CardDetailClient');
-      const missingHtml = renderToString(React.createElement(CardDetailClient)).replace(/<!-- -->/g, '');
+      const missingHtml = renderToString(React.createElement(CardDetailClient, {
+        initialFromQuery: 'pkg=ST01-灰鸦小队预组&page=2',
+      })).replace(/<!-- -->/g, '');
       expect(missingHtml).toContain('卡牌档案未检出');
       expect(missingHtml).toContain(
         'href="/cards?pkg=ST01-%E7%81%B0%E9%B8%A6%E5%B0%8F%E9%98%9F%E9%A2%84%E7%BB%84&amp;page=2"',
@@ -298,7 +306,9 @@ describe('卡牌图鉴筛选、搜索与分页状态保持', () => {
       mockAuthModule();
 
       const { default: SafeCardDetailClient } = await import('@/app/cards/[id]/CardDetailClient');
-      const safeHtml = renderToString(React.createElement(SafeCardDetailClient)).replace(/<!-- -->/g, '');
+      const safeHtml = renderToString(React.createElement(SafeCardDetailClient, {
+        initialFromQuery: 'https://evil.example.com',
+      })).replace(/<!-- -->/g, '');
       expect(safeHtml).toContain('href="/cards"');
       expect(safeHtml).not.toContain('evil.example.com');
     });

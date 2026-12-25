@@ -134,6 +134,8 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     fs.writeFileSync(path.join(assetsDir, 'game', 'room.txt'), 'GAME_RSC_PAYLOAD');
     fs.writeFileSync(path.join(assetsDir, 'cards', 'BP01-001.html'), '<html>CARD_PLACEHOLDER</html>');
     fs.writeFileSync(path.join(assetsDir, 'cards', 'BP01-001.txt'), 'CARD_RSC_PAYLOAD');
+    fs.writeFileSync(path.join(assetsDir, 'cards', 'ST01-001.html'), '<html>CARD_DETAIL_PAGE</html>');
+    fs.writeFileSync(path.join(assetsDir, 'cards', 'ST01-001.txt'), 'CARD_RSC_PAYLOAD');
     fs.writeFileSync(path.join(assetsDir, '404.html'), '<html>NOT_FOUND_PAGE</html>');
     // 关闭 watch / liveReload / inspector，避免 Windows 文件监听器在 workerd/libuv 下触发 src\win\fs-event.c 崩溃
     worker = await unstable_startWorker({
@@ -179,7 +181,7 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     }
   });
 
-  it('同一个 Worker 托管前端：静态页面直出，动态路由改写到占位页面，API 与 404 正常', async () => {
+  it('同一个 Worker 托管前端：静态页面与卡牌详情直出，其余动态路由改写到占位页面，API 与 404 正常', async () => {
     const text = async (p: string) => {
       const res = await fetch(`${http}${p}`, { redirect: 'manual' });
       return { status: res.status, body: await res.text() };
@@ -192,13 +194,17 @@ describe('Cloudflare Worker 端到端 (真实 workerd 运行时)', () => {
     expect((await text(`/game/${encodeURIComponent('game~123456~1700000000000')}`)).body).toContain('GAME_PLACEHOLDER');
     // 客户端跳转时 Next.js 请求的 RSC 数据也要改写到占位页面对应的 .txt
     expect((await text('/game/game~123456~1700000000000.txt?_rsc=abc')).body).toBe('GAME_RSC_PAYLOAD');
-    expect((await text('/cards/ST01-001')).body).toContain('CARD_PLACEHOLDER');
+    // 卡牌详情页逐卡直出；未收录卡号返回真实 404，不再落到同一占位页
+    const cardRes = await fetch(`${http}/cards/ST01-001`, { redirect: 'manual' });
+    expect(cardRes.status).toBe(200);
+    expect(await cardRes.text()).toContain('CARD_DETAIL_PAGE');
     expect((await text('/cards/ST01-001.txt?_rsc=abc')).body).toBe('CARD_RSC_PAYLOAD');
-    // 带查询参数的图鉴列表页与携带 variant / from 的卡牌详情页应正常直出或改写到占位页面
+    expect((await text('/cards/NO-SUCH-CARD')).status).toBe(404);
+    // 带查询参数的图鉴列表页与携带 variant / from 的卡牌详情页应正常直出
     expect((await text('/cards?q=%E9%9C%B2%E8%A5%BF%E4%BA%9A&page=2')).body).toContain('CARDS_ARCHIVE_PAGE');
     expect(
       (await text('/cards/ST01-001?variant=ST01-001&from=q%3D%E9%9C%B2%E8%A5%BF%E4%BA%9A%26page%3D2')).body,
-    ).toContain('CARD_PLACEHOLDER');
+    ).toContain('CARD_DETAIL_PAGE');
     // 静态卡图/样式文件扩展名不得被动态路由改写为 HTML 占位页；缺失的 /cards 图片按 CDN 302 兜底
     const imgRes = await fetch(`${http}/cards/BP01-SR_BP01-001SR.png`, { redirect: 'manual' });
     expect(imgRes.status).toBe(302);

@@ -14,7 +14,6 @@ const apiApp = createApiApp();
  * 修改占位 ID 时两边必须同步。
  */
 const DYNAMIC_ROUTE_PLACEHOLDERS: Record<string, string> = {
-  cards: 'BP01-001',
   decks: 'default',
   game: 'room',
   replay: 'demo',
@@ -35,6 +34,10 @@ async function serveFrontend(request: Request, env: Env, url: URL): Promise<Resp
   const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
   const match = url.pathname.match(DYNAMIC_ROUTE_PATTERN);
   if (match && isReadMethod && !STATIC_ASSET_EXTENSION_PATTERN.test(match[2]!)) {
+    // 卡牌详情页在静态导出时逐卡生成，直接返回对应页面；未收录卡号由资源层返回 404
+    if (match[1] === 'cards') {
+      return env.ASSETS.fetch(request);
+    }
     const target = new URL(`/${match[1]}/${DYNAMIC_ROUTE_PLACEHOLDERS[match[1]!]}${match[3] ?? ''}`, url);
     target.search = url.search;
     return env.ASSETS.fetch(new Request(target, request));

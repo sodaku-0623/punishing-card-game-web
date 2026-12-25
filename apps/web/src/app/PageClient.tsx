@@ -188,6 +188,22 @@ export default function HomePage() {
         </section>
         <WaitingRooms />
       </div>
+      <section aria-labelledby="about-game" className="rounded-panel border border-hairline-primary bg-surface p-5 md:p-6">
+        <h2 id="about-game" className="text-title font-semibold text-fg">战双帕弥什卡牌对战是什么？</h2>
+        <p className="mt-2 text-body-md leading-relaxed text-fg-secondary">
+          《战双帕弥什卡牌对战》（玩家常称「战双TCG」或「战双卡牌」）是以《战双帕弥什》角色与世界观为题材的双人集换式卡牌游戏。
+          双方从 0 点侵蚀开始，使用 50 张卡牌组成的卡组，通过信号球三消、角色攻击与阻挡累积伤害，先把对手的侵蚀推到 7 点的一方获胜。
+        </p>
+        <p className="mt-2 text-body-md leading-relaxed text-fg-secondary">
+          星轨竞技场是面向战双卡牌玩家的非商业社区平台，收录官方 490 张卡牌的卡面与效果说明，并提供在线对战、官方预组、逐步复盘和新手指南。
+        </p>
+        <ul className="mt-4 grid gap-3 text-body-sm sm:grid-cols-2">
+          <li><Link href="/guide" className="font-semibold text-cobalt-ink hover:underline">新手指南</Link>：从组牌、开局调度到战斗全流程，学会信号球三消与伤害结算。</li>
+          <li><Link href="/cards" className="font-semibold text-cobalt-ink hover:underline">卡牌图鉴</Link>：按卡名、卡号、特征或效果检索全部官方卡牌。</li>
+          <li><Link href="/decks" className="font-semibold text-cobalt-ink hover:underline">卡组库</Link>：查看官方预组卡表，或构筑并校验自己的 50 张卡组。</li>
+          <li><Link href="/rooms" className="font-semibold text-cobalt-ink hover:underline">对战大厅</Link>：创建房间、输入房间号，与好友在线完成一局对战。</li>
+        </ul>
+      </section>
     </AppShell>
   );
 }

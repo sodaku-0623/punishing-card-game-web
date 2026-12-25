@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Plus, ArrowRight, Lock, RefreshCw, Search, Hash, Zap, AlertCircle, X, Users, Globe2, KeyRound,
@@ -385,6 +386,18 @@ export default function RoomsLobbyPage() {
             {syncState === 'error' && <Button variant="secondary" className="mt-3" onClick={() => void fetchRooms(true)}>重新连接</Button>}
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="online-play-guide" className="rounded-panel border border-hairline-primary bg-surface p-5 md:p-6">
+        <h2 id="online-play-guide" className="text-title font-semibold text-fg">怎么在线玩战双TCG？</h2>
+        <ol className="mt-3 grid list-inside list-decimal gap-2 text-body-sm text-fg-secondary sm:grid-cols-3">
+          <li>点击「新建对战室」创建双人房间，把房间号或邀请链接发给好友；也可以输入对方的房间号或房间代码加入。</li>
+          <li>双方在等待室选择官方预组或自己构筑的 50 张卡组，并完成准备。</li>
+          <li>房主点击开局后进入对战；对局结束后可在对局历史中逐回合复盘。</li>
+        </ol>
+        <p className="mt-3 text-body-sm text-fg-secondary">
+          还不熟悉规则？先看<Link href="/guide" className="text-cobalt-ink hover:underline">新手指南</Link>，或到<Link href="/decks" className="text-cobalt-ink hover:underline">卡组库</Link>挑选一套预组。
+        </p>
       </section>
 
       <Dialog open={isCreateOpen} onClose={closeCreate} title="创建多人对战室" size="md"
